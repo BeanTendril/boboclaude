@@ -24,5 +24,5 @@ if (process.versions.electron && process.type === 'browser') {
     js: (code) => windows()[0].webContents.executeJavaScript(code),
   };
   http.createServer((q, s) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', async () => { let r; try { const { what, a } = JSON.parse(b); r = { v: await DO[what](a) }; } catch (e) { r = { e: String(e) }; } s.end(JSON.stringify(r)); }); })
-    .listen(0, '127.0.0.1', function up() { console.log('DOOR ' + this.address().port); }).unref();
+    .listen(0, '127.0.0.1', function up() { console.log('DOOR ' + this.address().port); require('node:fs').writeFileSync(process.env.CLAUDE_MULTI_DATA + '/../door', String(this.address().port)); /* a restarted app has no output the test could read */ }).unref();
 }

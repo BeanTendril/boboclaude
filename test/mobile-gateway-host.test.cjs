@@ -19,10 +19,11 @@ function app(p, ...args) {
   const child = spawn(require('electron'), [ROOT, ...args], { cwd: p.tmp, env: { ...p.env, NODE_OPTIONS: `--require "${HOOK}"` }, windowsHide: true }); const a = { child, out: '', exit: null }; p.apps.push(a);
   child.stdout.on('data', (d) => { a.out += d; }); child.stderr.on('data', (d) => { a.out += d; }); child.on('exit', (c) => { a.exit = c === null ? -1 : c; });
   a.gone = (ms = 15000) => until(() => a.exit !== null, ms, `the end of "${args}"\n${a.out}`);
-  a.do = async (what, arg) => { const port = Number((await until(() => /^DOOR (\d+)/m.exec(a.out), 15000, 'the door\n' + a.out))[1]); return new Promise((ok, no) => { const q = http.request({ host: '127.0.0.1', port, method: 'POST' }, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => { const j = JSON.parse(b); if (j.e) no(new Error(j.e)); else ok(j.v); }); }); q.on('error', no); q.end(JSON.stringify({ what, a: arg })); }); };
+  a.do = async (what, arg) => app.door({ door: Number((await until(() => /^DOOR (\d+)/m.exec(a.out), 15000, 'the door\n' + a.out))[1]) })(what, arg);
   a.windows = (n) => until(async () => { const w = await a.do('windows'); assert.ok(w.every((x) => !x.shown), 'nothing on the screen'); return w.length === n && w.every((x) => x.loaded); }, 15000, n + ' windows\n' + a.out);
   return a;
 }
+app.door = ({ door }) => (what, arg) => new Promise((ok, no) => { const q = http.request({ host: '127.0.0.1', port: door, method: 'POST' }, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => { const j = JSON.parse(b); if (j.e) no(new Error(j.e)); else ok(j.v); }); }); q.on('error', no); q.end(JSON.stringify({ what, a: arg })); });
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 async function pc(f, o) {
   const p = makePc(o); p.apps = []; p.host = { port: await freePort() }; p.enable = (more = {}) => fs.writeFileSync(path.join(p.data, 'mobile-host.json'), JSON.stringify({ enabled: true, port: p.host.port, publicHost: 'tasmeer.example.com', ...more }));
@@ -59,3 +60,11 @@ test('a port that is taken: --host ends with an error instead of staying there u
   p.chat('shop', [['hello', 'hi']]); p.enable(); const taken = net.createServer().listen(p.host.port, '127.0.0.1'); await new Promise((r) => taken.once('listening', r));
   try { const x = app(p, '--host'); await x.gone(20000); assert.equal(x.exit, 1); assert.match(fs.readFileSync(path.join(p.data, 'mobile-host.log'), 'utf8'), /EADDRINUSE/); const d = app(p); await d.windows(1); await sleep(500); await d.do('close').catch(() => {}); await d.gone(); assert.equal(d.exit, 0); } finally { taken.close(); }
 }));
+
+test('a restart that waited for a reply, as after an update, comes back as it was: without a window, and still a host', E2E, () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); p.enable(); const host = app(p); await host.windows(1); await until(p.up, 10000, 'the gateway'); const dev = await p.pair(); const a = await p.phone(dev); const epoch = a.msgs.find((m) => m.t === 'ready').epoch;
+  await a.call('chat-open', { key: c.key }); await a.call('send', { clientId: uuid(), key: c.key, text: '[STEP] a long one' }); assert.equal(await host.do('js', 'window.multi.restart()'), 'waiting'); await host.do('close'); await host.windows(0); assert.equal(host.exit, null);
+  await host.gone(20000); await until(p.up, 20000, 'the gateway of the restarted app'); const door = app.door({ door: Number(fs.readFileSync(path.join(p.tmp, 'door'), 'utf8')) });
+  try { assert.deepEqual(await door('windows'), []); const b = await p.phone(dev); assert.notEqual(b.msgs.find((m) => m.t === 'ready').epoch, epoch); assert.ok(p.linesOf(c).some((l) => JSON.stringify(l).includes('STEP DONE')), 'the reply was finished first'); } finally { await app(p, '--stop-host').gone(); }
+  await until(async () => !(await p.up()), 10000, 'the end');
+}, { env: { TM_FAKE_STEP_MS: '5000' } }));
