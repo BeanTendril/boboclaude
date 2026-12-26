@@ -100,6 +100,11 @@ test('an account switch, a message of another chat, an error of the service, att
 
 test('very long output: only its end', () => { const c = chat(); c.user('go'); c.call('a', 'Bash', { command: 'x' }); c.back('a', 'A'.repeat(3e6) + 'the end'); const o = step(c.read(), 'a').output; assert.equal(o.length, 2000); assert.ok(o.endsWith('the end')); });
 
+test('output made to be slow to read is not, and a note for Claude that is cut in two stays out', () => {
+  const out = (content) => items.resultOf({ type: 'tool_result', content }).output; const t = performance.now(); for (const x of ['<system-reminder>', '</system-reminder>', '\u001b[1']) out(x.repeat(200000)); assert.ok(performance.now() - t < 1000);
+  assert.equal(out('<system-reminder>' + 'secret '.repeat(5000) + '</system-reminder>the end'), 'the end'); assert.equal(out('a<system-reminder>x</system-reminder>b<system-reminder>y</system-reminder>c'), 'abc');
+});
+
 test('a file cut off in the middle of a line reads up to there, and the rest comes when it is written', () => {
   const c = chat(); c.user('go'); c.call('a', 'Bash', { command: 'ls' }); const whole = fs.statSync(c.file).size; const line = JSON.stringify({ parentUuid: null, uuid: 'late', type: 'user', timestamp: new Date(T0 + 9e3).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }] } });
   fs.appendFileSync(c.file, line.slice(0, 60)); assert.equal(step(c.read(), 'a').state, 'unknown');
@@ -144,8 +149,8 @@ test('a shared chat: ids are unique over both files and do not depend on the ord
 
 test('build and test only when a command on the line clearly is one', () => {
   const kind = (command) => items.stepOf('Bash', { command }).kind;
-  for (const x of ['npm run build', 'cd a && npm run build:win', './gradlew assembleDebug', '.\\gradlew.bat -p android :app:bundleRelease', 'dotnet build -c Release', 'cargo build', 'FOO=1 npx tsc -p .', 'npm ci; npm run build | tail -5']) assert.equal(kind(x), 'build', x);
+  for (const x of ['npm run build', 'cd a && npm run build:win', './gradlew assembleDebug', '.\\gradlew.bat -p android :app:bundleRelease', 'dotnet build -c Release', 'cargo build', 'FOO=1 npx tsc -p .', 'npm ci; npm run build | tail -5', './gradlew assembleDebug -x test']) assert.equal(kind(x), 'build', x);
   for (const x of ['npm test', 'cargo test', 'pytest -q', 'python -m pytest', 'node --test', 'node tools/test.cjs', 'node --test --test-timeout=9 test/a.test.cjs', 'gradlew testDebugUnitTest', 'npm run build && npm test', 'dotnet test']) assert.equal(kind(x), 'test', x);
-  for (const x of ['echo "npm test"', 'echo npm run build', 'grep -rn pytest .', "git commit -m 'fix; npm test'", 'cat <<EOF\nnpm test\nEOF', 'npm run dev', 'npm install jest', 'ls build', 'cat test/a.test.cjs', 'gradlew clean', '']) assert.equal(kind(x), 'shell', x);
+  for (const x of ['echo "npm test"', 'echo npm run build', 'grep -rn pytest .', "git commit -m 'fix; npm test'", 'cat <<EOF\nnpm test\nEOF', 'npm run dev', 'npm install jest', 'ls build', 'cat test/a.test.cjs', 'gradlew clean', 'gradlew clean -x test', '']) assert.equal(kind(x), 'shell', x);
   assert.deepEqual(items.stepOf('Shell', 'npm test'), { kind: 'test', name: 'Shell', detail: 'npm test' }); assert.equal(items.stepOf('mcp__tasmeer_multi__browser_open', 'https://example.com').kind, 'browser'); assert.equal(items.stepOf('Edit', 'C:\\Users\\somebody\\a\\b.js').detail, 'a/b.js'); assert.equal(items.stepOf('Grep', { path: 'C:\\x', pattern: 'word' }).detail, 'word'); assert.equal(items.stepOf('mcp__x__thing', null).kind, 'other');
 });

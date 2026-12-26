@@ -15,7 +15,7 @@ function commandKind(cmd) {
   const bare = String(cmd || '').split('<<')[0].replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""'); let kind = 'shell';
   for (const part of bare.split(/&&|\|\||[;|\n]/)) {
     const s = part.trim().replace(/\s+/g, ' ').replace(/^(& |call |time |sudo |(\$env:)?\w+ ?=\S* )+/i, '').replace(/^(npx (-y |--yes )?|pnpm exec |bunx |uv run |poetry run |pipenv run )/, '')
-      .replace(/^\S+/, (x) => x.split(/[\\/]/).pop().replace(/\.(cmd|bat|exe|ps1|sh)$/i, ''));
+      .replace(/^\S+/, (x) => x.split(/[\\/]/).pop().replace(/\.(cmd|bat|exe|ps1|sh)$/i, '')).replace(/ (-x|--exclude-task)[ =]\S+/g, ''); // Gradle: `-x test` leaves the tests out
     if (TEST.some((re) => re.test(s))) return 'test'; if (BUILD.some((re) => re.test(s))) kind = 'build';
   }
   return kind;
@@ -41,7 +41,8 @@ function stepOf(name, input) {
 // ---------- how a step ended ----------
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('\n') : '');
 function end(t) { // the end of an output, without colour codes and without what Claude Code adds for Claude only
-  t = String(t || '').replace(/<system-reminder>[^]*?<\/system-reminder>/g, '').replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r\n/g, '\n').trim();
+  t = String(t || '').slice(-10 * OUTPUT); const cut = t.indexOf('</system-reminder>'); const from = t.indexOf('<system-reminder>'); if (cut >= 0 && (from < 0 || cut < from)) t = t.slice(cut + 18); // only the end is looked at: this runs for every step
+  t = t.replace(/<system-reminder>(?:(?!<system-reminder>)[^])*?<\/system-reminder>/g, '').replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r\n/g, '\n').trim();
   return t.slice(-OUTPUT).replace(/^[\udc00-\udfff]/, '');
 }
 const done = (state, exitCode, output) => { const o = end(output); return { state, ...(Number.isInteger(exitCode) ? { exitCode } : {}), ...(o ? { output: o } : {}) }; };

@@ -33,7 +33,7 @@ test('gone, a folder, too large: not served, and said', () => {
 test('logins, keys and the app\'s own records are never served', () => {
   for (const n of ['.credentials.json', 'auth.json', 'AUTH.JSON', 'devices.json', 'prefs.json', 'prefs.json.tmp', 'mobile-ids.json', 'mobile-host.json', '.env', '.env.local', 'id_ed25519', 'release.jks', 'server.key', '.ssh/config', '.claude.json', 'data/usage.log', 'data/accounts/x/projects/y.txt', 'data/attachments/deeper/a.txt']) { const p = put(n); assert.equal(get(p), null, n); assert.equal(files.refOf(K, p).missing, true, n); assert.equal(files.refOf(K, p).size, 0, n); }
   for (const n of ['.env.example', 'project/.claude/worktrees/w/out.json', 'author.json', 'keys.md']) assert.ok(get(put(n)), n);
-  const home = path.join(dir, 'home'); for (const n of ['.claude/history.jsonl', '.claude/settings.json', '.codex/config.toml', '.codex/state_5.sqlite-wal']) assert.equal(F.secret(path.join(home, n), { home }), true, n); assert.equal(F.secret(path.join(home, '.claude', 'plans', 'a.md'), { home }), false);
+  const home = path.join(dir, 'home'); for (const n of ['.claude/history.jsonl', '.claude/settings.json', '.codex/config.toml', '.codex/state_5.sqlite-wal', '.gemini/oauth_creds.json', '.gemini/antigravity/conversations/a.db']) assert.equal(F.secret(path.join(home, n), { home }), true, n); assert.equal(F.secret(path.join(home, '.claude', 'plans', 'a.md'), { home }), false);
 });
 
 test('a link is what it leads to', (t) => {
