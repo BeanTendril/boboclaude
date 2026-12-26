@@ -1,0 +1,22 @@
+{
+  "tmviz": 1,
+  "title": "How a release goes out",
+  "summary": "A change is tested, then a person looks at it; only a yes publishes it.",
+  "flow": {
+    "direction": "TB",
+    "nodes": [
+      { "id": "change", "label": "Change pushed", "shape": "round" },
+      { "id": "tests", "label": "Tests run" },
+      { "id": "ok", "label": "Did they pass?", "shape": "diamond" },
+      { "id": "look", "label": "A person looks at it" },
+      { "id": "out", "label": "Published", "shape": "round" }
+    ],
+    "edges": [
+      { "from": "change", "to": "tests" },
+      { "from": "tests", "to": "ok" },
+      { "from": "ok", "to": "look", "label": "yes" },
+      { "from": "ok", "to": "change", "label": "no" },
+      { "from": "look", "to": "out" }
+    ]
+  }
+}
