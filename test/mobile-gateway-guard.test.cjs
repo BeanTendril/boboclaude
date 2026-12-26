@@ -104,3 +104,9 @@ test('what the accounts look like on the phone: names, models and limits, nothin
   await p.start(); const a = await p.phone(await p.pair()); const { accounts } = await a.call('sync', {}); const x = accounts.find((y) => y.id === 'main-claude'); assert.deepEqual(Object.keys(x).sort(), ['checkedAt', 'efforts', 'engine', 'id', 'label', 'limits', 'models', 'signedIn']);
   assert.deepEqual(x.limits.map((l) => [l.id, l.usedPct]), [['5h', 10], ['week', 30]]); assert.ok(x.efforts.includes('high')); assert.equal(typeof x.models[0].label, 'string');
 }));
+
+test('a message that was taken keeps its answer when its chat has gone meanwhile', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const dev = await p.pair(); const a = await p.phone(dev); const m = { clientId: uuid(), key: c.key, text: 'once' }; assert.equal((await a.call('send', m)).status, 'sent');
+  await until(() => p.userTexts(c).includes('once') && p.linesOf(c).some((e) => JSON.stringify(e).includes('ANSWER once')), 8000, 'the answer'); await p.host.do('quit').catch(() => {}); await p.host.gone(); fs.rmSync(c.file); await p.start(); const b = await p.phone(dev);
+  assert.deepEqual(await b.call('send', m), { status: 'sent', key: c.key }); assert.equal((await b.ret('send', { ...m, clientId: uuid() })).e.code, 'not-found');
+}));

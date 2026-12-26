@@ -126,13 +126,14 @@ test('the desktop and the phone on different chats: neither changes what the oth
   assert.ok((await h.events('append', from)).some((d) => d.key === one.key), 'and the window follows its own');
 }));
 
-test('a new chat from the phone: in a folder that has chats, never with full access, also not at the second message', () => pc({}, async (p) => {
+test('a new chat from the phone: in a folder that has chats, never with full access, also not when Claude is started for it again', () => pc({}, async (p) => {
   p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair()); const s = await a.call('sync', {}); assert.deepEqual(s.folders.map((f) => f.name), ['shop']);
   const base = { folderId: s.folders[0].id, accountId: 'main-claude', text: 'start here' };
   for (const bad of [{ mode: 'full' }, { folderId: 'C:\\Windows' }, { accountId: 'nobody' }, { model: 'x; rm -rf' }, { effort: 'nonsense' }]) assert.equal((await a.ret('chat-new', { clientId: uuid(), ...base, ...bad })).ok, false, JSON.stringify(bad));
   const r = await a.call('chat-new', { clientId: uuid(), ...base }); assert.equal(r.status, 'sent'); await a.call('chat-open', { key: r.key }); await a.wait('items', (d) => d.upsert.some((i) => i.text === 'ANSWER start here'));
   await until(async () => (await a.call('chats', {})).chats.find((x) => x.key === r.key).state === 'idle', 10000, 'the end'); assert.equal((await a.call('chats', {})).chats.find((x) => x.key === r.key).mode, 'edit');
-  await a.call('send', { clientId: uuid(), key: r.key, text: 'second' }); await until(() => p.starts().length === 2, 10000, 'the second run');
+  await a.call('send', { clientId: uuid(), key: r.key, text: 'second' }); await a.wait('items', (d) => d.upsert.some((i) => i.text === 'ANSWER second')); // by the same process, when that still lives
+  await p.host.do('quit').catch(() => {}); await p.host.gone(); await p.start(); const b = await p.phone(await p.pair()); await b.call('chat-open', { key: r.key }); const n = p.starts().length; await b.call('send', { clientId: uuid(), key: r.key, text: 'third' }); await until(() => p.starts().length > n, 10000, 'a start of its own');
   for (const x of p.starts()) { assert.equal(x.argv[x.argv.indexOf('--permission-mode') + 1], 'acceptEdits'); assert.ok(!x.argv.join(' ').includes('dangerously')); }
 }));
 
@@ -157,4 +158,16 @@ test('a chat taken back on the PC: the phone is told to open it again', () => pc
   const c = p.chat('shop', [['one', 'A'], ['two', 'B']]); await p.start(); const a = await p.phone(await p.pair()); await a.call('chat-open', { key: c.key });
   const l = p.linesOf(c); const e = { ...l[2], uuid: uuid(), parentUuid: l[1].uuid, message: { role: 'user', content: 'two, better' }, timestamp: new Date().toISOString() }; fs.appendFileSync(c.file, JSON.stringify(e) + '\n');
   await a.wait('reset', (d) => d.key === c.key); assert.deepEqual(texts((await a.call('chat-open', { key: c.key })).items, 'user'), ['one', 'two, better']);
+}));
+
+test('a phone that reopens a chat hears of the end of a reply, also when it looked idle the last time', () => pc({ env: { TM_FAKE_STEP_MS: '1500' } }, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const dev = await p.pair(); const a = await p.phone(dev); await a.call('chat-open', { key: c.key }); await a.call('send', { clientId: uuid(), key: c.key, text: 'short' });
+  await a.wait('live', (d) => d.live !== null); await a.wait('live', (d) => d.live === null); await a.close(); // the last picture it was sent: nothing runs
+  await p.host.call('open', c.key); await p.host.call('send', c.key, '[STEP] long'); const b = await p.phone(dev); await until(async () => (await b.call('chat-open', { key: c.key })).live, 5000, 'the running reply'); await sleep(400); const n = b.msgs.length; // in the silent step
+  await b.wait('live', (d) => d.live === null, 8000, n - 1);
+}));
+
+test('the first sync brings the chats once: not again as events', () => pc({}, async (p) => {
+  for (let i = 0; i < 5; i += 1) p.chat('shop' + i, [['hello ' + i, 'hi']]); await p.start(); const a = await p.phone(await p.pair()); assert.equal((await a.call('sync', {})).chats.length, 5); await sleep(400);
+  assert.deepEqual(a.evs('chats').flatMap((d) => d.upsert.map((x) => x.key)), []);
 }));

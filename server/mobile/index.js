@@ -13,7 +13,7 @@ const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
 const { createChats } = require('./chats');
 
-const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 8 * 1024; // 4 KB of ours and the frames around them
+const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 4 * 1024;
 const PROOF_MS = 15e3; const PING_MS = 25e3; const GONE_MS = 1000; const FOLLOW_MS = 800; const LIVE_MS = 200; const SLOW_BYTES = 8 * 1024 * 1024;
 const PER_ADDRESS = 10; const UNPROVED = 50;
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -73,18 +73,20 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     const a = chats.accounts().find((x) => x.id === accountId); if (!a || !a.signedIn || (engine === 'claude' && a.engine !== 'claude')) throw bad('That account cannot answer this chat.');
     if (model !== undefined && !a.models.some((m) => m.id === model)) throw bad('That account does not have this model.'); if (effort !== undefined && effort !== '' && !a.efforts.includes(effort)) throw bad('That is not an effort level of this account.'); return a;
   }
-  // both kinds of sending: once per clientId, the attachments checked before anything starts
-  function sendOnce(c, a, start) {
+  // both kinds of sending: once per clientId. `ready` looks at the chat or folder as it is now, so only when this clientId is new: a repeated one gets
+  // its old answer also when the chat has gone meanwhile. It and the attachments are checked before anything starts.
+  function sendOnce(c, a, ready, start) {
     if (typeof a.clientId !== 'string' || !/^[0-9A-Za-z-]{16,64}$/.test(a.clientId)) throw bad('clientId is missing.'); const t = words(a.text); const n = Array.isArray(a.attachments) ? new Set(a.attachments).size : 0; if (!t && !n) throw bad('There is nothing to send.');
-    return sends.once(a.clientId, t || `Look at the attached file${n > 1 ? 's' : ''}.`, async (keyIs) => { const paths = files.pathsOf(c.device, a.attachments); const r = start(t, paths, keyIs); if (r.status !== 'refused') files.used(a.attachments); listChanged(); return r; });
+    return sends.once(a.clientId, t || `Look at the attached file${n > 1 ? 's' : ''}.`, async (keyIs) => { const to = ready(); const paths = files.pathsOf(c.device, a.attachments); const r = start(t, paths, keyIs, to); if (r.status !== 'refused') files.used(a.attachments); listChanged(); return r; });
   }
   async function open(c, key) {
     known(key); c.turn += 1; const { turn } = c; const page = await chats.open(key, c, look); if (!conns.has(c) || c.turn !== turn) { if (c.key !== key) { const w = chats.views.get(key); if (w && w.who.delete(c) && !w.who.size) chats.views.delete(key); } throw new CallError('busy', 'Another chat was opened meanwhile.'); }
+    const l = lives.get(key); if (l) l.sent = ''; // this phone has the page's picture, not the last one sent
     chats.leave(c, key); c.key = key; client.read(key); page.chat.unread = false; return page;
   }
   let usageAt = 0;
   const CALLS = {
-    async sync(c, a) { const page = a.open !== undefined && a.open !== null ? await open(c, a.open).catch((e) => { if (e.code === 'not-found') return undefined; throw e; }) : (CALLS['chat-close'](c), undefined); if (listTimer === null) sendList(); if (!shown.size) shown = new Map(chats.list().map((x) => [x.key, text(x)])); const l = chats.list(); return { chats: l.filter((x, i) => i < 100 || x.pinned || x.state !== 'idle'), accounts: chats.accounts(), folders: [...chats.folders()].slice(0, 100).map(([id, cwd]) => ({ id, name: path.basename(cwd) || cwd })), ...(page ? { open: page } : {}) }; },
+    async sync(c, a) { const page = a.open !== undefined && a.open !== null ? await open(c, a.open).catch((e) => { if (e.code === 'not-found') return undefined; throw e; }) : (CALLS['chat-close'](c), undefined); if (!shown.size) shown = new Map(chats.list().map((x) => [x.key, text(x)])); else if (listTimer === null) sendList(); const l = chats.list(); return { chats: l.filter((x, i) => i < 100 || x.pinned || x.state !== 'idle'), accounts: chats.accounts(), folders: [...chats.folders()].slice(0, 100).map(([id, cwd]) => ({ id, name: path.basename(cwd) || cwd })), ...(page ? { open: page } : {}) }; },
     async chats(_c, a) {
       const limit = Math.max(1, Math.min(100, Number(a.limit) || 50)); const l = chats.list(); const q = typeof a.query === 'string' ? a.query.trim().slice(0, 200) : '';
       if (q) { const low = q.toLowerCase(); const hit = new Set(l.filter((x) => (x.title + ' ' + x.folder).toLowerCase().includes(low)).map((x) => x.key)); const r = await client.search(q).catch(() => null); for (const x of (r && r.results) || []) hit.add(x.key); return { chats: l.filter((x) => hit.has(x.key)).slice(0, limit), more: false }; }
@@ -94,10 +96,11 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'chat-more': (c, a) => { known(a.key); return chats.more(a.key, c, a.before); },
     'chat-close': (c) => { c.turn += 1; chats.leave(c); c.key = null; return {}; },
     'chat-new': (c, a) => {
-      const cwd = chats.folders().get(a.folderId); if (!cwd) throw gone('That folder has no chats any more.'); const mode = a.mode === undefined ? 'edit' : a.mode; if (mode !== 'ask' && mode !== 'edit') throw bad('mode is ask or edit.'); const acct = pick(a.accountId, 'mixed', a);
-      return sendOnce(c, a, (t, paths, keyIs) => { const key = client.newChat({ cwd, accountId: acct.id, model: a.model, effort: a.effort, mode }, client.promptOf(t, paths)); if (!key) return { status: 'refused', key: '', reason: 'The chat could not be made.' }; keyIs(key); return { ...client.send(key, t, paths), key }; });
+      const mode = a.mode === undefined ? 'edit' : a.mode; if (mode !== 'ask' && mode !== 'edit') throw bad('mode is ask or edit.');
+      const ready = () => { const cwd = chats.folders().get(a.folderId); if (!cwd) throw gone('That folder has no chats any more.'); return { cwd, acct: pick(a.accountId, 'mixed', a) }; };
+      return sendOnce(c, a, ready, (t, paths, keyIs, { cwd, acct }) => { const key = client.newChat({ cwd, accountId: acct.id, model: a.model, effort: a.effort, mode }, client.promptOf(t, paths)); if (!key) return { status: 'refused', key: '', reason: 'The chat could not be made.' }; keyIs(key); return { ...client.send(key, t, paths), key }; });
     },
-    send: (c, a) => { words(a.text); known(a.key); return sendOnce(c, a, (t, paths, keyIs) => { keyIs(a.key); return { ...client.send(a.key, t, paths), key: a.key }; }); },
+    send: (c, a) => sendOnce(c, a, () => known(a.key), (t, paths, keyIs) => { keyIs(a.key); return { ...client.send(a.key, t, paths), key: a.key }; }),
     stop: (_c, a) => { client.stop(known(a.key).key); return {}; },
     unqueue: async (_c, a) => ({ removed: await client.takeBack(known(a.key).key, String(a.id)) }),
     answer: (_c, a) => {
