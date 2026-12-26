@@ -121,6 +121,7 @@
     <string name="older_loading">Régebbi üzenetek betöltése...</string>
     <string name="to_end">A legújabb üzenethez</string>
     <string name="you">Te</string>
+    <string name="from_chat">Ebből a chatből: %1$s</string>
 
     <string name="phase_starting">Indul</string>
     <string name="phase_thinking">Gondolkodik</string>
@@ -138,6 +139,7 @@
     <string name="plan_approved">jóváhagyva</string>
     <string name="plan_rejected">nincs jóváhagyva</string>
     <string name="question">Kérdés</string>
+    <string name="question_skipped">nem kapott választ</string>
     <string name="answer_on_pc">Erre a gépeden válaszolj.</string>
     <string name="allow">Engedélyezem</string>
     <string name="deny">Nem engedem</string>

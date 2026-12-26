@@ -55,7 +55,7 @@ interface ItemActions {
 @Composable
 fun ItemView(item: Item, actions: ItemActions) {
     when (item) {
-        is UserItem -> UserBubble(item.text, item.at) { if (item.files.isNotEmpty()) FileRefs(item.files, actions) }
+        is UserItem -> UserBubble(item.text, item.at, from = item.from) { if (item.files.isNotEmpty()) FileRefs(item.files, actions) }
         is AssistantItem -> MarkdownText(item.text)
         is StepItem -> StepsEntry(listOf(item), actions)
         is PlanItem -> PlanEntry(item, actions)
@@ -79,11 +79,12 @@ fun ItemView(item: Item, actions: ItemActions) {
 @Composable
 private fun Line(text: String) = Text(text, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), color = tm.fg3, style = Type.meta, textAlign = TextAlign.Center)
 
-/** What the person wrote, at the right. */
+/** What the person wrote, at the right. [from]: another chat wrote it, and that is said. */
 @Composable
-fun UserBubble(text: String, at: Long, under: (@Composable () -> Unit)? = null, files: @Composable () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
-    val you = stringResource(R.string.you)
+fun UserBubble(text: String, at: Long, from: String? = null, under: (@Composable () -> Unit)? = null, files: @Composable () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
+    val you = if (from.isNullOrEmpty()) stringResource(R.string.you) else stringResource(R.string.from_chat, from)
     Column(Modifier.padding(start = 44.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(16.dp)).background(tm.bubble).padding(horizontal = 14.dp, vertical = 11.dp)) {
+        if (!from.isNullOrEmpty()) Text(you, Modifier.padding(bottom = 4.dp), color = tm.fg3, style = Type.meta)
         files()
         if (text.isNotEmpty()) SelectionContainer { Text(text, Modifier.semantics { contentDescription = "$you: $text" }, color = tm.fg, style = Type.body) }
     }

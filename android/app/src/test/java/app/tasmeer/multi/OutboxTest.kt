@@ -58,6 +58,16 @@ class OutboxTest {
         assertEquals("b", disk[1].clientId) // a no is known: the same message
     }
 
+    @Test fun `again as a new message brings its files up again - the PC takes an upload once`() = runTest {
+        for (answer in listOf("uncertain", "refused")) {
+            val b = box(); b.add(msg("a").copy(files = listOf(OutFile("p", "f0", "text/plain", 1))))
+            b.flush({ "up1" }, { SendResult(answer, "claude:1") }, { _, _ -> })
+            b.again("a") { "b" }
+            var sent: Outgoing? = null; b.flush({ "up2" }, { sent = it; SendResult("sent", "claude:1") }, { _, _ -> })
+            assertEquals(answer, "up2", sent!!.files.single().uploadId)
+        }
+    }
+
     @Test fun `a refusal is an answer - the PC keeps it, so again needs a new id`() = runTest {
         val pc = Pc(); val b = box(); b.add(msg("a")); pc.answers["a"] = SendResult("refused", "claude:1", "no")
         b.flush(noFiles, { pc.take(it) }, { _, _ -> error("not done") })

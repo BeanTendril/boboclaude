@@ -124,6 +124,8 @@ data class UserItem(
     val text: String = "",
     val files: List<FileRef> = emptyList(),
     val clientId: String? = null,
+    /** the name of the chat that sent it: then these are not the person's words */
+    val from: String? = null,
 ) : Item
 
 @Serializable
@@ -159,7 +161,9 @@ data class QuestionItem(
     override val id: String,
     override val at: Long = 0,
     val questions: List<Question> = emptyList(),
-    /** the contract does not give the shape of the answers, so they stay as they came */
+    /** open, answered, skipped, unknown */
+    val state: String = "unknown",
+    /** the question's text -> the answer's text; kept as it came, so that another shape breaks nothing */
     val answers: JsonElement? = null,
 ) : Item
 

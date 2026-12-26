@@ -122,6 +122,7 @@
     <string name="older_loading">Loading older messages...</string>
     <string name="to_end">To the newest message</string>
     <string name="you">You</string>
+    <string name="from_chat">From the chat %1$s</string>
 
     <string name="phase_starting">Starting</string>
     <string name="phase_thinking">Thinking</string>
@@ -139,6 +140,7 @@
     <string name="plan_approved">approved</string>
     <string name="plan_rejected">not approved</string>
     <string name="question">Question</string>
+    <string name="question_skipped">not answered</string>
     <string name="answer_on_pc">Answer this on your PC.</string>
     <string name="allow">Allow</string>
     <string name="deny">Do not allow</string>

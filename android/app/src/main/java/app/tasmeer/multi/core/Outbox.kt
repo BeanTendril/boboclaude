@@ -72,10 +72,10 @@ class Outbox(
 
     /**
      * The person asks again. The PC gives an id the same answer for ever, so after "cannot tell" and after a refusal it is a new
-     * message with a new id. After an error the id stays: the PC noted no answer, and may have the message after all.
+     * message with a new id, and its files go up again, for an upload is taken once. After an error the id stays: the PC noted no answer, and may have the message after all.
      */
     fun again(clientId: String, newId: () -> String) = change(clientId) {
-        if (it.state == Outgoing.State.Uncertain || !it.tried) it.copy(clientId = newId(), at = now(), tried = false, state = Outgoing.State.Waiting, reason = "")
+        if (it.state == Outgoing.State.Uncertain || !it.tried) it.copy(clientId = newId(), at = now(), tried = false, state = Outgoing.State.Waiting, reason = "", files = it.files.map { f -> f.copy(uploadId = null) })
         else it.copy(state = Outgoing.State.Waiting, reason = "")
     }
 
@@ -107,7 +107,7 @@ class Outbox(
                 when (r.status) {
                     "sent", "sent-in", "queued" -> { val was = remove(id) ?: o; done(was, r) }
                     "uncertain" -> change(id) { it.copy(state = Outgoing.State.Uncertain, reason = r.reason.orEmpty()) }
-                    else -> change(id) { it.copy(state = Outgoing.State.Refused, reason = r.reason.orEmpty(), tried = false, files = it.files.map { f -> f.copy(uploadId = null) }) }
+                    else -> change(id) { it.copy(state = Outgoing.State.Refused, reason = r.reason.orEmpty(), tried = false) }
                 }
             } catch (e: CallError) {
                 // an error is not a SendResult: the text and the id stay. "busy" and "rate" pass by themselves, and an upload the

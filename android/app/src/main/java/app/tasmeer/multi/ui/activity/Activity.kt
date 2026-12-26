@@ -35,6 +35,7 @@ import app.tasmeer.multi.core.*
 import app.tasmeer.multi.ui.*
 import app.tasmeer.multi.ui.items.ItemActions
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // Plain stand-ins (Dec 26, 2026). The activity part of the project replaces the bodies in this package; the signatures are the
 // seam described in android/README.md.
@@ -72,10 +73,12 @@ fun PlanEntry(item: PlanItem, actions: ItemActions) = Card(
 ) { MarkdownText(item.text) }
 
 @Composable
-fun QuestionEntry(item: QuestionItem, actions: ItemActions) = Card(stringResource(R.string.question), null) {
+fun QuestionEntry(item: QuestionItem, actions: ItemActions) = Card(
+    stringResource(R.string.question),
+    when (item.state) { "open" -> stringResource(R.string.plan_open); "skipped" -> stringResource(R.string.question_skipped); else -> null },
+) {
     Questions(item.questions)
-    // the contract does not give the shape of the answers yet, so only plain words are shown
-    (item.answers as? JsonObject)?.values?.forEach { Text(it.toString().trim('"'), Modifier.padding(top = 6.dp), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W600)) }
+    (item.answers as? JsonObject)?.values?.forEach { Text((it as? JsonPrimitive)?.content ?: it.toString(), Modifier.padding(top = 6.dp), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W600)) }
 }
 
 @Composable

@@ -123,7 +123,7 @@ class E2eTest {
 
     @Test fun b2_everyKindOfEntry() {
         fresh(); open("Every kind of entry in one chat")
-        for (text in listOf("Fix the flaky upload test", "test/upload.test.js", s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.switch_line, "work@example.com", "main@example.com"),
+        for (text in listOf("Fix the flaky upload test", "test/upload.test.js", s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.from_chat, "Lint the repo"), s(R.string.switch_line, "work@example.com", "main@example.com"),
             "200 times in a row", "report.txt", s(R.string.file_missing), "Test time", "Summary of the chat", "The network of the PC", s(R.string.unknown_item), s(R.string.background_work)))
             tag("messages").performScrollToNode(hasText(text, substring = true))
     }

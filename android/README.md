@@ -62,7 +62,7 @@ Every kind of entry has a plain stand-in, so the app is whole without the two pa
 
 Good to know:
 - An entry is a row of a lazy list: what should outlive scrolling away goes into `rememberSaveable(item.id)`. In the list everything takes its own height; nothing inside may scroll up and down without a fixed height.
-- `answers` of an `Ask` is an object from the question's text to the picked label, or to a list of labels. `QuestionItem.answers` is kept as raw JSON, because the contract does not give its shape.
+- `answers` of an `Ask` is an object from the question's text to the picked label, or to a list of labels. `QuestionItem.answers` is an object from the question's text to the answer's text; it is kept as raw JSON, so another shape breaks nothing.
 - Colours, type and parts come from `tm`, `Type`, `Icons` and `Parts.kt`. Texts go into `values` and `values-hu`; lint stops the build when one is missing.
 - A preview in a process of its own gets its own `App` object. `App.repo` is made on first use: do not touch it there.
 - `mock-host/data.cjs` has a chat with one of each kind of entry, "Every kind of entry in one chat". Add your cases there.
