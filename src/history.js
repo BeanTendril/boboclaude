@@ -8,6 +8,7 @@ const codexsegs = require('./codexsegs'); // Dec 21, 2026, round 2: a Codex chat
 const branch = require('./branch'); // Dec 21, 2026, round 2: only the branch Claude Code continues (src/branch.js)
 const { createChatFiles } = require('./chatfiles'); // which chat files there are (Dec 22, 2026)
 const { stripCatchUp } = require('./mixed'); // a mixed chat's messages carry a catch-up block in front (mixed.js)
+const { stepOf, resultOf } = require('./mobile/items'); // what the phone shows of a step (Dec 27, 2026)
 
 const CLAUDE_DIR = path.join(MAIN.claude, 'projects');
 const CODEX_DIR = path.join(MAIN.codex, 'sessions');
@@ -245,6 +246,31 @@ function normalize(engine, e) {
   return out;
 }
 
+// For the phone (Dec 27, 2026; src/mobile/items.js): the same items, and with them what the window does not need. Every item gets a uid that comes from
+// the file, so it is the same at each reading; a call its id and what it does; and what came back for a call is an item of its own (role 'result').
+// Only for who asks with { full: true }: the window's items, and how fast a chat opens there, stay as they are.
+const CALL_ROLES = new Set(['tool', 'relay', 'files', 'ask', 'plan']);
+function normalizeFull(engine, e) {
+  const items = normalize(engine, e); const ts = e.timestamp; let base = '';
+  if (engine === 'claude') {
+    if (e.isSidechain || e.isMeta) return items; base = e.uuid || ''; const c = e.message && Array.isArray(e.message.content) ? e.message.content.filter(Boolean) : [];
+    if (e.type === 'assistant') {
+      const calls = c.filter((x) => x.type === 'tool_use'); let n = 0; // normalize makes exactly one item of each, in this order
+      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); if (it.role === 'ask') it.full = x.input.questions.slice(0, 4); }
+    } else if (e.type === 'user') {
+      const back = c.filter((x) => x.type === 'tool_result' && x.tool_use_id); const more = back.length === 1 ? e.toolUseResult : null; const said = items.find((x) => x.role === 'answered');
+      for (const x of back) { const answers = more && more.answers && typeof more.answers === 'object' ? more.answers : back.length === 1 && said && said.pairs.length ? Object.fromEntries(said.pairs) : null; items.push({ role: 'result', id: String(x.tool_use_id), ts, ...resultOf(x, more), ...(answers ? { answers } : {}) }); }
+    }
+  } else if (e.type === 'response_item' && e.payload) {
+    const p = e.payload; base = p.id ? `${p.id}:${ts}` : ''; const call = items.find((x) => x.role === 'tool');
+    if (call) { call.id = p.call_id || p.id || ''; call.step = stepOf(p.type === 'web_search_call' ? 'web search' : p.name || 'shell', p.arguments ?? p.input ?? p.action); if (p.type === 'web_search_call' && p.status && call.id) items.push({ role: 'result', id: call.id, ts, ...resultOf({ status: p.status }) }); }
+    if (/_output$/.test(p.type || '') && p.call_id) items.push({ role: 'result', id: p.call_id, ts, ...resultOf(p) });
+  }
+  if (base) items.forEach((it, i) => { it.uid = base + ':' + i; });
+  return items;
+}
+const reading = (o) => (o && o.full ? normalizeFull : normalize);
+
 // ---------- the list ----------
 let cache = new Map(); // file -> {size, mtime, info}
 const INFO_VERSION = 4; // 2: `updated` is the last real message, not the file's modified time; 3: slash commands name chats; 4: Codex chats by what they are, not by how they begin (Dec 26, 2026)
@@ -430,13 +456,13 @@ function foldCodexSegments(out) {
 }
 const segsOf = (file) => segsByFile.get(file) || null;
 // the whole chat of a Codex file that has older files: { items, size } (size = the newest file's, where following goes on)
-function composeCodex(file) {
+function composeCodex(file, o) {
   const segs = segsByFile.get(file); if (!segs) return null;
   const total = segs.reduce((n, f) => { try { return n + fs.statSync(f).size; } catch { return n; } }, 0);
   if (total > 300 * 1024 * 1024) return null; // too big to hold: shown as its newest file, as before
   const g = codexsegs.groups(segs).values().next().value; if (!g) return null;
   const lines = codexsegs.compose(g);
-  return { items: lines.flatMap((e) => normalize('codex', e)), size: fs.statSync(file).size };
+  const norm = reading(o); return { items: lines.flatMap((e) => norm('codex', e)), size: fs.statSync(file).size };
 }
 function loadCache(f) { try { cache = new Map(Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))); } catch { /* none */ } }
 function saveCache(f) { try { fs.writeFileSync(f + '.tmp', JSON.stringify(Object.fromEntries(cache))); fs.renameSync(f + '.tmp', f); } catch { /* ignore */ } }
@@ -452,31 +478,41 @@ function branchFilter(engine, file) {
 }
 function onBranch(engine, file, entries) { return engine === 'claude' ? entries.filter(branchFilter(engine, file)) : entries; }
 const CHUNK = 3 * 1024 * 1024;
+// Where the first whole line after `start` begins. linesIn leaves out the line that `start` cuts in two, and the page before ends at `start`, so it left
+// out the other half: one entry was missing at each page (seen Dec 27, 2026). The phone's pages end here instead.
+function lineAfter(file, start, end) {
+  const fd = fs.openSync(file, 'r'); const buf = Buffer.alloc(64 * 1024);
+  try { for (let at = start; at < end;) { const n = fs.readSync(fd, buf, 0, Math.min(buf.length, end - at), at); if (!n) break; const i = buf.subarray(0, n).indexOf(10); if (i >= 0) return at + i + 1; at += n; } } finally { fs.closeSync(fd); }
+  return start;
+}
 // Items from the part of the file that ends at `end`. Reads back further until there is something to show.
-function readBefore(engine, file, end) {
-  if (engine === 'codex' && end == null) { const c = composeCodex(file); if (c) return { items: c.items, start: 0, size: c.size }; }
+// o: { full: true } gives what the phone needs too (normalizeFull); so in readAfter, readTail and readAll.
+function readBefore(engine, file, end, o) {
+  const norm = reading(o);
+  if (engine === 'codex' && end == null) { const c = composeCodex(file, o); if (c) return { items: c.items, start: 0, size: c.size }; }
   const size = fs.statSync(file).size;
   if (end == null) end = size;
   let start = end; let items = [];
-  while (start > 0 && items.filter((i) => i.role !== 'tool' && i.role !== 'thinking').length < 6) {
+  while (start > 0 && items.filter((i) => i.role !== 'tool' && i.role !== 'thinking' && i.role !== 'result').length < 6) {
     start = Math.max(0, start - CHUNK);
     const entries = onBranch(engine, file, linesIn(file, start, end, size));
-    items = entries.flatMap((e) => normalize(engine, e));
+    items = entries.flatMap((e) => norm(engine, e));
     if (end - start > 20 * CHUNK) break;
   }
+  if (start > 0 && norm === normalizeFull) start = lineAfter(file, start, end);
   return { items, start, size };
 }
 // New items appended since `from` (for following a chat that is running anywhere).
-function readAfter(engine, file, from) {
+function readAfter(engine, file, from, o) {
   const size = fs.statSync(file).size;
   if (size <= from) return { items: [], end: from, size };
   const text = readRange(file, from, size);
   const lastNl = text.lastIndexOf('\n');
   if (lastNl < 0) return { items: [], end: from, size };
-  const items = []; const keeps = branchFilter(engine, file);
+  const items = []; const keeps = branchFilter(engine, file); const norm = reading(o);
   for (const line of text.slice(0, lastNl).split('\n')) {
     if (!line || line.charCodeAt(0) !== 123) continue;
-    try { const e = JSON.parse(line); if (keeps(e)) items.push(...normalize(engine, e)); } catch { /* skip */ }
+    try { const e = JSON.parse(line); if (keeps(e)) items.push(...norm(engine, e)); } catch { /* skip */ }
   }
   return { items, end: from + Buffer.byteLength(text.slice(0, lastNl + 1), 'utf8'), size };
 }
@@ -495,9 +531,9 @@ function findFile(engine, id) {
   return hits[0] || null;
 }
 // What a chat that Claude and GPT share reads from one engine's file: the last 30 MB, or a taken-back Codex chat whole.
-function readTail(engine, file, max = 30 * 1024 * 1024) {
-  if (engine === 'codex') { const c = composeCodex(file); if (c) return { items: c.items, end: c.size }; }
-  const size = fs.statSync(file).size; const r = readAfter(engine, file, Math.max(0, size - max));
+function readTail(engine, file, max = 30 * 1024 * 1024, o) {
+  if (engine === 'codex') { const c = composeCodex(file, o); if (c) return { items: c.items, end: c.size }; }
+  const size = fs.statSync(file).size; const r = readAfter(engine, file, Math.max(0, size - max), o);
   return { items: r.items, end: r.end };
 }
 
@@ -515,14 +551,15 @@ function claudeModelsSeen(limit = 60) {
 }
 
 // Every display item of a chat, read line by line (safe for very large files).
-async function readAll(engine, file) {
-  if (engine === 'codex') { const c = composeCodex(file); if (c) return c.items; }
+async function readAll(engine, file, o) {
+  const norm = reading(o);
+  if (engine === 'codex') { const c = composeCodex(file, o); if (c) return c.items; }
   const readline = require('readline');
   const items = []; const keeps = branchFilter(engine, file);
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line || line.charCodeAt(0) !== 123) continue;
-    try { const e = JSON.parse(line); if (keeps(e)) items.push(...normalize(engine, e)); } catch { /* skip */ }
+    try { const e = JSON.parse(line); if (keeps(e)) items.push(...norm(engine, e)); } catch { /* skip */ }
   }
   return items;
 }

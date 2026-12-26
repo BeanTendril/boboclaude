@@ -15,6 +15,7 @@ const byok = require('./byok'); // key accounts: the person's own API key, any m
 const notesLib = require('./notes'); // the shared notes every run is given (Dec 18, 2026)
 const resets = require('./resets'); // limit resets: what each service says an account holds (Dec 8, 2026)
 const modelLists = require('./models'); // each Claude login's models, from Claude Code itself (Dec 22, 2026)
+const { resultOf } = require('./mobile/items'); // how a step ended, for the phone (Dec 27, 2026)
 // A key account whose model is not the maker's own (OpenRouter, a compatible service): Claude or OpenAI effort levels
 // mean nothing there, and a thinking setting it does not know could fail the request.
 const foreignModel = (acct) => !!(acct.byok && acct.byok.provider !== 'anthropic' && acct.byok.provider !== 'openai');
@@ -235,7 +236,7 @@ let thinkingDisplayOk = true; // an older Claude Code that does not know --think
 
 // Starts one turn. Calls on(event) with: {kind:'session', id} | {kind:'text', text, partial} |
 // {kind:'thinking', text} | {kind:'tool-start', name, id} | {kind:'tool', name, detail, id, sub} |
-// {kind:'tool-done', id, sub} | {kind:'ask', id, tool, input, detail} | {kind:'ask-cancel', id} |
+// {kind:'tool-done', id, sub, state, exitCode?, output?} (src/mobile/items.js resultOf) | {kind:'ask', id, tool, input, detail} | {kind:'ask-cancel', id} |
 // {kind:'done', error?, cost?} . Returns {stop(), answer(id, response)}.
 // `sub` is the step of a helper agent (Agent tool) working inside the run, not the run's own step.
 // Codex with no model picked: the default may be one this login is refused (the plan's catalog changes
@@ -466,7 +467,9 @@ function runOnce(root, { acct, chat, prompt }, on) {
       if (i >= 0) { sentHere.splice(i, 1); emit({ kind: 'said', text: t }); } // a notice, or the message that opened the turn: not ours to mark
     } else if (m.type === 'user') { // results coming back: a step finished
       const sub = m.parent_tool_use_id || null; const content = m.message?.content;
-      if (Array.isArray(content)) for (const c of content) if (c && c.type === 'tool_result') emit({ kind: 'tool-done', id: c.tool_use_id || '', sub });
+      const one = Array.isArray(content) && content.filter((c) => c && c.type === 'tool_result').length === 1;
+      // how it ended, for the phone (Dec 27, 2026): state, the exit code when Claude Code gives one, the end of the output
+      if (Array.isArray(content)) for (const c of content) if (c && c.type === 'tool_result') emit({ ...resultOf(c, one ? m.tool_use_result : null), kind: 'tool-done', id: c.tool_use_id || '', sub });
     } else if (m.type === 'rate_limit_event' && m.rate_limit_info) {
       emit({ kind: 'usage', usage: claudeUsage(m.rate_limit_info) });
     } else if (m.type === 'control_response') { // Claude Code answers something this app asked (takeBack waits for it)
@@ -501,7 +504,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
   };
   const handleCodex = (m) => {
     if (m.type === 'thread.started') emit({ kind: 'session', id: m.thread_id });
-    else if (m.type === 'item.completed' || m.type === 'item.started') { const ev = codexItemEvent(m); if (ev) emit(ev); }
+    else if (m.type === 'item.completed' || m.type === 'item.started') { const ev = codexItemEvent(m); if (ev) emit(ev.kind === 'tool-done' || ev.done ? { ...resultOf(m.item), ...ev } : ev); }
     else if (m.type === 'turn.failed') finish({ error: cleanErr(m.error?.message) });
     else if (m.type === 'error') errText = cleanErr(m.message);
     else if (m.type === 'turn.completed') finish({});
