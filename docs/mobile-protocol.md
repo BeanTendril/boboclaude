@@ -22,8 +22,10 @@ change something here changes the page in the same commit and says so.
 | `Tasmeer Multi.exe --host` | starts the hub and the gateway without a window (needs `enabled`) |
 | a normal start while it runs | `second-instance`: the window opens in that same process |
 | closing the window in host mode | the window goes, the hub and its runs go on |
-| `Tasmeer Multi.exe --stop-host` | reaches the running process by `second-instance`: polite `closing()` + `shutdown()`, then quits |
-| pair, confirm, devices | `server/mobile-cli.js` (`pair`, `devices`, `devices confirm <id>`, `devices remove <id>`, `status`), run with the app's own exe and `ELECTRON_RUN_AS_NODE=1`; it uses `server/auth.js` on the same data folder |
+| `Tasmeer Multi.exe --stop-host` | reaches the running process by `second-instance`: polite `closing()` + `shutdown()`, then quits. A desktop without host mode stays |
+| exit codes | 0; 2: `--host` while not `enabled`; 1: `--host` and the gateway could not start (a port in use). A normal start then is the plain desktop. The reason is in `<userData>/mobile-host.log` |
+| a change of the settings | counts at the next start of the process |
+| pair, confirm, devices | `server/mobile-cli.js` (`pair`, `devices`, `devices confirm <id>`, `devices remove <id>`, `status`), run by `resources\app\server\mobile-cli.cmd`: the app's own exe with `ELECTRON_RUN_AS_NODE=1` (a shell does not wait for that exe by itself); it uses `server/auth.js` on the same data folder |
 
 ## 2. Transport
 
@@ -32,7 +34,7 @@ Outside: HTTPS and WSS at a reverse proxy with a valid certificate. The gateway 
 - `/m/*` refuses every request that carries an `Origin` header: the app is not a web page, and a web page always sends one.
 - The client's address is the last `X-Forwarded-For` entry, believed only when the peer is loopback. Limits count per address: 5 wrong
   pairing codes in 15 minutes lock that address for 15 minutes; 20 failed proofs shut it out for 60 s; at most 10 unproved sockets
-  per address and 50 in all; an unproved socket may send 4 KB. A stranger must not be able to lock the paired phone out.
+  per address and 50 in all; an unproved socket may send 4 KB and has 15 s. At 50 the oldest unproved one goes, not the newcomer. A stranger must not be able to lock the paired phone out.
 - Only the paths below exist. None of the web client's pages or calls (`server/rpc.js` ALLOWED) are served.
 
 | Path | |
@@ -43,7 +45,7 @@ Outside: HTTPS and WSS at a reverse proxy with a valid certificate. The gateway 
 | `GET /m/file/<ticket>` | one file, by a ticket from `file-ticket` (one device, 60 s, `Range` allowed) |
 | `POST /m/upload/<ticket>` | raw bytes, by a ticket from `upload-ticket`; answer `{ id }` |
 
-**Pairing** is `server/auth.js` as it is: a one-time code from the PC (10 minutes), then both sides show the same 6 digits (`checkCode(cn, sn)`: SHA-256 of
+**Pairing** is `server/auth.js`, whose limits now count per address (Dec 26, 2026): a one-time code from the PC (10 minutes), then both sides show the same 6 digits (`checkCode(cn, sn)`: SHA-256 of
 `"tm-pair-check-1\n" + cn + "\n" + sn`, first 4 bytes big-endian mod 1000000, padded, written `123 456`), and the person confirms on the PC.
 **Proof:** `sig = base64url(HMAC-SHA256(base64url-decoded key, "tm-auth-1\n" + nonce + "\n" + deviceId))`, no padding.
 
@@ -59,7 +61,7 @@ phone  -> { t:'ping', at }   server -> { t:'pong', at }     every 25 s; two miss
 ```
 Close codes: 4401 key no good and 4403 removed (both: pair again), 4425 waiting for the confirmation on the PC, 4429 too many tries, 4408 try
 again, 4413 too slow (reconnect and sync). Any other close: reconnect after 1, 2, 4 ... 30 s with jitter, at once when the network returns.
-Error codes: `bad-request`, `not-found`, `not-allowed`, `busy`, `too-big`, `rate`, `failed`.
+Error codes: `bad-request`, `not-found`, `not-allowed`, `busy`, `too-big`, `rate`, `failed`. `rate`: more than 40 calls a second (80 at once).
 
 **Every phone gets events.** No device is "in charge" and nothing is replayed: after each `ready` the phone calls `sync` and replaces what it
 shows. Every event is therefore either a whole picture or an upsert by id, and may be applied twice.
@@ -69,10 +71,10 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 
 | Call | `a` | `v` |
 |---|---|---|
-| `sync` | `{ open?: key }` | `{ chats: [Chat], accounts: [Account], folders: [Folder], open?: ChatPage }`; also subscribes to `open` |
-| `chats` | `{ query?, before?, limit? }` | `{ chats, more }` newest first, at most 100; `query` searches titles and text |
+| `sync` | `{ open?: key }` | `{ chats: [Chat], accounts: [Account], folders: [Folder], open?: ChatPage }`; also subscribes to `open`. `chats`: the newest 100, and older ones that are pinned or not idle; `chats` brings the rest. No `open` in the answer: that chat is gone |
+| `chats` | `{ query?, before?, limit? }` | `{ chats, more }` newest first, at most 100; `before` is the `updatedAt` of the last one; `query` searches titles and text |
 | `chat-open` | `{ key }` | `ChatPage`; this connection now follows that chat, and only that one |
-| `chat-more` | `{ key, before }` | `{ items, more, before }` |
+| `chat-more` | `{ key, before }` | `{ items, more, before }`; only for the open chat. A page is at most 100 items or 512 KB |
 | `chat-close` | `{}` | `{}` |
 | `chat-new` | `{ clientId, folderId, accountId, model?, effort?, mode?, text, attachments? }` | `SendResult` |
 | `send` | `{ clientId, key, text, attachments? }` | `SendResult` |
@@ -93,7 +95,7 @@ No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import
 `SendResult = { status: 'sent'|'sent-in'|'queued'|'refused'|'uncertain', key, reason? }`. The host writes `clientId` to
 `<userData>/mobile-sends.json` before it starts anything and the result after it; the same `clientId` again gives the same answer and starts nothing, also while the
 first is still under way and after a restart (kept 7 days). If the host died in between, it looks for the message in the chat and its queue; not found: `uncertain`, and the phone asks the person.
-A new chat gets the key `new:<id>` first; `chat-key` tells its real one.
+A new chat has its real key (`mixed:...`) in the `SendResult` already; `chat-key` is kept for later and never sent in API 1.
 
 ## 4. Data
 
@@ -104,7 +106,7 @@ Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string
           limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }
 Folder  { id, name }                                                       // folders of existing chats, nothing else
 ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task] }
-Queued  { id, text, at, by }
+Queued  { id, text, at, by }                                               // also a message sent into this reply that Claude has not read yet
 Task    { id, type, title, state: 'running'|'ok'|'error'|'stopped', startedAt, endedAt? }
 FileRef { id, name, mime, size, kind: 'image'|'svg'|'html'|'visual'|'pdf'|'text'|'other', missing? }
 Artifact{ id, key, chatTitle, file: FileRef, title, summary, at }
@@ -134,7 +136,7 @@ Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?
 |---|---|---|
 | `chats` | `{ upsert: [Chat], removed: [key] }` | everyone |
 | `accounts` | `{ accounts }` | everyone |
-| `chat-key` | `{ from, to }` | everyone |
+| `chat-key` | `{ from, to }` | everyone (never sent in API 1) |
 | `items` | `{ key, upsert: [Item] }` | who has the chat open |
 | `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
 | `live` | `{ key, live, background }` at most 5 a second | who has the chat open |
