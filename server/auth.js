@@ -115,7 +115,7 @@ function createAuth({ dataDir, now = Date.now }) {
     if (now() > p.expires) return { error: 'expired' };
     const device = {
       id: crypto.randomBytes(6).toString('hex'),
-      name: String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Device',
+      name: String(name || '').replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, 40) || 'Device',
       key: crypto.randomBytes(32).toString('base64url'),
       pairedAt: now(), lastSeen: now(),
     };

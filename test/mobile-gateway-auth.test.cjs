@@ -62,3 +62,8 @@ test('a device removed by another process while this one notes it was used stays
   assert.equal(await ended, 0);
   assert.deepEqual(auth.devices().map((d) => d.name), ['keep']);
 });
+
+test('a phone\'s name cannot move the cursor of the terminal that shows its digits', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-name-')); const a = createAuth({ dataDir: dir }); a.pair(a.newPairing().code, 'Nice\u001b[1A\u0007\u202e phone', 'x'.repeat(22));
+  const { name } = a.pending()[0]; fs.rmSync(dir, { recursive: true, force: true }); assert.ok(!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e]/.test(name), JSON.stringify(name)); assert.match(name, /^Nice.*phone$/);
+});
