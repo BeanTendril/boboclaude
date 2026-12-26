@@ -1,0 +1,186 @@
+# The Android client's contract (mobile API 1)
+
+Dec 26, 2026. The one description of what the phone app and the PC say to each other. Code follows this page; whoever has to
+change something here changes the page in the same commit and says so.
+
+## 1. Who owns what
+
+- **One process owns the chats:** the desktop app's main process (`src/main.js`), with the one hub (`src/hub/index.js`). Runs, the
+  message queue, `prefs.json`, accounts, auto-switch and chat keys stay there. The phone is a second client of that hub, so
+  `runs` and `prefs.queue` already keep two clients from starting two runs in one chat. Never a second hub on the same data
+  folder (so never `server/main.js` next to the desktop on it).
+- **The mobile gateway** (`server/mobile/`) runs inside that process, only when switched on. It listens on 127.0.0.1.
+- **The hub's `view` belongs to the desktop window.** The gateway never calls the handlers `open`, `more`, `act`, never sends to the chat
+  `new` and never touches `prefs.draft`. It reads chats by itself, per connection.
+- Claude logins, tokens, account folders and API keys never go to the phone.
+- Shown on the phone: Claude Code chats (`claude:`) and the app's own chats (`mixed:`). Others are left out of version 1.
+
+### Host mode
+| | |
+|---|---|
+| Settings | `<userData>/mobile-host.json`: `{ "enabled": true, "port": 7879, "publicHost": "tasmeer.example.com" }`. No file, or `enabled` not true: nothing listens and the desktop behaves exactly as before |
+| `Tasmeer Multi.exe --host` | starts the hub and the gateway without a window (needs `enabled`) |
+| a normal start while it runs | `second-instance`: the window opens in that same process |
+| closing the window in host mode | the window goes, the hub and its runs go on |
+| `Tasmeer Multi.exe --stop-host` | reaches the running process by `second-instance`: polite `closing()` + `shutdown()`, then quits |
+| pair, confirm, devices | `server/mobile-cli.js` (`pair`, `devices`, `devices confirm <id>`, `devices remove <id>`, `status`), run with the app's own exe and `ELECTRON_RUN_AS_NODE=1`; it uses `server/auth.js` on the same data folder |
+
+## 2. Transport
+
+Outside: HTTPS and WSS at a reverse proxy with a valid certificate. The gateway checks:
+- `Host` is `publicHost` or loopback; anything else 400.
+- `/m/*` refuses every request that carries an `Origin` header: the app is not a web page, and a web page always sends one.
+- The client's address is the last `X-Forwarded-For` entry, believed only when the peer is loopback. Limits count per address: 5 wrong
+  pairing codes in 15 minutes lock that address for 15 minutes; 20 failed proofs shut it out for 60 s; at most 10 unproved sockets
+  per address and 50 in all; an unproved socket may send 4 KB. A stranger must not be able to lock the paired phone out.
+- Only the paths below exist. None of the web client's pages or calls (`server/rpc.js` ALLOWED) are served.
+
+| Path | |
+|---|---|
+| `GET /m/health` | `{ ok: true, api: 1 }`, nothing more |
+| `POST /m/pair` | JSON `{ code, name, cn }`, `cn` required (16-64 of `A-Za-z0-9_-`). 200 `{ deviceId, key, pending: true, sn }`; 403 `{ error: wrong\|expired\|locked\|busy\|bad }` |
+| `GET /m/ws` | the socket |
+| `GET /m/file/<ticket>` | one file, by a ticket from `file-ticket` (one device, 60 s, `Range` allowed) |
+| `POST /m/upload/<ticket>` | raw bytes, by a ticket from `upload-ticket`; answer `{ id }` |
+
+**Pairing** is `server/auth.js` as it is: a one-time code from the PC (10 minutes), then both sides show the same 6 digits (`checkCode(cn, sn)`: SHA-256 of
+`"tm-pair-check-1\n" + cn + "\n" + sn`, first 4 bytes big-endian mod 1000000, padded, written `123 456`), and the person confirms on the PC.
+**Proof:** `sig = base64url(HMAC-SHA256(base64url-decoded key, "tm-auth-1\n" + nonce + "\n" + deviceId))`, no padding.
+
+### Socket messages (JSON text)
+```
+server -> { t:'hello', nonce, api:1 }
+phone  -> { t:'auth', device, sig, app:'1.0.0' }
+server -> { t:'ready', epoch, host }                  epoch names this run of the host
+phone  -> { t:'call', id, m, a }                      a is one object
+server -> { t:'ret', id, ok:true, v } | { t:'ret', id, ok:false, e:{ code, message } }
+server -> { t:'ev', ch, d }
+phone  -> { t:'ping', at }   server -> { t:'pong', at }     every 25 s; two missed: reconnect
+```
+Close codes: 4401 key no good and 4403 removed (both: pair again), 4425 waiting for the confirmation on the PC, 4429 too many tries, 4408 try
+again, 4413 too slow (reconnect and sync). Any other close: reconnect after 1, 2, 4 ... 30 s with jitter, at once when the network returns.
+Error codes: `bad-request`, `not-found`, `not-allowed`, `busy`, `too-big`, `rate`, `failed`.
+
+**Every phone gets events.** No device is "in charge" and nothing is replayed: after each `ready` the phone calls `sync` and replaces what it
+shows. Every event is therefore either a whole picture or an upsert by id, and may be applied twice.
+A removed device: its sockets close at once, its tickets die, and each call, event and file request checks that the device still exists.
+
+## 3. Calls (the whole allowlist)
+
+| Call | `a` | `v` |
+|---|---|---|
+| `sync` | `{ open?: key }` | `{ chats: [Chat], accounts: [Account], folders: [Folder], open?: ChatPage }`; also subscribes to `open` |
+| `chats` | `{ query?, before?, limit? }` | `{ chats, more }` newest first, at most 100; `query` searches titles and text |
+| `chat-open` | `{ key }` | `ChatPage`; this connection now follows that chat, and only that one |
+| `chat-more` | `{ key, before }` | `{ items, more, before }` |
+| `chat-close` | `{}` | `{}` |
+| `chat-new` | `{ clientId, folderId, accountId, model?, effort?, mode?, text, attachments? }` | `SendResult` |
+| `send` | `{ clientId, key, text, attachments? }` | `SendResult` |
+| `stop` | `{ key }` | `{}` the reply and its background work, as Stop on the PC |
+| `unqueue` | `{ key, id }` | `{ removed }` |
+| `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
+| `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
+| `usage-refresh` | `{}` | `{}` at most once a minute |
+| `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
+| `file-ticket` | `{ key, fileId }` | `{ path, name, mime, size }` |
+| `upload-ticket` | `{ name, size, mime }` | `{ path }`; at most 25 MB each, 10 per message |
+| `devices` / `device-remove` | `{}` / `{ id }` | `{ devices: [{ id, name, pairedAt, lastSeen, current }] }` / `{ removed }` |
+
+`mode` is `ask` or `edit` (default `edit`); `full` cannot be given from the phone. An existing chat keeps its own mode.
+No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import or developer call.
+
+**Sending once.** `clientId` is a UUID the phone makes when the person presses send, and keeps with the unsent text until a `SendResult` arrives.
+`SendResult = { status: 'sent'|'sent-in'|'queued'|'refused'|'uncertain', key, reason? }`. The host writes `clientId` to
+`<userData>/mobile-sends.json` before it starts anything and the result after it; the same `clientId` again gives the same answer and starts nothing, also while the
+first is still under way and after a restart (kept 7 days). If the host died in between, it looks for the message in the chat and its queue; not found: `uncertain`, and the phone asks the person.
+A new chat gets the key `new:<id>` first; `chat-key` tells its real one.
+
+## 4. Data
+
+```ts
+Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned,
+          state: 'idle'|'working'|'waiting'|'queued'|'background' }        // waiting: for the person
+Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],
+          limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }
+Folder  { id, name }                                                       // folders of existing chats, nothing else
+ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task] }
+Queued  { id, text, at, by }
+Task    { id, type, title, state: 'running'|'ok'|'error'|'stopped', startedAt, endedAt? }
+FileRef { id, name, mime, size, kind: 'image'|'svg'|'html'|'visual'|'pdf'|'text'|'other', missing? }
+Artifact{ id, key, chatTitle, file: FileRef, title, summary, at }
+
+Item = { id, at, type, ... }      // id: unique in the chat and the same after reopening, reconnecting and restarting
+  user      { text, files: [FileRef], clientId? }
+  assistant { text }                                                       // Markdown
+  step      { kind, name, detail, state: 'running'|'ok'|'error'|'interrupted'|'unknown', exitCode?, endedAt?, output?, parent? }
+  plan      { text, state: 'open'|'approved'|'rejected'|'unknown' }
+  question  { questions: [{ question, header, multi, options: [{ label, description }] }], answers? }
+  files     { files: [FileRef], caption }
+  visual    { visual: Visual|null, file: FileRef, summary }                // null: not valid, show summary and the file
+  switch    { from, to, why: 'limit'|'low', resumed: 'resent'|'carried'|'waiting'|'no' }
+  note      { text }   error { text }
+
+Live { runId, phase: 'starting'|'thinking'|'writing'|'preparing'|'tool'|'waiting', accountId, account, startedAt,
+       text /* the answer so far */, steps: [step Item], ask: Ask|null }
+Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions? }
+```
+- `kind` of a step: `read edit search web shell build test agent browser file other`. `build` and `test` only when the command itself says so. The phone words it.
+- A step's id is `t:` + the tool call's id, live and from history alike, so the two merge. `state` comes from the tool's own result; `exitCode` only when the runner gave one.
+  `output`: at most the last 2000 characters. A step with no result after its run ended is `interrupted`; `unknown` when nobody can tell.
+- `thinking` text is never sent: the phase is all the phone gets.
+
+### Events
+| `ch` | `d` | to |
+|---|---|---|
+| `chats` | `{ upsert: [Chat], removed: [key] }` | everyone |
+| `accounts` | `{ accounts }` | everyone |
+| `chat-key` | `{ from, to }` | everyone |
+| `items` | `{ key, upsert: [Item] }` | who has the chat open |
+| `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
+| `live` | `{ key, live, background }` at most 5 a second | who has the chat open |
+| `queue` | `{ key, queue }` | who has the chat open |
+
+## 5. Files
+
+A file id is made by the host and means "this file of this chat". The host finds it again only among the chat's own `files`, `visual` and attachment items; a path never comes
+from the phone and never goes to it. It resolves the real path, serves regular files only, at most 50 MB, never login, key or app data files, with `nosniff` and
+`Content-Disposition: attachment`. A file that is gone has `missing: true`; its name and summary stay.
+An artifact is a file or visual a chat showed (`send_user_file`): the link to its chat is the chat's history itself.
+
+## 6. Visuals (`tmviz` 1)
+
+Claude writes a file `<name>.tmviz.json` and shows it with the existing `mcp__tasmeer_multi__send_user_file`. Data only, no code:
+```jsonc
+{ "tmviz": 1, "title": "Build time", "summary": "What it shows, in one or two sentences (required: the fallback)",
+  "chart": { "type": "bar|line|area|scatter|pie",
+    "x": { "label": "Day", "type": "category|number|time" }, "y": { "label": "Seconds", "unit": "s" },
+    "series": [{ "name": "CI", "points": [{ "x": "Mon", "y": 41, "note": "cold cache", "tags": { "os": "linux" } }] }] },
+  "controls": [{ "type": "filter", "tag": "os", "label": "System" }, { "type": "range", "axis": "x|y", "label": "Seconds" }],
+  "ask": "Why is {series} at {x} {y}?" }
+```
+or, in place of `chart`: `"flow": { "direction": "TB|LR", "nodes": [{ "id", "label", "shape": "box|round|diamond" }], "edges": [{ "from", "to", "label" }] }`.
+Limits: 256 KB, 20 series, 5000 points, 200 nodes, 400 edges, texts 300 characters. Unknown fields are ignored, a broken rule makes `visual: null`.
+The host checks it (`src/mobile/visual.js`); the phone draws it natively. Picking a point fills `ask` in and puts it in the message box; **nothing is ever sent by a visual**.
+
+HTML is untrusted: opened on a tap, full screen, in a WebView of its own process with no app bridge, no cookies or storage, no file or content access, every network load and
+navigation refused, and a policy put in front of the page (`default-src 'none'`, inline script and style, `data:` images). SVG is drawn as a picture, no script, no outside references. If it fails: the summary and "open the file".
+
+## 7. Who writes which files
+
+| Part | Files |
+|---|---|
+| Host and gateway | `src/main.js`, `src/hub/index.js`, `server/mobile/`, `server/mobile-cli.js`, `server/auth.js`, `package.json`, `test/mobile-gateway*.test.cjs` |
+| Items, step states, files, visual check | `src/mobile/` (pure functions, no Electron), `src/engine.js`, `src/history.js`, `src/mcp/`, `test/mobile-items*.test.cjs` |
+| App base, network, list, chat | `android/` except the next two |
+| Activity, plans, approvals, background | `android/.../ui/activity/` |
+| Visuals, files, artifacts, isolation | `android/.../ui/visual/`, `android/.../ui/artifacts/`, `android/.../preview/` |
+| Windows start and stop, proxy, domain | `deploy/windows/`, `docs/android-host.md` |
+
+What `src/mobile/` gives the gateway:
+```js
+items.fromHistory(rawItems, { key, fileId, live })  -> [Item]
+items.stepOf(name, input)                           -> { kind, name, detail }
+items.resultOf(toolResult)                          -> { state, exitCode?, output? }
+files.create({ secret })   -> { idOf(key, path), refOf(key, path), resolve(key, fileId, rawItems) -> { path, ref } | null, artifacts(key, title, rawItems) }
+visual.parse(text)                                  -> { visual } | { error, summary }
+```
