@@ -1,7 +1,7 @@
 // A pretend PC for the Android app (Dec 26, 2026): the mobile gateway of docs/mobile-protocol.md with made-up chats, and ways to
 // misbehave. Pairing and proof are the PC's real server/auth.js, on a folder of its own in the temp directory.
 //   node mock-host.cjs [--port 7899] [--speed 1]     the contract on --port, the control on the port after it, both on 127.0.0.1
-// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /next?do=lose|uncertain|refuse|slow|ask|lose-key | /stats | /reset
+// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key | /stats | /reset
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth } = require('../../server/auth.js');
@@ -102,6 +102,7 @@ async function once(a, go) { // the same clientId: the same answer, and nothing 
   if (take('uncertain')) { const r = { status: 'uncertain', key: a.key }; sends.set(a.clientId, r); return r; }
   if (take('refuse')) { const r = { status: 'refused', key: a.key, reason: 'The account is not signed in' }; sends.set(a.clientId, r); return r; }
   const r = go(); sends.set(a.clientId, r);
+  if (take('lose-long')) { for (const c of conns) c.ws.terminate(); offline = true; return new Promise(() => {}); } // until /offline?on=0
   if (take('lose')) { for (const c of conns) c.ws.terminate(); offline = true; setTimeout(() => { offline = false; }, 1500); return new Promise(() => {}); }
   return r;
 }
@@ -155,7 +156,7 @@ http.createServer((req, res) => { // the test's own hand, never part of the cont
     '/remove': () => ({ removed: auth.devices().map((d) => auth.remove(d.id)).length }), '/drop': () => { for (const c of conns) c.ws.terminate(); return {}; },
     '/offline': () => { offline = q.get('on') === '1'; if (offline) for (const c of conns) c.ws.terminate(); return { offline }; }, '/next': () => { next.add(q.get('do')); return { next: [...next] }; },
     '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, conns: conns.size, devices: auth.devices().length, calls }),
-    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; offline = false; return {}; },
+    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; offline = false; for (const c of conns) c.ws.terminate(); return {}; },
   }[u.pathname];
   if (!out || req.method !== 'POST') return json(res, 404, {}); json(res, 200, out());
 }).listen(PORT + 1, '127.0.0.1');

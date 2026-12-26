@@ -54,7 +54,8 @@ fun Root(repo: Repo) {
         var key by rememberSaveable { mutableStateOf<String?>(null) }
         val open by repo.open.collectAsStateWithLifecycle()
         LaunchedEffect(open?.key) { open?.key?.let { key = it } } // a new chat gets its real key later
-        LaunchedEffect(Unit) { if (screen == Screen.Chat) key?.let(repo::openChat) }
+        // the screens may be new while the process is not (the app was swiped away): a chat nobody sees must not count as read on the PC
+        LaunchedEffect(Unit) { if (screen == Screen.Chat) key?.let(repo::openChat) else repo.closeChat() }
         fun show(k: String) { key = k; repo.openChat(k); screen = Screen.Chat }
         fun back() { if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
         BackHandler(screen != Screen.List) { back() }
