@@ -303,6 +303,11 @@ data class Device(
     val current: Boolean = false,
 )
 
+object ArtifactList : Lenient<Artifact>(Artifact.serializer())
+
+@Serializable
+data class ArtifactsReply(@Serializable(with = ArtifactList::class) val artifacts: List<Artifact> = emptyList())
+
 @Serializable
 data class DevicesReply(val devices: List<Device> = emptyList())
 

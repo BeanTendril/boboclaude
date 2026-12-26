@@ -37,7 +37,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Said once at the bottom of the screen. */
-enum class Notice { Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc }
+enum class Notice { NoPreview, Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc }
 
 /** Sent, and not yet in the chat the PC shows: keeps the bubble on the screen for that moment. */
 data class Echo(val key: String, val message: Outgoing, val known: Set<String>, val at: Long)
@@ -98,6 +98,8 @@ class Repo(private val context: Context) {
     private val recorders = ArrayList<MutableList<Pair<String, JsonElement>>>()
     private var searching: Job? = null
     private var loadingChats = false
+    /** how far back the list was read page by page; null: not yet. The list of a sync holds old pinned chats too, so its end says nothing. */
+    private var chatsFrom: Long? = null
 
     init {
         disk.sweep(box.all.value.flatMapTo(HashSet()) { o -> o.files.map { it.path } })
@@ -179,6 +181,9 @@ class Repo(private val context: Context) {
         null
     }
 
+    /** The digits differ, or the person thinks again: this phone lets go of the key, the PC forgets it by itself. */
+    fun cancelPairing() { scope.launch { connJob?.cancel(); connJob = null; _unpaired.value = null; _pc.value?.let { keep(Pc(it.address)) } } }
+
     fun retry() { scope.launch { _unpaired.value = null; connJob?.cancel(); connJob = null; connect() } }
 
     /** Off this phone: the key, the unsent messages and everything shown. The PC is told when it can be reached. */
@@ -207,7 +212,7 @@ class Repo(private val context: Context) {
         return try {
             whole({ Wire.decodeFromJsonElement<SyncReply>(ask("sync") { if (key != null) put("open", key) }) }) { r ->
                 _chats.value = Merge.sorted(r.chats); _accounts.value = r.accounts; _folders.value = r.folders
-                _moreChats.value = r.chats.isNotEmpty()
+                _moreChats.value = r.chats.isNotEmpty(); chatsFrom = null
                 val now = _open.value
                 if (key != null && now?.key == key) { if (r.open != null) show(key, r.open) else _open.value = now.copy(gone = true, loaded = true, live = null) }
             }
@@ -215,7 +220,7 @@ class Repo(private val context: Context) {
             _open.value?.takeIf { it.key != key && !it.loaded }?.let { load(it.key) }
             true
         } catch (e: CallError) {
-            if (key == null) return false
+            if (key == null || e.code == "busy" || e.code == "rate") return false
             // most likely the open chat is not there any more; the list must come all the same
             _open.update { if (it?.key == key) it.copy(gone = true, loaded = true, live = null) else it }
             false
@@ -344,15 +349,17 @@ class Repo(private val context: Context) {
 
     fun moreChats() {
         scope.launch {
-            val have = _chats.value.orEmpty()
-            if (loadingChats || !_moreChats.value || have.isEmpty() || _link.value !is LinkState.Online) return@launch
+            if (loadingChats || !_moreChats.value || _link.value !is LinkState.Online) return@launch
             loadingChats = true
             try {
-                val r = Wire.decodeFromJsonElement<ChatsReply>(ask("chats") { put("before", have.last().updatedAt); put("limit", 50) })
-                val known = have.mapTo(HashSet()) { it.key }
-                _chats.update { Merge.sorted(it.orEmpty() + r.chats) }
-                // a page with nothing new would ask for itself for ever
-                _moreChats.value = r.more && r.chats.any { it.key !in known }
+                do {
+                    val known = _chats.value.orEmpty().mapTo(HashSet()) { it.key }
+                    val r = Wire.decodeFromJsonElement<ChatsReply>(ask("chats") { chatsFrom?.let { put("before", it) }; put("limit", 100) })
+                    _chats.update { Merge.sorted(it.orEmpty().filter { c -> r.chats.none { n -> n.key == c.key } } + r.chats) }
+                    val end = r.chats.minOfOrNull { it.updatedAt }
+                    _moreChats.value = r.more && end != null && end != chatsFrom
+                    chatsFrom = end ?: chatsFrom
+                } while (_moreChats.value && r.chats.all { it.key in known })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _moreChats.value = false
@@ -412,7 +419,7 @@ class Repo(private val context: Context) {
     }
 
     fun typed(key: String, text: String) = _drafts.update { it + (key to (it[key] ?: Draft()).copy(text = text)) }
-    fun attached(key: String, change: (List<OutFile>) -> List<OutFile>) = _drafts.update { val d = it[key] ?: Draft(); it + (key to d.copy(files = change(d.files))) }
+    private fun attached(key: String, change: (List<OutFile>) -> List<OutFile>) = _drafts.update { val d = it[key] ?: Draft(); it + (key to d.copy(files = change(d.files))) }
     /** Puts words into the message box, after what is there. It never sends. */
     fun giveBack(key: String, text: String, files: List<OutFile> = emptyList()) = _drafts.update {
         val d = it[key] ?: Draft()
@@ -455,8 +462,20 @@ class Repo(private val context: Context) {
         settle()
     }
 
+    private val _copying = MutableStateFlow(false)
+    val copying: StateFlow<Boolean> = _copying
+
+    fun attach(key: String, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        scope.launch {
+            _copying.value = true
+            try { val got = copy(uris, _drafts.value[key]?.files.orEmpty().size); attached(key) { it + got } } finally { _copying.value = false }
+        }
+    }
+    fun detach(key: String, f: OutFile) { attached(key) { it - f }; scope.launch { File(f.path).delete() } }
+
     /** Copies what was picked into the app: the picker's address is good only as long as this process. */
-    suspend fun attach(uris: List<Uri>, have: Int): List<OutFile> = runInterruptible(Dispatchers.IO) {
+    private suspend fun copy(uris: List<Uri>, have: Int): List<OutFile> = runInterruptible(Dispatchers.IO) {
         if (uris.size + have > MAX_FILES) _notices.tryEmit(Notice.TooMany)
         disk.out.mkdirs()
         uris.take(MAX_FILES - have).mapNotNull { uri ->
@@ -483,6 +502,8 @@ class Repo(private val context: Context) {
 
     // ---- the rest of the contract ----
 
+    fun say(n: Notice) { _notices.tryEmit(n) }
+
     fun stop(key: String) = act { ask("stop") { put("key", key) } }
     fun setChat(key: String, accountId: String? = null, model: String? = null, effort: String? = null) = act {
         val v = ask("set-chat") { put("key", key); accountId?.let { put("accountId", it) }; model?.let { put("model", it) }; effort?.let { put("effort", it) } } as? JsonObject
@@ -496,7 +517,8 @@ class Repo(private val context: Context) {
     fun refreshUsage() = act { ask("usage-refresh") }
     suspend fun devices(): List<Device>? = withContext(thread) { runCatching { Wire.decodeFromJsonElement<DevicesReply>(ask("devices")).devices }.getOrNull() }
     suspend fun removeDevice(id: String): Boolean = withContext(thread) { runCatching { ask("device-remove") { put("id", id) } }.isSuccess }
-    suspend fun artifacts(key: String?): JsonElement = withContext(thread) { ask("artifacts") { key?.let { put("key", it) } } }
+    /** Throws [CallError] or [NoAnswer]. */
+    suspend fun artifacts(key: String?): List<Artifact> = withContext(thread) { Wire.decodeFromJsonElement<ArtifactsReply>(ask("artifacts") { key?.let { put("key", it) } }).artifacts }
 
     /** One file of a chat, in the app's cache. Throws [CallError] or [NoAnswer]. */
     suspend fun file(key: String, ref: FileRef): File = withContext(thread) {

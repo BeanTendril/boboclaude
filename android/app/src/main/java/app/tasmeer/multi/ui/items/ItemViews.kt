@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -66,7 +68,7 @@ fun ItemView(item: Item, actions: ItemActions) {
         )
         is NoteItem -> Line(item.text)
         is ErrorItem -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.Icon(Icons.alert, null, tint = tm.err, modifier = Modifier.padding(top = 1.dp).then(Modifier))
+            Icon(Icons.alert, null, Modifier.size(18.dp), tint = tm.err)
             SelectionContainer { Text(item.text, color = tm.err, style = Type.control) }
         }
         is UnknownItem -> Line(stringResource(R.string.unknown_item) + if (item.text.isEmpty()) "" else ": " + item.text)

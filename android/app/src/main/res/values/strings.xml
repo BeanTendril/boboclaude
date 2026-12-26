@@ -166,6 +166,8 @@
     <string name="devices_offline">Shown when your PC can be reached.</string>
     <string name="version">Version %1$s</string>
 
+    <string name="notice_no_preview">This version cannot show this file yet</string>
+    <string name="artifacts">Files from your chats</string>
     <string name="notice_offline">Your PC cannot be reached now</string>
     <string name="notice_failed">That did not work</string>
     <string name="notice_answered">This was answered already</string>

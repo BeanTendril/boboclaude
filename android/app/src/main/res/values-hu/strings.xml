@@ -165,6 +165,8 @@
     <string name="devices_offline">Akkor látszik, amikor a géped elérhető.</string>
     <string name="version">%1$s verzió</string>
 
+    <string name="notice_no_preview">Ez a verzió még nem tudja megmutatni ezt a fájlt</string>
+    <string name="artifacts">Fájlok a csevegésekből</string>
     <string name="notice_offline">A géped most nem érhető el</string>
     <string name="notice_failed">Ez nem sikerült</string>
     <string name="notice_answered">Erre már érkezett válasz</string>
