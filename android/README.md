@@ -85,5 +85,7 @@ The virtual device is made once: `android sdk install system-images/android-36/d
 
 The release is shrunk by R8, which the tests above do not see: `gradlew assembleDebug -Ptm.minify`, then `node smoke.cjs` drives such a build from outside.
 
+Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched.
+
 By hand: `node mock-host.cjs`, `adb -s emulator-5584 reverse tcp:7899 tcp:7899`, the address `http://127.0.0.1:7899` in the debug app, and a code from `curl -X POST http://127.0.0.1:7900/pair`;
 `/confirm` confirms it. The other switches are at the top of `mock-host.cjs`.
