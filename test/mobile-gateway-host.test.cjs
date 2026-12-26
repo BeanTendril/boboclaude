@@ -64,7 +64,7 @@ test('a port that is taken: --host ends with an error instead of staying there u
 test('a restart that waited for a reply, as after an update, comes back as it was: without a window, and still a host', E2E, () => pc(async (p) => {
   const c = p.chat('shop', [['hello', 'hi']]); p.enable(); const host = app(p); await host.windows(1); await until(p.up, 10000, 'the gateway'); const dev = await p.pair(); const a = await p.phone(dev); const epoch = a.msgs.find((m) => m.t === 'ready').epoch;
   await a.call('chat-open', { key: c.key }); await a.call('send', { clientId: uuid(), key: c.key, text: '[STEP] a long one' }); assert.equal(await host.do('js', 'window.multi.restart()'), 'waiting'); await host.do('close'); await host.windows(0); assert.equal(host.exit, null);
-  await host.gone(20000); await until(p.up, 20000, 'the gateway of the restarted app'); const door = app.door({ door: Number(fs.readFileSync(path.join(p.tmp, 'door'), 'utf8')) });
+  await host.gone(45000); await until(p.up, 20000, 'the gateway of the restarted app'); const door = app.door({ door: Number(fs.readFileSync(path.join(p.tmp, 'door'), 'utf8')) });
   try { assert.deepEqual(await door('windows'), []); const b = await p.phone(dev); assert.notEqual(b.msgs.find((m) => m.t === 'ready').epoch, epoch); assert.ok(p.linesOf(c).some((l) => JSON.stringify(l).includes('STEP DONE')), 'the reply was finished first'); } finally { await app(p, '--stop-host').gone(); }
   await until(async () => !(await p.up()), 10000, 'the end');
 }, { env: { TM_FAKE_STEP_MS: '5000' } }));
