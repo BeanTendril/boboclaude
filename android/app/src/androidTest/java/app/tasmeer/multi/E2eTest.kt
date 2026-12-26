@@ -77,6 +77,7 @@ class E2eTest {
 
     /** Every test but the pairing starts with a fresh mock and the list. */
     private fun fresh() {
+        repo.outbox.value.forEach { repo.drop(it.clientId) }
         repo.typed("claude:empty", "") // what an earlier test left in the box
         until("no chat is open") { repo.open.value == null }
         ctl("/reset"); online()
@@ -183,6 +184,12 @@ class E2eTest {
         tag("message").performTextReplacement("")
     }
 
+    @Test fun d3_refusedThenAgain() {
+        fresh(); open("A quiet chat"); ctl("/next?do=refuse"); send("Now then")
+        see("The account is not signed in"); tag("again").performClick(); finished()
+        assertEquals(listOf("Now then"), runs())
+    }
+
     @Test fun e1_queueTakeBackAndStop() {
         fresh(); open("A quiet chat"); ctl("/next?do=slow"); send("First")
         until("it runs") { repo.open.value?.live != null }
@@ -237,10 +244,33 @@ class E2eTest {
         open("A quiet chat"); finished(); assertEquals(1, mine("Through a killed app"))
     }
 
+    /** The line is dead but nobody said so, as after a long sleep: coming back to the app finds out within seconds. */
+    @Test fun g2_backToTheAppOnADeadLine() {
+        fresh(); ctl("/deaf?on=1")
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        until("the dead line is given up", 9_000) { repo.link.value !is LinkState.Online }
+        ctl("/deaf?on=0"); online()
+    }
+
     @Test fun z1_removedOnThePc() {
         fresh(); open("A quiet chat"); tag("message").performTextInput("draft"); ctl("/remove")
         see(s(R.string.pair_was_removed))
         assertEquals("", repo.pc.value?.box); assertEquals(null, repo.chats.value); assertEquals(null, repo.open.value)
         assertFalse(File(app.noBackupFilesDir, "pc.json").readText().contains("\"device\":\"a"))
+    }
+
+    @Test fun z2_forgetThisPc() {
+        repo.outbox.value.forEach { repo.drop(it.clientId) }
+        a2_pairCompareConfirm()
+        ctl("/offline?on=1"); repo.send("claude:empty", "never sent", emptyList()); until("kept") { repo.outbox.value.size == 1 }
+        ctl("/offline?on=0"); ctl("/next?do=refuse"); online(); until("refused") { repo.outbox.value.singleOrNull()?.reason?.isNotEmpty() == true }
+        tag("settings").performClick(); tag("forget").performScrollTo().performClick(); seeTag("confirm"); tag("confirm").performClick()
+        until("nothing is left") { repo.pc.value == null && repo.link.value == LinkState.Off }
+        see(s(R.string.pair_intro))
+        Thread.sleep(1_500) // the PC closes the socket of a removed phone as well: that must not bring anything back
+        assertEquals(null, repo.pc.value); assertEquals(null, repo.unpaired.value); assertTrue(repo.outbox.value.isEmpty())
+        for (f in listOf("pc.json", "outbox.json", "drafts.json")) assertFalse(f, File(app.noBackupFilesDir, f).exists())
+        assertEquals("the PC let go of the phone too", 0, JSONObject(ctl("/stats")).getInt("devices"))
     }
 }

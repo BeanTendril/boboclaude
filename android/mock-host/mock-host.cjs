@@ -1,7 +1,7 @@
 // A pretend PC for the Android app (Dec 26, 2026): the mobile gateway of docs/mobile-protocol.md with made-up chats, and ways to
 // misbehave. Pairing and proof are the PC's real server/auth.js, on a folder of its own in the temp directory.
 //   node mock-host.cjs [--port 7899] [--speed 1]     the contract on --port, the control on the port after it, both on 127.0.0.1
-// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key | /stats | /reset
+// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key | /stats | /reset
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth } = require('../../server/auth.js');
@@ -13,7 +13,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-mock-'));
 const epoch = crypto.randomBytes(4).toString('hex');
 let auth = createAuth({ dataDir }); let db = makeData();
 let sends = new Map(); let runs = []; let queues = {}; let tickets = new Map(); let uploads = new Map(); let running = new Map(); let alias = new Map();
-let offline = false; let next = new Set(); let refusedOrigin = 0; let calls = [];
+let offline = false; let deaf = false; let next = new Set(); let refusedOrigin = 0; let calls = [];
 const conns = new Set();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / SPEED));
 const id = (p) => p + crypto.randomBytes(5).toString('hex');
@@ -133,6 +133,7 @@ server.on('upgrade', (req, sock, head) => {
     const p = { ws, ready: false, open: null, device: null }; conns.add(p); ws.on('close', () => conns.delete(p)); ws.on('error', () => {});
     const nonce = auth.challenge(); ws.send(JSON.stringify({ t: 'hello', nonce, api: 1 }));
     ws.on('message', async (raw) => {
+      if (deaf) return; // the line stands and nobody listens
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!p.ready) {
         if (m.t !== 'auth') return ws.close(4401);
@@ -154,9 +155,9 @@ http.createServer((req, res) => { // the test's own hand, never part of the cont
   const out = {
     '/pair': () => auth.newPairing(), '/confirm': () => ({ confirmed: auth.pending().map((d) => { auth.confirm(d.id); return d.check; }) }), '/pending': () => auth.pending(),
     '/remove': () => ({ removed: auth.devices().map((d) => auth.remove(d.id)).length }), '/drop': () => { for (const c of conns) c.ws.terminate(); return {}; },
-    '/offline': () => { offline = q.get('on') === '1'; if (offline) for (const c of conns) c.ws.terminate(); return { offline }; }, '/next': () => { next.add(q.get('do')); return { next: [...next] }; },
+    '/offline': () => { offline = q.get('on') === '1'; if (offline) for (const c of conns) c.ws.terminate(); return { offline }; }, '/deaf': () => { deaf = q.get('on') === '1'; return { deaf }; }, '/next': () => { next.add(q.get('do')); return { next: [...next] }; },
     '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, conns: conns.size, devices: auth.devices().length, calls }),
-    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; offline = false; for (const c of conns) c.ws.terminate(); return {}; },
+    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; offline = false; deaf = false; for (const c of conns) c.ws.terminate(); return {}; },
   }[u.pathname];
   if (!out || req.method !== 'POST') return json(res, 404, {}); json(res, 200, out());
 }).listen(PORT + 1, '127.0.0.1');

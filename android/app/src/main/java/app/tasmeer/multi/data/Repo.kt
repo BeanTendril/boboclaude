@@ -110,7 +110,12 @@ class Repo(private val context: Context) {
 
     // ---- connection ----
 
-    fun foreground() { scope.launch { leaving?.cancel(); connect() } }
+    fun foreground() {
+        scope.launch {
+            leaving?.cancel(); connect()
+            conn?.networkReturned() // the phone may have slept: try now, or see whether the line still lives
+        }
+    }
 
     /** A minute of grace: a look at another app, a picked photo or a turned phone must not break the connection. */
     fun background() {
@@ -456,7 +461,7 @@ class Repo(private val context: Context) {
     private fun arrived(o: Outgoing, r: SendResult) {
         val key = r.key ?: o.key
         val known = _open.value?.items.orEmpty().filterIsInstance<UserItem>().mapTo(HashSet()) { it.id }
-        if (r.status != "queued") _echoes.update { it + Echo(key, o, if (o.new != null) emptySet() else known, System.currentTimeMillis()) }
+        if (r.status == "sent") _echoes.update { it + Echo(key, o, if (o.new != null) emptySet() else known, System.currentTimeMillis()) }
         o.files.forEach { File(it.path).delete() }
         if (_open.value?.key == o.shownIn && o.new != null) { _open.value = OpenChat(key, loaded = false); scope.launch { load(key) } }
         settle()

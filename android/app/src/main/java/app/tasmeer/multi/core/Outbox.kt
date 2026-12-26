@@ -26,7 +26,7 @@ data class Outgoing(
     val at: Long,
     val files: List<OutFile> = emptyList(),
     val new: NewChat? = null,
-    /** it has left the phone at least once: from then on only the PC knows whether it arrived */
+    /** it has left the phone and no answer came yet: only the PC knows whether it arrived */
     val tried: Boolean = false,
     val state: State = State.Waiting,
     val reason: String = "",
@@ -70,12 +70,13 @@ class Outbox(
     fun takeBack(clientId: String): Outgoing? =
         _all.value.find { it.clientId == clientId && (!it.tried || it.state != Outgoing.State.Waiting) }?.let { remove(clientId) }
 
-    /** The person asks again. After "cannot tell" it is a new message with a new id; after a no the id stays. */
+    /**
+     * The person asks again. The PC gives an id the same answer for ever, so after "cannot tell" and after a refusal it is a new
+     * message with a new id. After an error the id stays: the PC noted no answer, and may have the message after all.
+     */
     fun again(clientId: String, newId: () -> String) = change(clientId) {
-        when (it.state) {
-            Outgoing.State.Uncertain -> it.copy(clientId = newId(), at = now(), tried = false, state = Outgoing.State.Waiting, reason = "")
-            else -> it.copy(at = if (it.tried) it.at else now(), state = Outgoing.State.Waiting, reason = "")
-        }
+        if (it.state == Outgoing.State.Uncertain || !it.tried) it.copy(clientId = newId(), at = now(), tried = false, state = Outgoing.State.Waiting, reason = "")
+        else it.copy(state = Outgoing.State.Waiting, reason = "")
     }
 
     fun rename(from: String, to: String) { if (_all.value.any { it.key == from }) set(_all.value.map { if (it.key == from) it.copy(key = to) else it }) }
@@ -106,7 +107,7 @@ class Outbox(
                 when (r.status) {
                     "sent", "sent-in", "queued" -> { val was = remove(id) ?: o; done(was, r) }
                     "uncertain" -> change(id) { it.copy(state = Outgoing.State.Uncertain, reason = r.reason.orEmpty()) }
-                    else -> change(id) { it.copy(state = Outgoing.State.Refused, reason = r.reason.orEmpty()) }
+                    else -> change(id) { it.copy(state = Outgoing.State.Refused, reason = r.reason.orEmpty(), tried = false, files = it.files.map { f -> f.copy(uploadId = null) }) }
                 }
             } catch (e: CallError) {
                 // an error is not a SendResult: the text and the id stay. "busy" and "rate" pass by themselves, and an upload the

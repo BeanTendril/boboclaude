@@ -58,6 +58,14 @@ class OutboxTest {
         assertEquals("b", disk[1].clientId) // a no is known: the same message
     }
 
+    @Test fun `a refusal is an answer - the PC keeps it, so again needs a new id`() = runTest {
+        val pc = Pc(); val b = box(); b.add(msg("a")); pc.answers["a"] = SendResult("refused", "claude:1", "no")
+        b.flush(noFiles, { pc.take(it) }, { _, _ -> error("not done") })
+        b.again("a") { "b" }
+        b.flush(noFiles, { pc.take(it) }, { _, _ -> })
+        assertEquals(listOf("text a"), pc.runs); assertTrue(disk.isEmpty())
+    }
+
     @Test fun `older than the PC remembers is never sent again by itself`() = runTest {
         box().add(msg("a").copy(tried = true)); box().add(msg("new"))
         clock += 7 * 24 * 3600_000L
