@@ -55,6 +55,12 @@ if (WRITE && FORK && !KEEP_ID) { // copy the other session's lines (found in any
     lastUuid = [...copied].reverse().find((o) => o.uuid)?.uuid || null;
   }
 }
+// A plain --resume goes on where the chat ended (Dec 26, 2026), as Claude Code does: without this the first new line had no parent, a second start
+// of the chat, and src/branch.js took everything before it for a branch that was left.
+if (WRITE && resumeAt > 0 && !FORK) {
+  const fs = require('fs'); const path = require('path');
+  try { for (const d of fs.readdirSync(projectsDir())) { const f = path.join(projectsDir(), d, SID + '.jsonl'); if (fs.existsSync(f)) for (const line of fs.readFileSync(f, 'utf8').split('\n').filter(Boolean)) { const o = JSON.parse(line); if (o.uuid && (o.type === 'user' || o.type === 'assistant')) lastUuid = o.uuid; } } } catch { /* a new chat */ }
+}
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const sys = (subtype, rest) => out({ type: 'system', subtype, session_id: SID, uuid: 'u' + Math.random(), ...rest });
 const T1 = { task_id: 'agent1', run_id: 'r1', task_type: 'local_agent', subagent_type: 'general-purpose', description: 'sleeper' };

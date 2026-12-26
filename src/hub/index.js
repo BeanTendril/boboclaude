@@ -51,6 +51,7 @@ const { createMemHub } = require('../memhub'); // shared notes, learn from a cha
 const unattendedRules = require('../unattended');
 const { localCallOk } = require('../localguard'); // who may call a local server (Dec 18, 2026 audit)
 const { createReach } = require('../reach'); // Telegram and push messages when you are away (Dec 18, 2026)
+const { createMobileHub } = require('../mobilehub'); // the phone's gateway as a second client (Dec 26, 2026)
 const { createTelegram } = require('../telegram'); // the Telegram bot link: token, code, send (Dec 18, 2026)
 const isMixed = (k) => typeof k === 'string' && k.startsWith('mixed:');
 const isDotKey = (k) => typeof k === 'string' && k.startsWith('dot:');
@@ -62,6 +63,7 @@ let host = null; let rootDir = ''; let hubOpts = { where: 'desktop', browsers: t
 const root = () => rootDir;
 const handlers = {}; // the window's calls by channel name: IPC on the desktop, the socket on the server
 let projHub = null; // projects (Dec 24, 2026; startProjects below)
+let phone = null; // a second client of this hub, made at the end (Dec 26, 2026; src/mobilehub.js)
 const handle = (name, fn) => { handlers[name] = fn; };
 const atStart = []; // work that waits for start(): the timers and the Antigravity service
 const every = (fn, ms) => atStart.push(() => setInterval(fn, ms));
@@ -133,7 +135,7 @@ let sessions = [];          // from history files
 const runs = new Map();     // chat key -> { handle, live }
 let view = null;            // the open chat: { key, engine, id, file, start, end }
 
-const send = (ch, d) => { if (host) host.emit(ch, d); };
+const send = (ch, d) => { if (host) host.emit(ch, d); if (phone) phone.tell(ch, d); };
 const getAcct = (id) => prefs.accounts.find((a) => a.id === id);
 // Accounts are shown by the email their login really uses. A Dot answers as itself (its name).
 const label = (a) => (a && a.engine === 'dot' ? a.name || 'Dot' : (a && (engine.accountEmail(root(), a) || a.name || (a.byok ? byok.labelOf(a.byok, '') : ''))) || '');
@@ -276,11 +278,14 @@ const titleOf = (t) => String(t || '').split(/\s+Attached files? \(open from the
 // A new chat from the message box is a mixed chat when a Claude or Codex account starts it (Nov 25, 2026).
 function newMixedChat(prompt, cwd) { // cwd: the chat's own worktree (Dec 18, 2026)
   if (prefs.mixedChats === false) return null;
-  const a = getAcct(prefs.draft.accountId); if (!a || !mixed.ENGINES.includes(a.engine)) return null; // Gemini: an ordinary Antigravity chat
-  const m = mixed.create({ cwd: cwd || prefs.draft.cwd || os.homedir(), title: titleOf(prompt) });
-  const mk = 'mixed:' + m.id;
-  prefs.chat[mk] = { accountId: a.id, mode: prefs.draft.mode || 'full', model: prefs.draft.model || '', effort: prefs.draft.effort || '' };
-  prefs.lastAccount[a.engine] = a.id; savePrefs();
+  const mk = makeMixed(prompt, { ...prefs.draft, cwd: cwd || prefs.draft.cwd, mode: prefs.draft.mode || 'full' }); if (!mk) return null; // Gemini: an ordinary Antigravity chat
+  const a = getAcct(prefs.draft.accountId); prefs.lastAccount[a.engine] = a.id; savePrefs();
+  return mk;
+}
+function makeMixed(prompt, p) { // from the window's new-chat box, or as the phone asked (Dec 26, 2026)
+  const a = getAcct(p.accountId); if (!a || !mixed.ENGINES.includes(a.engine)) return null;
+  const mk = 'mixed:' + mixed.create({ cwd: p.cwd || os.homedir(), title: titleOf(prompt) }).id;
+  prefs.chat[mk] = { accountId: a.id, mode: p.mode, model: p.model || '', effort: p.effort || '' }; savePrefs();
   refreshSessions();
   return mk;
 }
@@ -1641,20 +1646,24 @@ handle('send', (_e, key, text, files) => {
   if (!prompt) return;
   if (key === 'new' && !runs.has('new') && !prefs.draft.projectId && wt.wantsOwn(prefs.draft.cwd)) return sendInOwnWorktree(prompt); // (a project's lead stays in the project's own folder: its workers get the copies) // "Own worktree" is on: a worktree first (Dec 18, 2026)
   if (key === 'new' && !runs.has('new')) { const pid = prefs.draft.projectId; const mk = newMixedChat(prompt); if (mk) { if (pid) { projHub.adopt(pid, mk); delete prefs.draft.projectId; savePrefs(); } startRun(mk, prompt, { fromDraft: true }); openChat(mk); send('select', mk); return 'sent'; } }
+  if (key === 'new' && (runs.has(key) || queueOf(key).length)) return;
+  return sendTo(key, prompt).status;
+});
+function sendTo(key, prompt) { // one message into a chat, from the window or the phone: { status, reason? }
+  if (!prompt) return { status: 'refused', reason: 'Nothing to send.' };
   if (runs.has(key) || queueOf(key).length) {
-    if (key === 'new') return;
     // Claude is working (Dec 3, 2026, Tasmeer: "new mesg and a force msg claude ona curent task it should and must read
     // that"): the message goes into that reply at once and Claude reads it after the step it is on, as Claude Code
     // itself takes a message typed while it works. It waits for the reply to end only behind messages already waiting,
     // when the chat's settings changed since the reply started (it then runs with the new ones), or for Codex and Gemini.
     const r = runs.get(key);
-    if (r && !queueOf(key).length && runMatchesChat(key, r) && sayInto(key, r, prompt, false)) return 'sent-in';
+    if (r && !queueOf(key).length && runMatchesChat(key, r) && sayInto(key, r, prompt, false)) return { status: 'sent-in' };
     const q = enqueue(key, { prompt, by: 'you', hop: 0 });
-    return q.error ? 'refused' : 'queued';
+    return q.error ? { status: 'refused', reason: q.error } : { status: 'queued' };
   }
   const st = startRun(key, prompt);
-  return st.error ? 'refused' : st.queued ? 'queued' : 'sent';
-});
+  return st.error ? { status: 'refused', reason: st.error } : { status: st.queued ? 'queued' : 'sent' };
+}
 // A new chat with "Own worktree" on (Dec 18, 2026): before the first message runs, the worktree and its branch are made and the
 // project's setup script runs in it (src/wtchat.js). The chat shows "Setting up the worktree..." meanwhile. A failure stops the
 // send ('refused': the words go back to the box) and says why. Then the chat is made with the worktree as its folder.
@@ -1824,19 +1833,20 @@ function moveAfterLimit(entry) {
   moveChatTo(key, { ...(entry.p || {}) }, acct, to, { draft: !!entry.fromDraft });
   const untouched = !live.steps && !live.subSteps && !String(entry.reply || '').trim() && !String(live.text || '').trim()
     && !(live.said || []).some((m) => m.taken) && !!String(live.user || '').trim();
-  const moved = { from: label(acct), to: label(to), why: 'limit', window: '', left: 0, resetsAt: 0, resent: true, carry: !untouched };
+  const moved = { from: label(acct), to: label(to), why: 'limit', window: '', left: 0, resetsAt: 0, resent: true, carry: !untouched, at: Date.now() };
   const prompt = untouched ? live.user : carryNote(moved);
   const opts = { from: entry.from, hop: entry.hop, reportBack: entry.reportBack, message: entry.message, tried, moved, fromDraft: !!entry.fromDraft, schedule: entry.schedule, unattended: entry.unattended };
   const busy = P.helpersOf(key);
   usageLog(`auto-switch: ${label(acct)} (${acct.id}) hit its limit; chat ${key} moves to ${label(to)} (${to.id}), ${untouched ? 'message sent again' : 'carries on'}${busy ? ' once its agents end' : ''}`);
   if (busy) {
-    P.block(key);
+    P.block(key); if (phone) phone.tell('switch', { key, moved, resumed: 'waiting' });
     const q = enqueue(key, { prompt, by: 'you', ...opts, note: `Goes to ${moved.to} as soon as the agents still working on ${moved.from} end (that account is out of usage). Send now stops them.` });
     if (!q.error) return { moved, resent: true, queued: true };
   } else {
     const st = startRun(key, prompt, opts);
     if (!st.error) return { moved, resent: true, queued: !!st.queued };
   }
+  if (phone) phone.tell('switch', { key, moved, resumed: 'no' });
   return { moved: { ...moved, resent: false, carry: false }, resent: false };
 }
 function startRun(key, prompt, opts = {}) {
@@ -1869,11 +1879,12 @@ function startRun(key, prompt, opts = {}) {
   const mv = opts.stay ? null : moveBeforeRun(acct, opts.tried);
   if (mv && agentsNow > 0 && mv.low.left > 0) usageLog(`auto-switch: ${label(acct)} (${acct.id}) has ${mv.low.left}% left, but chat ${key} still has agents working in its live run: the message goes into it, the move waits`);
   else if (mv) {
-    moved = { from: label(acct), to: label(mv.to), why: 'low', window: mv.low.label, left: mv.low.left, resetsAt: mv.low.resetsAt || 0, resent: false };
+    moved = { from: label(acct), to: label(mv.to), why: 'low', window: mv.low.label, left: mv.low.left, resetsAt: mv.low.resetsAt || 0, resent: false, at: Date.now() };
     usageLog(`auto-switch: ${label(acct)} (${acct.id}) has ${mv.low.left}% left of its ${mv.low.label} limit; chat ${key} moves to ${label(mv.to)} (${mv.to.id})`);
     moveChatTo(key, p, acct, mv.to, { draft: !!opts.fromDraft }); acct = mv.to;
     if (takesNow && !agentsNow) forceNew = true; // only idling: nothing in it to wait for
   }
+  if (moved && phone) phone.tell('switch', { key, moved, resumed: moved.carry ? 'carried' : 'resent' }); // kept for the phone: it may be away now (Dec 26, 2026)
   // phase / step / running / steps let the window say what a long run is doing right now
   // ("Running Bash: node ...", "Thinking", 31m, 112 steps), `from` who sent it when it was another chat, and `moved`
   // which account the chat just moved off and why.
@@ -2113,12 +2124,14 @@ function wakeRun(old) {
 function procEvent(entry, ev) {
   const info = entry.proc; if (!info) return;
   if (ev.kind === 'bg') {
+    if (phone) phone.onBackground(info.key, ev.tasks || [], { statusOf: (id) => (info.tasks.get(id) || {}).status });
     P.setBg(info, ev.tasks);
     pushSessions(); pushAgentLive(info);
     if (!info.bg.length) restartIfIdle(); // the last helper ended: an update waiting for quiet can go now
   } else if (ev.kind === 'task') {
     P.setTask(info, ev); pushAgentLiveSoon(info);
   } else if (ev.kind === 'exit') {
+    if (phone && info.bg.length) phone.onBackground(info.key, [], { over: true });
     P.exit(info); pushAgentLive(info);
     if (info.entry) releaseRun(info.entry);
     if (info.token) { runTokens.delete(info.token); try { fs.unlinkSync(info.mcpFile); } catch { /* gone */ } }
@@ -3043,11 +3056,15 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
       return rewindLib.rewindChat(file, at, (target) => engine.rewindClaude(root(), acct, { cwd: s.cwd, sessionId: sid, at: target }));
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
+// ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
+phone = createMobileHub({ prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+  busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
+  leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 function createAppHub({ root: dir, host: h, opts = {} }) {
   if (created) throw new Error('one hub per process');
   created = true; rootDir = dir; host = h; hubOpts = { ...hubOpts, ...opts };
   return {
-    handlers, actions: act, start, focused, closing, shutdown, resync, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
+    handlers, client: phone.client, actions: act, start, focused, closing, shutdown, resync, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
     recentFolders: () => [...new Set(sessions.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.cwd).filter(Boolean))], // the folders the chats ran in, newest first
     windowBounds: { get: () => prefs.bounds, set: (b) => { prefs.bounds = b; savePrefs(); } }, // the desktop window's size and place
   };
