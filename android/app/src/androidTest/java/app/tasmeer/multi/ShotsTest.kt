@@ -34,11 +34,14 @@ class ShotsTest {
     private fun tap(tag: String) { ui.waitUntil(10_000) { ui.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }; ui.onNodeWithTag(tag).performClick() }
 
     @Test fun walk() {
+        if (look == "landscape") {
+            ui.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            ui.waitUntil(10_000) { ui.activity.resources.configuration.run { screenWidthDp > screenHeightDp } }
+        }
         ui.waitUntil(15_000) { repo.link.value is LinkState.Online && repo.chats.value != null }
         shot("1-list")
         tap("accounts"); shot("2-accounts")
-        ui.activityRule.scenario.recreate() // closes the sheet
-        ui.waitUntil(10_000) { repo.link.value is LinkState.Online }
+        back()
         for (key in listOf("claude:md", "claude:all", "claude:ask")) {
             openByRow(key)
             shot("3-" + key.substringAfter(':'))

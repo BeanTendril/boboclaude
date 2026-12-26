@@ -102,7 +102,7 @@ private fun Form(repo: Repo, pc: Pc?) {
 
     fun go() {
         if (busy) return
-        val to = Address.parse(address, BuildConfig.DEBUG)
+        val to = Address.parse(address, BuildConfig.LOCAL_HTTP)
         if (to == null) { error = R.string.pair_bad_address; return }
         if (code.count { it.isLetterOrDigit() } != 8) { error = R.string.pair_wrong; return }
         error = null; busy = true

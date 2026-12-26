@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,18 +108,17 @@ fun Composer(
             )
             Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Icons.clip, R.string.attach) { attaching = true }
-                Spacer(Modifier.weight(0.01f))
                 val name = listOf(modelName(account, model), if (effort.isEmpty()) "" else effortName(effort)).filter { it.isNotEmpty() }
                 val who = stringResource(R.string.who_answers, (listOf(account?.label.orEmpty()) + name).joinToString(", "))
-                Row(
-                    Modifier.weight(1f, fill = false).clip(RoundedCornerShape(12.dp)).clickable(enabled = accounts.isNotEmpty(), role = Role.Button) { picking = true }.testTag("who").semantics(mergeDescendants = true) { contentDescription = who }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Row(
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = accounts.isNotEmpty(), role = Role.Button) { picking = true }.testTag("who").semantics(mergeDescendants = true) { contentDescription = who }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SeatToken(account, 20.dp)
                     Text(name.firstOrNull() ?: account?.label.orEmpty(), Modifier.weight(1f, fill = false), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W500), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (name.size > 1) Text(name[1], color = tm.fg3, style = Type.control, maxLines = 1)
                     Icon(Icons.down, null, Modifier.size(14.dp), tint = tm.fg3)
-                }
+                } }
                 if (working) IconAction(Icons.stop, R.string.stop, Modifier.testTag("stop"), tint = tm.fg) { repo.stop(key) }
                 val send = stringResource(R.string.send)
                 Box(

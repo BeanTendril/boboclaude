@@ -41,7 +41,17 @@ android {
         }
     }
     buildTypes {
+        // -Ptm.minify: shrunk as the release is, but able to reach the mock host (mock-host/smoke.cjs)
+        debug {
+            buildConfigField("boolean", "LOCAL_HTTP", "true") // plain HTTP to 127.0.0.1 and 10.0.2.2, as src/debug/res/xml allows
+            if (providers.gradleProperty("tm.minify").isPresent) {
+                isMinifyEnabled = true
+                isDebuggable = false
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
+        }
         release {
+            buildConfigField("boolean", "LOCAL_HTTP", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -143,7 +143,7 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
                     if (open.more) item("more") { Text(stringResource(R.string.older_loading), Modifier.padding(20.dp), color = tm.fg3, style = Type.meta) }
                 }
             }
-            if (!atEnd) IconAction(Icons.arrowDown, R.string.to_end, Modifier.padding(bottom = 8.dp).background(tm.raise, CircleShape).border(1.dp, tm.line2, CircleShape), tint = tm.fg) { scope.launch { state.scrollToItem(0) } }
+            if (!atEnd) IconAction(Icons.arrowDown, R.string.to_end, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp).background(tm.raise, CircleShape).border(1.dp, tm.line2, CircleShape), tint = tm.fg) { scope.launch { state.scrollToItem(0) } }
         }
 
         if (open?.gone != true && key.isNotEmpty() && !key.startsWith("out:")) {

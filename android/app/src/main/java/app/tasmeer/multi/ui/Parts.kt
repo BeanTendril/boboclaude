@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -69,6 +71,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -202,7 +205,7 @@ fun WorkingBars(modifier: Modifier = Modifier) {
         val w = size.width / 5
         for (i in 0..2) {
             val h = size.height * (0.35f + 0.6f * kotlin.math.abs(kotlin.math.sin((t + i * 0.22f) * Math.PI)).toFloat())
-            drawRoundRect(c, Offset(i * 2 * w, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2))
+            drawRoundRect(c, Offset(i * 2 * w, size.height - h), Size(w, h), CornerRadius(w / 2))
         }
     }
 }
@@ -231,26 +234,36 @@ fun LinkStrip(link: LinkState, onRetry: () -> Unit) {
     ) { Dot(tm.warn); Text(text, color = tm.fg2, style = Type.meta) }
 }
 
-/** One limit as a line: its name, a bar of what is left, the number, and when it starts anew. */
+/** One limit: its name, a bar of what is left, the number, and when it starts anew. Wide: the bar has a line of its own. */
 @Composable
 fun LimitLine(l: Limit, modifier: Modifier = Modifier, wide: Boolean = false) {
     val left = l.leftPct
     val c = limitColor(left)
-    val context = LocalContext.current
     val now by rememberNow()
-    val name = when (l.id) { "5h" -> stringResource(R.string.limit_5h); "week" -> stringResource(R.string.limit_week); else -> l.label.ifEmpty { l.id } }
     val quiet = left == null || left > 30
-    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(name, Modifier.then(if (wide) Modifier.width(76.dp) else Modifier), color = if (quiet) tm.fg2 else c, style = Type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val track = tm.line2
-        Canvas((if (wide) Modifier.weight(1f) else Modifier.width(40.dp)).heightIn(min = 4.dp)) {
-            val r = androidx.compose.ui.geometry.CornerRadius(4f); val s = Size(size.width, 4.dp.toPx())
-            drawRoundRect(track, size = s, cornerRadius = r)
-            if (left != null) drawRoundRect(c, size = Size(s.width * left / 100f, s.height), cornerRadius = r)
+    val name = when (l.id) { "5h" -> stringResource(R.string.limit_5h); "week" -> stringResource(R.string.limit_week); else -> l.label.ifEmpty { l.id } }
+    val value = if (left == null) stringResource(R.string.limit_unknown) else stringResource(R.string.limit_left, left)
+    val resets = if (l.resetsAt > now) stringResource(R.string.limit_resets, moment(LocalContext.current, l.resetsAt, now)) else null
+    val words = if (resets == null) value else "$value, $resets"
+    val track = tm.line2
+    val bar: @Composable (Modifier) -> Unit = { m ->
+        Canvas(m.height(4.dp)) {
+            val r = CornerRadius(size.height / 2)
+            drawRoundRect(track, cornerRadius = r)
+            if (left != null) drawRoundRect(c, size = Size(size.width * left / 100f, size.height), cornerRadius = r)
         }
-        val value = if (left == null) stringResource(R.string.limit_unknown) else stringResource(R.string.limit_left, left)
-        val resets = if (l.resetsAt > now) stringResource(R.string.limit_resets, moment(context, l.resetsAt, now)) else null
-        Text(if (resets == null) value else "$value, $resets", color = if (quiet) tm.fg3 else c, style = Type.meta, maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis)
+    }
+    val space = Arrangement.spacedBy(8.dp)
+    if (wide) Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = space) {
+            Text(name, color = if (quiet) tm.fg2 else c, style = Type.meta)
+            Text(words, Modifier.weight(1f), color = if (quiet) tm.fg3 else c, style = Type.meta, textAlign = TextAlign.End)
+        }
+        bar(Modifier.fillMaxWidth())
+    } else Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = space) {
+        Text(name, color = if (quiet) tm.fg2 else c, style = Type.meta)
+        bar(Modifier.width(40.dp))
+        Text(words, color = if (quiet) tm.fg3 else c, style = Type.meta)
     }
 }
 

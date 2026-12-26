@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">Tasmeer Multi</string>
     <string name="back">Back</string>
-    <string name="close">Close</string>
     <string name="cancel">Cancel</string>
     <string name="copy">Copy</string>
     <string name="settings">Settings</string>
@@ -79,10 +78,8 @@
     <string name="accounts_checked">Checked %1$s</string>
     <string name="account_signed_out">Not signed in on the PC</string>
     <string name="account">Account</string>
-    <string name="account_active">Answers this chat</string>
     <string name="model">Model</string>
     <string name="effort">Effort</string>
-    <string name="folder">Folder</string>
     <string name="folder_pick">Choose a folder</string>
     <string name="mode">What it may do</string>
     <string name="mode_ask">Ask before each change</string>
@@ -134,7 +131,6 @@
     <string name="phase_waiting">Waits for you</string>
 
     <string name="step_running">running</string>
-    <string name="step_ok">done</string>
     <string name="step_error">failed</string>
     <string name="step_error_code">failed, exit code %1$d</string>
     <string name="step_interrupted">interrupted</string>

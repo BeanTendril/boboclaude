@@ -11,9 +11,9 @@ const all = [...src.matchAll(/@Test fun (\w+)/g)].map((m) => m[1]).sort(); const
 // --shots: afterwards every main screen in each look, into mock-host/shots/ (git ignores it)
 function takeShots() {
   const to = path.join(__dirname, 'shots'); fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to); const sh = (...a) => adb('shell', ...a); const from = `/sdcard/Android/data/${APP}/files/shots`;
-  const look = ({ night = 'no', font = '1.0', lang = 'en', turn = '0' }) => { sh('cmd', 'uimode', 'night', night); sh('settings', 'put', 'system', 'font_scale', font); sh('cmd', 'locale', 'set-app-locales', APP, '--locales', lang); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'system', 'user_rotation', turn); };
+  const look = ({ night = 'no', font = '1.0', lang = 'en' }) => { sh('cmd', 'uimode', 'night', night); sh('settings', 'put', 'system', 'font_scale', font); sh('cmd', 'locale', 'set-app-locales', APP, '--locales', lang); };
   try {
-    for (const [name, l] of Object.entries({ light: {}, dark: { night: 'yes' }, large: { night: 'yes', font: '2.0' }, hungarian: { lang: 'hu' }, landscape: { night: 'yes', turn: '1' } })) {
+    for (const [name, l] of Object.entries({ light: {}, dark: { night: 'yes' }, large: { night: 'yes', font: '2.0' }, hungarian: { lang: 'hu' }, landscape: { night: 'yes' } })) {
       look(l); const out = sh('am', 'instrument', '-w', '-e', 'class', `${APP}.ShotsTest`, '-e', 'look', name, `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
       if (!/OK \(/.test(out)) console.log(`shots ${name}: ${out.slice(0, 600)}`);
     }

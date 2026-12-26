@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Vissza</string>
-    <string name="close">Bezárás</string>
     <string name="cancel">Mégse</string>
     <string name="copy">Másolás</string>
     <string name="settings">Beállítások</string>
@@ -78,10 +77,8 @@
     <string name="accounts_checked">Ellenőrizve: %1$s</string>
     <string name="account_signed_out">Nincs bejelentkezve a gépen</string>
     <string name="account">Fiók</string>
-    <string name="account_active">Ez válaszol ebben a csevegésben</string>
     <string name="model">Modell</string>
     <string name="effort">Alaposság</string>
-    <string name="folder">Mappa</string>
     <string name="folder_pick">Válassz mappát</string>
     <string name="mode">Mit tehet meg</string>
     <string name="mode_ask">Minden módosítás előtt kérdez</string>
@@ -133,7 +130,6 @@
     <string name="phase_waiting">Rád vár</string>
 
     <string name="step_running">fut</string>
-    <string name="step_ok">kész</string>
     <string name="step_error">nem sikerült</string>
     <string name="step_error_code">nem sikerült, kilépési kód: %1$d</string>
     <string name="step_interrupted">megszakadt</string>
