@@ -1,4 +1,176 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Tasmeer Multi</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="copy">Copy</string>
+    <string name="settings">Settings</string>
+    <string name="try_again">Try again</string>
+
+    <string name="ago_now">now</string>
+    <string name="ago_min">%1$dm</string>
+    <string name="ago_hours">%1$dh</string>
+    <string name="ago_days">%1$dd</string>
+
+    <string name="link_connecting">Connecting to your PC...</string>
+    <string name="link_waiting">Your PC cannot be reached. Trying again...</string>
+    <string name="link_too_many">Too many tries. Trying again in a minute.</string>
+    <string name="link_certificate">The certificate of this address is not valid, so nothing is sent.</string>
+    <string name="link_not_tasmeer">Something else answers at this address.</string>
+    <string name="link_version">The app and the PC have different versions. Update both, then tap here.</string>
+    <string name="link_connected">Connected</string>
+    <string name="link_off">Not connected</string>
+
+    <string name="pair_title">Connect your PC</string>
+    <string name="pair_intro">Your chats stay on your Windows PC. This phone opens and continues them.</string>
+    <string name="pair_address">Address of your PC</string>
+    <string name="pair_address_hint">pc.example.com</string>
+    <string name="pair_code">Pairing code</string>
+    <string name="pair_code_hint">ABCD-EFGH</string>
+    <string name="pair_code_help">Your PC shows the code when you start pairing there. It works once, for 10 minutes.</string>
+    <string name="pair_name">Name of this phone</string>
+    <string name="pair_go">Connect</string>
+    <string name="pair_going">Connecting...</string>
+    <string name="pair_bad_address">Type an HTTPS address, such as pc.example.com</string>
+    <string name="pair_wrong">This code is not right. Check it on your PC.</string>
+    <string name="pair_expired">This code is too old. Make a new one on your PC.</string>
+    <string name="pair_locked">Too many wrong codes. Wait 15 minutes, then try again.</string>
+    <string name="pair_busy">Other phones are waiting to be confirmed. Confirm or remove them on your PC first.</string>
+    <string name="pair_failed">Your PC did not accept this. Try again with a new code.</string>
+    <string name="pair_unreachable">Your PC cannot be reached at this address. Is it on, and is Tasmeer Multi running?</string>
+    <string name="pair_was_removed">This phone was removed on your PC. Pair again to go on.</string>
+    <string name="pair_key_no_good">Your PC does not know the key of this phone any more. Pair again to go on.</string>
+    <string name="pair_not_confirmed">Nobody confirmed the number on your PC in time. Pair again with a new code.</string>
+    <plurals name="pair_kept">
+        <item quantity="one">%1$d message that was not sent is kept.</item>
+        <item quantity="other">%1$d messages that were not sent are kept.</item>
+    </plurals>
+    <string name="digits_title">Compare the number</string>
+    <string name="digits_help">Your PC shows a number too. If it is the same, confirm it on the PC. If not, cancel here.</string>
+    <string name="digits_waiting">Waiting for you to confirm on the PC</string>
+    <string name="forget">Forget this PC</string>
+    <string name="forget_ask">Forget this PC?</string>
+    <string name="forget_help">The key and everything from this PC are deleted from the phone. Your chats stay on the PC.</string>
+    <plurals name="forget_unsent">
+        <item quantity="one">%1$d message that was not sent is lost.</item>
+        <item quantity="other">%1$d messages that were not sent are lost.</item>
+    </plurals>
+
+    <string name="search">Search</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_none">Nothing found</string>
+    <string name="new_chat">New chat</string>
+    <string name="needs_you">Needs you</string>
+    <string name="pinned">Pinned</string>
+    <string name="chats">Chats</string>
+    <string name="chats_none">There are no chats on your PC yet.</string>
+    <string name="chats_loading">Loading your chats...</string>
+    <string name="state_working">Working</string>
+    <string name="state_waiting">Needs you</string>
+    <string name="state_queued">Waiting its turn</string>
+    <string name="state_background">Works in the background</string>
+    <string name="unread">New answer</string>
+    <string name="untitled">Untitled chat</string>
+    <string name="not_sent">Not sent</string>
+
+    <string name="accounts">Accounts</string>
+    <string name="accounts_refresh">Check the limits again</string>
+    <string name="accounts_checked">Checked %1$s</string>
+    <string name="account_signed_out">Not signed in on the PC</string>
+    <string name="account">Account</string>
+    <string name="account_active">Answers this chat</string>
+    <string name="model">Model</string>
+    <string name="effort">Effort</string>
+    <string name="folder">Folder</string>
+    <string name="folder_pick">Choose a folder</string>
+    <string name="mode">What it may do</string>
+    <string name="mode_ask">Ask before each change</string>
+    <string name="mode_edit">Edit files, ask for the rest</string>
+    <string name="effort_low">Low</string>
+    <string name="effort_medium">Medium</string>
+    <string name="effort_high">High</string>
+    <string name="effort_xhigh">Very high</string>
+    <string name="effort_max">Max</string>
+    <string name="who_answers">Who answers: %1$s</string>
+    <string name="limit_5h">5-hour</string>
+    <string name="limit_week">Weekly</string>
+    <string name="limit_left">%1$d%% left</string>
+    <string name="limit_unknown">not known</string>
+    <string name="limit_resets">resets %1$s</string>
+
+    <string name="message_hint">Message</string>
+    <string name="message_hint_first">What should be done?</string>
+    <string name="send">Send</string>
+    <string name="stop">Stop</string>
+    <string name="attach">Attach</string>
+    <string name="attach_photos">Photos</string>
+    <string name="attach_files">Files</string>
+    <string name="attach_remove">Remove %1$s</string>
+    <string name="attach_reading">Copying...</string>
+    <string name="sending">Sending...</string>
+    <string name="sending_later">Goes out when your PC can be reached</string>
+    <string name="uncertain_title">Did this arrive?</string>
+    <string name="uncertain_help">Your PC cannot tell. Look at the chat, then choose.</string>
+    <string name="uncertain_again">Send again</string>
+    <string name="uncertain_there">It arrived</string>
+    <string name="refused">Not sent: %1$s</string>
+    <string name="refused_plain">Your PC did not take it</string>
+    <string name="take_back">Take back</string>
+    <string name="queue_title">Waits for the answer to finish</string>
+    <string name="chat_gone">This chat is not on the PC under this name any more.</string>
+    <string name="chat_gone_back">Back to the chats</string>
+    <string name="chat_empty">Nothing here yet.</string>
+    <string name="chat_loading">Loading the chat...</string>
+    <string name="older_loading">Loading older messages...</string>
+    <string name="to_end">To the newest message</string>
+    <string name="you">You</string>
+
+    <string name="phase_starting">Starting</string>
+    <string name="phase_thinking">Thinking</string>
+    <string name="phase_writing">Writing</string>
+    <string name="phase_preparing">Preparing a step</string>
+    <string name="phase_tool">Working</string>
+    <string name="phase_waiting">Waits for you</string>
+
+    <string name="step_running">running</string>
+    <string name="step_ok">done</string>
+    <string name="step_error">failed</string>
+    <string name="step_error_code">failed, exit code %1$d</string>
+    <string name="step_interrupted">interrupted</string>
+    <string name="plan">Plan</string>
+    <string name="plan_open">waits for your answer</string>
+    <string name="plan_approved">approved</string>
+    <string name="plan_rejected">not approved</string>
+    <string name="question">Question</string>
+    <string name="answer_on_pc">Answer this on your PC.</string>
+    <string name="allow">Allow</string>
+    <string name="deny">Do not allow</string>
+    <string name="may_it">May it do this?</string>
+    <string name="background_work">In the background</string>
+    <string name="file_missing">not there any more</string>
+    <string name="visual_plain">Drawing</string>
+    <string name="switch_line">Went on from %1$s to %2$s</string>
+    <string name="switch_limit">the limit was reached</string>
+    <string name="switch_low">little of the limit was left</string>
+    <string name="unknown_item">This entry needs a newer version of the app</string>
+    <string name="code">Code</string>
+    <string name="code_copy">Copy the code</string>
+
+    <string name="devices">Phones with access</string>
+    <string name="device_this">This phone</string>
+    <string name="device_seen">Last seen %1$s</string>
+    <string name="device_remove">Remove</string>
+    <string name="device_remove_ask">Remove %1$s?</string>
+    <string name="device_remove_help">It cannot open your chats any more, at once.</string>
+    <string name="devices_offline">Shown when your PC can be reached.</string>
+    <string name="version">Version %1$s</string>
+
+    <string name="notice_offline">Your PC cannot be reached now</string>
+    <string name="notice_failed">That did not work</string>
+    <string name="notice_answered">This was answered already</string>
+    <string name="notice_too_big">A file is larger than 25 MB</string>
+    <string name="notice_too_many">At most 10 files go with one message</string>
+    <string name="notice_unreadable">A file could not be read</string>
+    <string name="notice_kept">It has started already</string>
 </resources>
