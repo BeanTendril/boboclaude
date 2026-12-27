@@ -853,3 +853,7 @@ In the desktop window on Windows one 40 px bar spans the window: menu, sidebar, 
 ### Neutral dark (Dec 27, 2026)
 
 The dark theme follows the Claude desktop app as it looks now, read from a picture of it: ground #191919, sidebar #1f1f1f, message box #303030, lines #303030, text #efefef. This replaces the warm dark greys above; the light theme and the accent are unchanged.
+
+### Sidebar and size (Dec 27, 2026)
+
+The desktop window is drawn at 1.2 times, so rows, text and bars match the Claude app's. The sidebar starts with menu rows (New chat, Search, Projects, More), section names are plain grey words with a chevron, and there are no folder headings: only your own folders group chats. The message box is one row.

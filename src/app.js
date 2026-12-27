@@ -320,12 +320,7 @@ function renderSide() {
     }));
   }
   const limit = flatLimit || (q || filter === 'star' ? 1e9 : 80);
-  // Dec 27, 2026: under the project (folder) each chat works in, the project with the newest chat first; a search stays flat
-  const groups = new Map(); for (const s of rest.slice(0, limit)) { const g = q ? '' : project(s.cwd).name; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
-  for (const [name, items] of groups) {
-    const id = '__p_' + name; if (name) add(headFor(id, name, items.length, { mono: true, cls: 'pj' }));
-    if (!name || !collapsed[id] || items.some((s) => cur && s.key === cur.key)) for (const s of items) addRow(s, 'project');
-  }
+  for (const s of rest.slice(0, limit)) addRow(s, 'project'); // one list, no folder headings (Dec 27, 2026)
   if (rest.length > limit) add(kept('more', rest.length + '|' + limit, () => { const m = el('button', 'more-in', `Show ${rest.length - limit} more`); m.type = 'button'; m.onclick = () => { flatLimit = limit + 200; renderSide(); }; return m; }));
   if (!list.length) { const msg = sessions.length ? (filter === 'star' ? 'No starred chats yet. Right-click a chat to star it.' : filter === 'archived' ? 'Nothing archived.' : 'No chats match.') : 'Reading your chats...'; add(kept('empty', msg, () => el('div', 'side-empty', msg))); }
   $('#side').classList.toggle('searching', msgSearchOn()); // Dec 18, 2026: the list gets the room while you search
@@ -2520,6 +2515,8 @@ function stepTrail(d) { if (!trail[trailAt + d]) return; trailAt += d; stepped =
 $('#nav-back').addEventListener('click', () => stepTrail(-1));
 $('#nav-fwd').addEventListener('click', () => stepTrail(1));
 document.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.documentElement.classList.contains('winbar')) { e.preventDefault(); stepTrail(e.key === 'ArrowLeft' ? -1 : 1); } });
+$('#nav-more').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
+$('#nav-projects').addEventListener('click', () => $('#wl-start').click());
 $('#win-menu').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
 if (M.frameless) { document.documentElement.classList.add('winbar'); document.body.prepend($('#top')); $('#top .crumbs').after($('#chat-more')); } // the chat's menu sits right after its name
 

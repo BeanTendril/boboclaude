@@ -99,7 +99,8 @@ ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stop
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 
 // ---------- window ----------
-const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#191919', symbolColor: '#c4c4c4' } : { color: '#faf9f5', symbolColor: '#3d3d3a' }), height: 39 }); // DESIGN.md --bg; one short of the bar, to keep its line
+const ZOOM = 1.2;
+const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#191919', symbolColor: '#c4c4c4' } : { color: '#faf9f5', symbolColor: '#3d3d3a' }), height: Math.round(44 * ZOOM) - 1 }); // DESIGN.md --bg; one short of the bar, to keep its line
 function createWindow() {
   win = new BrowserWindow({
     ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Bobbo connection', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
@@ -108,6 +109,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },
   });
   win.setMenu(null);
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(ZOOM)); // rows and bars the Claude app's size (Dec 27, 2026)
   if (process.platform === 'win32') { const w = win; const tint = () => { if (!w.isDestroyed()) w.setTitleBarOverlay(barColors()); }; nativeTheme.on('updated', tint); w.once('closed', () => nativeTheme.removeListener('updated', tint)); }
   win.loadFile(path.join(__dirname, 'app.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
