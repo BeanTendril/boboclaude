@@ -118,7 +118,7 @@ function chatFacts(s, where) {
     `${ENGINE_NAME[s.engine] || s.engine} chat in ${p.name}${p.tree ? ' (worktree ' + p.tree + ')' : ''}`,
     s.cwd,
     s.agents > 0 ? `${s.agents} helper agent${s.agents === 1 ? '' : 's'} working in the background.` : '',
-    working ? 'Working right now.' : done ? 'Finished while you were away.' : 'Last message ' + when(s.updated) + '.',
+    working ? 'Working right now.' : s.waiting ? 'Waiting for something in the background.' : done ? 'Finished while you were away.' : 'Last message ' + when(s.updated) + '.',
     draft ? 'Unsent message saved here.' : '',
     s.wt ? (s.wt.gone ? `Its worktree folder was removed. Branch ${s.wt.branch} is kept.` : `Own worktree on branch ${s.wt.branch}.`) : '', // Dec 18, 2026
     s.asking ? 'Waiting for your answer.' : s.limited ? 'Stopped by a usage limit.' : '',
@@ -126,7 +126,7 @@ function chatFacts(s, where) {
     'Right-click: pin, star, rename, folders, delete. Drag to move.',
   ].filter(Boolean).join('\n');
   const fresh = done && freshDone[s.key] && performance.now() - freshDone[s.key] < 1700 ? freshDone[s.key] : 0; // the done dot's one-time spring
-  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames === false, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
+  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames === false, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
   return { mt, working, done, draft, tip, sig };
 }
 function chatRow(s, where, facts = chatFacts(s, where)) {
@@ -150,6 +150,7 @@ function chatRow(s, where, facts = chatFacts(s, where)) {
   if (isStarred(s)) { const st = el('span', 'star'); st.append(iconEl('starFill', 12)); right.append(st); }
   if (s.asking) { const q = el('span', 'ask-dot', '?'); q.title = 'Waiting for your answer'; right.append(q); }
   else if (working) { const eq = el('span', 'eq'); for (const o of [-200, -500, -800]) eq.append(inPhase(el('i'), 900, o)); right.append(eq); }
+  else if (s.waiting) { const w = el('span', 'wait-mark'); w.append(iconEl('clock', 13)); w.title = 'Waiting for something in the background'; right.append(w); } // Dec 27, 2026: a watcher, a command left running
   else { if (done) right.append(doneDot(s.key), el('span', 'done-word', 'Done')); right.append(draft ? el('span', 'draft-mark', 'Draft') : el('span', 'when', ago(s.updated))); } // the card says "Done" beside its dot (Dec 21, 2026); the compact list keeps the dot and the time
   // Dec 21, 2026, round 2: with Folder names off the card is the title line (title, status or time, engine logo) and, only when there is one, the branch / helpers line
   if (noNames) { line2.append(right, line2.querySelector('.emark')); b.append(line2); } // DOM order: title, status or time, logo
@@ -1860,7 +1861,7 @@ M.onSessions((list) => {
   const doneNow = new Set(list.filter((s) => s.done && !(s.running || s.active)).map((s) => s.key));
   if (seenSessions) for (const k of doneNow) if (!wasDone.has(k)) freshDone[k] = performance.now();
   wasDone = doneNow; seenSessions = true;
-  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
+  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
   if (sig === lastSessions) { sessions = list; return; }
   lastSessions = sig; sessions = list;
   if (cur && cur.key !== 'new') { const s = list.find((x) => x.key === cur.key); if (s && titleOf(s) !== cur.title) { cur.title = titleOf(s); renderHead(); } }

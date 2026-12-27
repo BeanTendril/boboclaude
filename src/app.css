@@ -128,6 +128,7 @@ html.phone .sub-toggle { min-height: 44px; }
 .chat.drop-before::before, .chat.drop-after::after { content: ""; position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 2px; background: var(--drop); pointer-events: none; z-index: 2; }
 .chat.drop-before::before { top: -1.5px; } .chat.drop-after::after { bottom: -1.5px; }
 /* working: three bars that rise and fall (only while working) */
+.wait-mark { display: inline-flex; color: var(--fg-2); }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .eq i { width: 2.5px; height: 11px; border-radius: 1px; background: var(--fg-2); transform-origin: 50% 100%; animation: eq 900ms ease-in-out infinite; }
 @keyframes eq { 0%, 100% { transform: scaleY(.28); } 50% { transform: scaleY(1); } }

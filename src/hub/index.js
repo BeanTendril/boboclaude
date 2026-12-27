@@ -134,6 +134,7 @@ handle('telegram-test', async () => { const r = telegram ? await telegram.send('
 
 let sessions = [];          // from history files
 const runs = new Map();     // chat key -> { handle, live }
+const lastRunEnd = new Map(); // chat key -> when a run of ours there ended (its own last writes are not "someone else")
 let view = null;            // the open chat: { key, engine, id, file, start, end }
 
 const send = (ch, d) => { if (host) host.emit(ch, d); if (phone) phone.tell(ch, d); };
@@ -198,19 +199,18 @@ function pushSessions() {
   if (!prefs.unread) prefs.unread = {};
   const nowActive = new Set(); let changed = false;
   const out = sessions.filter((s) => !isSideKey(s.key)).map((s) => { // side chats show beside their chat, never in the list
-    const recent = Date.now() - (s.mtime || s.updated) < 40000; // the file was written lately (cheap check first)
-    // Gemini: Antigravity says itself whether a chat is running. Others: a real message in the last 40 s.
-    const active = runs.has(s.key) || (s.engine === 'mixed' || s.engine === 'dot' ? false : s.engine === 'antigravity' ? !!s.agyRunning : (recent && Date.now() - history.lastTalk(s.engine, s.file, s.mtime || s.updated) < 40000));
+    // Dec 27, 2026: "working" only while something works. A run of ours is known to the second; another program's by what it writes.
+    const active = runs.has(s.key) || busyElsewhere(s);
     if (active) nowActive.add(s.key);
     const askLive = runs.get(s.key) && runs.get(s.key).live && runs.get(s.key).live.ask; const asking = !!askLive; // waiting for your answer
     // "Needs you" (Dec 18, 2026): what it waits for (a question, a permission, a plan) and whether a usage limit stopped it; wt: its own worktree
     const askKind = askLive ? (askLive.kind === 'question' ? 'question' : askLive.kind === 'plan' ? 'plan' : 'permission') : '';
     const limited = !!(prefs.limited && prefs.limited[s.key]) && !runs.has(s.key); const cont = limited ? sched.contView(s.key) : null; const wtree = wt.info(s.cwd); // "Continue at reset": cont (Dec 18, 2026)
-    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(parentOf(s) ? { parent: parentOf(s) } : {}), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
+    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, ...(!active && P.helpersOf(s.key) > 0 ? { waiting: true } : {}), asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(parentOf(s) ? { parent: parentOf(s) } : {}), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
   });
   wasActive = nowActive;
   if (changed) savePrefs();
-  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
+  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
   if (sig !== lastPushed) { lastPushed = sig; send('sessions', out); }
   const n = out.filter((s) => s.done && !s.worker).length; const q = out.filter((s) => (s.asking && !s.worker) || (s.project && s.project.waits)).length;
   if (host) host.attention({ waiting: q, done: n });
@@ -2387,7 +2387,6 @@ const titleFor = (key) => { const real = renamed.get(key) || key; const s = sess
 const headTitle = (t) => String(t || '').replace(/["\]\n\r]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 120); // safe inside the header line
 const clipText = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '\n[... cut, ' + (t.length - n) + ' more characters]' : t; };
 const usDate = (ms) => (ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'unknown');
-const lastRunEnd = new Map(); // chat key -> when a run of ours there ended (its own last writes are not "someone else")
 function busyElsewhere(s) { // written to lately by something other than this app (the Claude app, a terminal, Antigravity)
   if (!s || runs.has(s.key) || s.engine === 'mixed' || s.engine === 'dot') return false;
   if (s.engine === 'antigravity') return !!s.agyRunning;
