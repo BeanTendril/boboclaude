@@ -195,3 +195,13 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | E8 | Connect the phone with a picture code | Point the camera at the PC's screen | Yes: no address to type | missing: address, code and six digits (`ui/PairScreen.kt`) | missing: the PC shows words and numbers (`server/mobile-cli.js`) | A S, D S | R |
 | E9 | Lock the app | Finger or face after a while | Yes: the phone can start work on your PC | partly: phones can be listed and removed, the app itself has no lock (`ui/SettingsScreen.kt`) | - | A S | R |
 
+### Accessibility
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| X1 | It can be used with a screen reader | Names on every control; news is read out | Yes | there in the code: names, headings, news (`ui/`); not tried with a person | there in the code (`src/app.html`, `aria-live`); not tried with a person | none | N |
+| X2 | Everything can be reached by keyboard | A clear ring; F6 between the parts | Yes | not checked | there (`src/ui/keys.js`, `src/app.css`) | none | D, N |
+| X3 | Bigger text | Everything grows and nothing is cut off | Yes | there: follows the phone's text size; the biggest sizes were not checked | missing: no zoom and no text size (`src/main.js` takes the menu away, and its keys with it) | D S | N |
+| X4 | Less motion | Things change without moving | Yes | not checked: no code of its own for it | there (`src/app.css`) | A S | not seen in the desktop or phone app: needs access; ours |
+| X5 | More contrast | Lines and texts get stronger with the system's setting | Yes | missing (`ui/Theme.kt`) | partly: normal contrast is measured (`tools/contrast.cjs`), the system's setting is not followed | A S, D S | N |
+
