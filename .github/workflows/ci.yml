@@ -66,6 +66,7 @@ jobs:
           test/mobile-gateway-helper.test.cjs
           test/mobile-gateway-organise.test.cjs
           test/mobile-gateway-memory.test.cjs
+          test/mobile-gateway-todo.test.cjs
           test/server-rpc.test.cjs
           test/server-signin.test.cjs
           test/server-folders.test.cjs

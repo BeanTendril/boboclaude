@@ -119,8 +119,9 @@ Chat    { key, title, folder /* name only */, engine, accountId, model, effort, 
 Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],
           limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }
 Folder  { id, name }                                                       // folders of existing chats, nothing else
-ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task], memory?: Memory|null }
+ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task], memory?: Memory|null, todo?: Todo|null }
 Memory  { usedPct, tokens, window, compact /* `compact` works now */ }     // how full the chat's memory is; null: not known
+Todo    { items: [{ text, state: 'done'|'now'|'next' }], more, at }       // what is left to do; null: the chat keeps no list. more: items not sent (over 100)
 Queued  { id, text, at, by }                                               // also a message sent into this reply that Claude has not read yet
 Task    { id, type, title, state: 'running'|'ok'|'error'|'stopped', startedAt, endedAt? }
 FileRef { id, name, mime, size, kind: 'image'|'svg'|'html'|'visual'|'pdf'|'text'|'other', missing? }
@@ -160,6 +161,8 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
   Numbers are null when the place in the file is not known. Characters that hide or turn text are written `<U+202E>`.
 - `memory` (Dec 27, 2026) is what Claude Code or Codex itself wrote last, never a guess: show it from 80%, as the PC does. `compact` sends Claude Code's `/compact`: it is a short reply of its own
   (`live`), after it the number is small or null. It cannot be taken back, so ask once. `compact: false`: GPT answers next (Codex makes room by itself), or Claude has first to hear what GPT did.
+- `todo` (Dec 27, 2026) is the chat's own list, from the calls that keep it (Claude's tasks or to-do list, GPT's plan), in the chat's order; the one touched last counts. Nothing is made up: a
+  list that was last touched far back in a very long chat may be null. When a reply was stopped, `now` stays where it was: read it together with `Chat.state`.
 - `thinking` text is never sent: the phase is all the phone gets.
 
 - **Answering from the list.** With `options` the ask is one short question: `text` is the whole question, and a press sends `answer { key, askId: ask.id, decision: 'allow', answers: { [text]: label } }`.
@@ -174,7 +177,7 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 | `chat-key` | `{ from, to }` | everyone (never sent in API 1) |
 | `items` | `{ key, upsert: [Item] }` | who has the chat open |
 | `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
-| `live` | `{ key, live, background, memory? }` at most 5 a second | who has the chat open |
+| `live` | `{ key, live, background, memory?, todo? }` at most 5 a second | who has the chat open |
 | `queue` | `{ key, queue }` | who has the chat open |
 
 ## 5. Files

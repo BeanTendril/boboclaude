@@ -38,6 +38,33 @@ function stepOf(name, input) {
   return { kind, name, detail: line(d, 200) };
 }
 
+// ---------- what is left to do: the list a chat keeps by its own tool calls (Dec 27, 2026) ----------
+const TODO = { completed: 'done', in_progress: 'now', pending: 'next' };
+// What such a call does to the list: { all } a whole new one, { add } one task (its id comes with the result), { id, ... } a change. null: another tool.
+function todoOf(name, input) {
+  let x = input; if (typeof x === 'string') { try { x = JSON.parse(x); } catch { return null; } } if (!x || typeof x !== 'object') return null;
+  const all = (l, word) => (Array.isArray(l) ? { all: l.filter((t) => t && typeof t === 'object' && line(t[word], 300)).map((t) => ({ text: line(t[word], 300), state: TODO[t.status] || 'next' })) } : null);
+  if (name === 'TodoWrite') return all(x.todos, 'content'); if (name === 'update_plan') return all(x.plan, 'step');
+  if (name === 'TaskCreate') return line(x.subject, 300) ? { add: line(x.subject, 300) } : null;
+  if (name === 'TaskUpdate') return { id: String(x.taskId), ...(x.status === 'deleted' ? { gone: true } : TODO[x.status] ? { state: TODO[x.status] } : {}), ...(x.subject ? { text: line(x.subject, 300) } : {}) };
+  return null;
+}
+// The list as it stands after the raw items it was given, oldest first; a call counts when its result is in and is no error. partial(): a task was
+// changed that was made before these items.
+function createTodo() {
+  const calls = new Map(); let list = []; let at = 0; let missed = false;
+  function apply(t, made) {
+    if (t.all) list = t.all;
+    else if (t.add) { if (!made) return; if (list.every((x) => !x.id || x.state === 'done')) list = []; const was = list.find((x) => x.id === made); if (was) Object.assign(was, { text: t.add, state: 'next' }); else list.push({ id: made, text: t.add, state: 'next' }); } // all was done: a new list begins
+    else { const x = list.find((y) => y.id === t.id); if (!x) { missed = true; return; } if (t.gone) list = list.filter((y) => y !== x); else Object.assign(x, t); }
+  }
+  return {
+    add(raw) { for (const r of raw || []) { if (!r) continue; if (r.todo && r.id) calls.set(r.id, r.todo); else if (r.role === 'result' && calls.has(r.id)) { const t = calls.get(r.id); calls.delete(r.id); if (r.state === 'error' || r.state === 'interrupted') continue; apply(t, r.made); at = Date.parse(r.ts || '') || at; } } },
+    partial: () => missed,
+    out: () => (list.length ? { items: list.slice(0, 100).map(({ text, state }) => ({ text, state })), more: Math.max(0, list.length - 100), at } : null),
+  };
+}
+
 // ---------- how a step ended ----------
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('\n') : '');
 function end(t) { // the end of an output, without colour codes and without what Claude Code adds for Claude only
@@ -60,7 +87,8 @@ function claudeResult(x, more) {
   const task = typeof r.backgroundTaskId === 'string' ? r.backgroundTaskId : r.status === 'async_launched' ? String(r.agentId || '') : (/^Command running in background with ID: ([\w-]+)/.exec(text) || [])[1];
   if (task !== undefined || /^Async agent launched/.test(text)) return { state: 'running', background: true, ...(task ? { task } : {}) };
   if (r.success === false) return done('error', undefined, text);
-  return { ...done('ok', undefined, text), ...(typeof r.agentId === 'string' && r.agentId ? { agent: r.agentId } : {}), ...(typeof r.task_id === 'string' && /stopped/i.test(String(r.message || '')) ? { stopped: r.task_id } : {}) };
+  const made = r.task && r.task.id !== undefined ? String(r.task.id) : (/^Task #(\S+) created successfully/.exec(text) || [])[1]; // a task put on the chat's list
+  return { ...done('ok', undefined, text), ...(typeof r.agentId === 'string' && r.agentId ? { agent: r.agentId } : {}), ...(made ? { made } : {}), ...(typeof r.task_id === 'string' && /stopped/i.test(String(r.message || '')) ? { stopped: r.task_id } : {}) };
 }
 const byCode = (codes) => (codes.length ? (codes.every((c) => c === 0) ? 'ok' : 'error') : '');
 function codexResult(x) { // a line of a Codex chat file
@@ -148,4 +176,4 @@ function fromHistory(raw, { key = '', fileId = () => null, live = null, backgrou
   }
   return drop.size ? out.filter((x) => !drop.has(x)) : out;
 }
-module.exports = { fromHistory, stepOf, resultOf, OUTPUT };
+module.exports = { todoOf, createTodo, fromHistory, stepOf, resultOf, OUTPUT };

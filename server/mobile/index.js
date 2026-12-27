@@ -58,7 +58,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   }
   const lives = new Map(); // key -> { timer, at, sent }
   function liveSoon(key) { const w = chats.views.get(key); if (!w) return; const l = lives.get(key) || { at: 0, sent: '' }; lives.set(key, l); if (!l.timer) l.timer = setTimeout(() => { l.timer = null; l.at = Date.now(); guard(() => sendLive(key, l)); }, Math.max(0, l.at + LIVE_MS - Date.now())); }
-  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key) }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
+  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key), todo: w.todo.out() }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
   const guard = (f) => { try { return f(); } catch (e) { log('phone gateway: ' + (e && e.stack || e)); return undefined; } };
   const unwatch = client.watch((ch, d) => guard(() => {
     if (ch === 'live') { const l = d.live; if (l && l.error && !d.key.startsWith('new')) { marks.put(d.key, { id: 'er:' + l.startedAt, at: Date.now(), type: 'error', text: String(l.error).slice(0, 2000) }); } liveSoon(d.key); return; }

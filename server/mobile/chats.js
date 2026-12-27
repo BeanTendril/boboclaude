@@ -66,7 +66,7 @@ function createChats({ client, secret, files, marks, sends }) {
   const opening = new Map(); // key -> the reading under way
   async function record(key) {
     if (views.has(key)) return views.get(key); if (opening.has(key)) return opening.get(key);
-    const p = (async () => { const v = await client.reader.open(key); if (!v) throw gone('That chat is not in the list any more.'); const w = { v, raw: v.items, items: [], sent: new Map(), who: new Set(), last: '' }; delete v.items; shape(w); changed(w); views.set(key, w); return w; })().finally(() => opening.delete(key));
+    const p = (async () => { const v = await client.reader.open(key); if (!v) throw gone('That chat is not in the list any more.'); const w = { v, raw: v.items, items: [], sent: new Map(), who: new Set(), last: '', todo: I.createTodo() }; w.todo.add(v.items); if (w.todo.partial() && v.start) { w.todo = I.createTodo(); w.todo.add(await client.reader.all(key)); } delete v.items; shape(w); changed(w); views.set(key, w); return w; })().finally(() => opening.delete(key));
     opening.set(key, p); return p;
   }
   return {
@@ -75,7 +75,7 @@ function createChats({ client, secret, files, marks, sends }) {
     async open(key, who, look) {
       const w = await record(key); w.who.add(who); look(key); if (views.get(key) !== w) return this.open(key, who, look);
       const chat = client.chat(key); if (!chat) throw gone('That chat is not in the list any more.');
-      return { chat: chatOut(chat), ...pageOf(w), live: live(key), queue: queue(key), background: client.background(key), memory: memory(key) };
+      return { chat: chatOut(chat), ...pageOf(w), live: live(key), queue: queue(key), background: client.background(key), memory: memory(key), todo: w.todo.out() };
     },
     more(key, who, before) { const w = views.get(key); if (!w || !w.who.has(who)) throw gone('Open the chat first.'); return pageOf(w, String(before)); },
     leave(who, but) { for (const [k, w] of views) if (k !== but && w.who.delete(who) && !w.who.size) views.delete(k); },
@@ -83,7 +83,7 @@ function createChats({ client, secret, files, marks, sends }) {
     look(key) {
       const w = views.get(key); if (!w) return { upsert: [] }; const raw = client.reader.newer(w.v); if (!raw) { views.delete(key); return { reset: true, who: w.who }; }
       const r = client.run(key); const sig = JSON.stringify([marks.of(key), client.background(key).map((t) => t.id + t.state), r ? [(r.live.running || []).map((x) => x.id), r.live.ask && r.live.ask.id] : null]); if (!raw.length && sig === w.last) return { upsert: [], who: w.who };
-      w.last = sig; if (raw.length) w.raw = [...w.raw, ...raw]; shape(w); return { upsert: changed(w), who: w.who };
+      w.last = sig; if (raw.length) { w.raw = [...w.raw, ...raw]; w.todo.add(raw); } shape(w); return { upsert: changed(w), who: w.who };
     },
     // one helper agent: a task in the background as the host knows it, or one from the chat's history (then its step says how it ended)
     async helper(key, id, before) {
