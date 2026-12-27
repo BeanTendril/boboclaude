@@ -65,7 +65,7 @@ kbd { font: 500 10.5px var(--mono); color: var(--fg-3); }
 [data-icon] { display: inline-grid; place-items: center; flex: none; }
 /* until the saved theme is applied nothing transitions, so the first paint never fades between themes */
 .still *, .still *::before, .still *::after { transition: none !important; }
-::selection { background: color-mix(in srgb, var(--fg) 22%, transparent); }
+::selection { background: #0078d7; color: #fff; } /* the usual Windows blue (Dec 27, 2026) */
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 :focus-visible { outline: 1.5px solid color-mix(in srgb, var(--fg) 55%, transparent); outline-offset: 1px; }
 .grow { flex: 1; }
