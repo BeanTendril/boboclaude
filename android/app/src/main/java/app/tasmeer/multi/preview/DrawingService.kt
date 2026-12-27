@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Turns an SVG into a PNG, in a process of its own without a network (Dec 27, 2026). The drawing is an `<img>` of a page without scripts: a picture runs
+ * Turns an SVG into a PNG, in a process of its own without a network (Dec 27, 2026). The drawing is the background picture of a page without scripts: a picture runs
  * nothing and loads nothing by the web's own rules, and [LockedWeb]'s walls stand around it. The app itself never reads a line of the SVG but its size.
  */
 class DrawingService : Service() {
@@ -44,14 +44,15 @@ class DrawingService : Service() {
         main.postDelayed(hung, 10_000)
         fun say(ok: Boolean) { main.removeCallbacks(hung); runCatching { to.send(Message.obtain(null, if (ok) 1 else 0)) } }
         val svg = ParcelFileDescriptor.AutoCloseInputStream(from).use { it.readBytes() }
-        val page = "<!doctype html><style>html,body{margin:0;overflow:hidden}img{display:block;width:100vw;height:100vh;object-fit:contain}</style><img alt=\"\" src=\"data:image/svg+xml;base64,${Base64.encodeToString(svg, Base64.NO_WRAP)}\">"
+        // a background and not an <img>: a broken one of those draws a frame, this draws nothing
+        val page = "<!doctype html><style>html{height:100%;background:url(data:image/svg+xml;base64,${Base64.encodeToString(svg, Base64.NO_WRAP)}) center/contain no-repeat}</style>"
         LockedWeb.nameFolder()
         lateinit var web: LockedWeb
         web = LockedWeb(this, page.toByteArray(), script = false, onDone = {
             web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
                 override fun onComplete(id: Long) {
                     val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); web.draw(Canvas(b)); web.destroy()
-                    val empty = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }.all { it == 0 } // a broken picture without a name leaves nothing at all
+                    val empty = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }.all { it == 0 } // a broken picture leaves nothing at all
                     ParcelFileDescriptor.AutoCloseOutputStream(into).use { if (!empty) b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     say(!empty)
                 }
