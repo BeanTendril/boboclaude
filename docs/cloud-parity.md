@@ -140,3 +140,17 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | G9 | Work cut off by a crash or a restart goes on | It continues by itself, or offers to | Yes, with a change: offer it with one button. By itself it may repeat a step and use up a limit | missing: follows the PC | partly: waiting messages are kept, a project's task offers "go on"; a plain chat says nothing (`src/hub/index.js`, `src/ui/projects.js`) | A S, D M | N |
 | G10 | The PC stays awake while it works | A switch | Yes: the phone needs it too | - | there (`src/awake.js`) | none | T |
 
+### Accounts, models, effort, limits
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| M1 | Change model and effort in a chat | A small control by the box; the next reply uses it | Yes | there (`ui/Sheets.kt`) | there (`src/ui/picker.js`) | none | D, R |
+| M2 | How much of the plan is used | A ring or bars, with the time it is full again | Yes | there: a line and bars | there, for every account (`src/ui/picker.js`) | none | D, N |
+| M3 | How full the chat's memory is | A number before it is full | Yes: explains slow or forgetful answers | missing; needs a new field | there from 80% (`src/context.js`) | A S | D, R |
+| M4 | What fills the chat's memory | Parts with their share: files, tools, messages | Partly: helps only people who tune their setup | missing | missing (`src/context.js`) | D M | D, N |
+| M5 | Make room now | One press; a line shows it was summarized | Yes | missing as a button | there from 90% (`src/app.js`, `ctx-compact`) | A S | D, R |
+| M6 | Go on when the limit is back | A line with the time, and a way to cancel | Yes | missing: the contract does not say that a chat waits for a limit | there (`src/schedhub.js`) | A S | N |
+| M7 | Faster answers for more money | A switch by the model | With a change: only after a clear word on the price | missing | missing (`src/engine.js` lists it as terminal only) | A S, D S | D |
+| M8 | See and change the project's instructions and what it remembers | Two short documents with a save button | Yes: it is what makes answers fit | missing | missing in the app: notes for all chats are ours, the project's own file is not shown (`src/notes.js`) | D M | D |
+| M9 | See which tools and add-ons a chat has | A list with on and off | With a change: show the list first; changing it stays in Claude Code | missing | missing (`src/skills.js` handles skills only) | D M | D |
+
