@@ -54,11 +54,11 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     if (upsert.length || removed.length) tell(conns, 'chats', { upsert, removed });
   }
   function look(key) { // new items of an open chat, to everybody who has it open
-    const r = chats.look(key); if (r.reset) { for (const c of r.who) if (c.key === key) c.key = null; tell(r.who, 'reset', { key }); } else if (r.upsert.length) tell(r.who, 'items', { key, upsert: r.upsert });
+    const r = chats.look(key); if (r.reset) { for (const c of r.who) if (c.key === key) c.key = null; tell(r.who, 'reset', { key }); } else if (r.upsert.length) tell(r.who, 'items', { key, upsert: r.upsert }); return r.upsert ? r.upsert.length : 0;
   }
   const lives = new Map(); // key -> { timer, at, sent }
   function liveSoon(key) { const w = chats.views.get(key); if (!w) return; const l = lives.get(key) || { at: 0, sent: '' }; lives.set(key, l); if (!l.timer) l.timer = setTimeout(() => { l.timer = null; l.at = Date.now(); guard(() => sendLive(key, l)); }, Math.max(0, l.at + LIVE_MS - Date.now())); }
-  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key) }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
+  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key) }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
   const guard = (f) => { try { return f(); } catch (e) { log('phone gateway: ' + (e && e.stack || e)); return undefined; } };
   const unwatch = client.watch((ch, d) => guard(() => {
     if (ch === 'live') { const l = d.live; if (l && l.error && !d.key.startsWith('new')) { marks.put(d.key, { id: 'er:' + l.startedAt, at: Date.now(), type: 'error', text: String(l.error).slice(0, 2000) }); } liveSoon(d.key); return; }
@@ -117,6 +117,10 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       if (a.title !== undefined) { op.title = words(a.title).replace(/\s+/g, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }
       if (op.archived && chat.state !== 'idle') throw new CallError('busy', 'This chat is still working.');
       if (!await client.organise(a.key, op)) throw new CallError('failed', 'That did not work on the PC.'); listChanged(); const now = client.chat(a.key) || put(); if (!now) throw gone('That chat is not in the list any more.'); return { chat: chats.chatOut(now) };
+    },
+    compact: (_c, a) => { // as the PC's Compact button: Claude Code's own /compact
+      if (!/^(idle|background)$/.test(known(a.key).state)) throw new CallError('busy', 'Wait until the reply is done.'); if (!chats.canCompact(a.key)) throw new CallError('not-allowed', 'Only when Claude answered last and answers next.');
+      const r = client.send(a.key, '/compact', []); if (r.status === 'refused') throw new CallError('failed', r.reason || 'That did not work on the PC.'); return {};
     },
     'usage-refresh': () => { if (Date.now() - usageAt > 60e3) { usageAt = Date.now(); client.refreshUsage(); } return {}; },
     artifacts: async (_c, a) => { if (a.key !== undefined && a.key !== null) known(a.key); return { artifacts: await chats.artifacts(a.key) }; },
@@ -184,7 +188,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   srv.on('error', (e) => log('phone gateway: ' + e.message));
   const timers = [
     setInterval(() => guard(() => { for (const id of new Set([...conns].map((c) => c.device))) if (!has(id)) drop(id); }), GONE_MS), // removed on the PC by server/mobile-cli.js
-    setInterval(() => { for (const key of [...chats.views.keys()]) guard(() => look(key)); }, FOLLOW_MS),
+    setInterval(() => { for (const key of [...chats.views.keys()]) guard(() => { if (look(key)) liveSoon(key); }); }, FOLLOW_MS),
     setInterval(() => { for (const c of [...conns, ...waiting]) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; try { c.ws.ping(); } catch { /* closing */ } } }, PING_MS),
   ];
   let over = false;

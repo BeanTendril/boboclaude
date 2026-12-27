@@ -9,7 +9,7 @@ async function pc(o, f) { const p = makePc(o); try { await f(p); } finally { awa
 const show = (files, caption = '') => ({ type: 'tool_use', id: 'toolu_' + uuid().slice(0, 8), name: 'mcp__tasmeer_multi__send_user_file', input: { files, caption } });
 
 // the calls of Dec 27, 2026, each with an argument that would do something in a chat the phone may use
-const NEW = [['changes', {}], ['change-file', { id: 'x' }], ['helper', { id: 'x' }], ['helper-stop', { id: 'x' }], ['chat-organise', { title: 'Mine now' }], ['chat-organise', { archived: true }], ['chat-organise', { pinned: true }]];
+const NEW = [['changes', {}], ['change-file', { id: 'x' }], ['helper', { id: 'x' }], ['helper-stop', { id: 'x' }], ['chat-organise', { title: 'Mine now' }], ['chat-organise', { archived: true }], ['chat-organise', { pinned: true }], ['compact', {}]];
 
 test('unpaired, unconfirmed and removed phones get nothing, also on a socket already open', () => pc({}, async (p) => {
   const c = p.chat('shop', [['secret words', 'hi']]); await p.start(); const good = await p.pair();

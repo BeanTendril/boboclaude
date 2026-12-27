@@ -66,6 +66,7 @@ function createMobileHub(d) {
     async all(key) { const s = find(key) && await d.withFiles(find(key)); if (!s) return []; return marked(s.engine === 'mixed' ? d.readMixed(s, FULL).items : await d.history.readAll(s.engine, s.file, FULL)); },
   };
 
+  const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
@@ -82,6 +83,13 @@ function createMobileHub(d) {
       return archived === undefined || archived === away(s) || d.organise({ kind: 'archive', key, on: archived, quiet: true });
     },
     accounts: () => d.accounts(),
+    // how full the chat's memory is ({ tokens, window } or null), read again only when its file grew; the window's own reading stays as it is
+    memory(key) {
+      const s = find(key); if (!s) return null; const sig = [d.chatPrefs(key, s.engine).model, ...(s.engine === 'mixed' ? s.parts || [] : [s]).map((x) => { try { const t = fs.statSync(x.file); return t.size + ':' + t.mtimeMs; } catch { return ''; } })].join('|');
+      const was = full.get(key); if (was && was.sig === sig) return was.c; let c = null; try { c = d.contextOf(key); } catch { /* busy: at the next look */ } full.set(key, { sig, c }); return c;
+    },
+    // does a slash command reach the one who answers next as one? Not when he is first told what another agent did meanwhile
+    engineOf: (key) => { const s = find(key); const acct = s && d.getAcct(chat(s).accountId); return acct ? acct.engine : ''; }, asTyped: (key, engine) => d.asTyped(key, engine),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
     // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
     waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))].map(({ prompt, ...x }) => ({ ...x, text: attached.of(prompt, x.at).text })); },

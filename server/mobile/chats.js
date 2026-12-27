@@ -34,6 +34,8 @@ function createChats({ client, secret, files, marks, sends }) {
     const r = client.run(key); if (!r) return null; const l = r.live; // never l.thinking
     return { runId: String(l.startedAt), phase: l.ask ? 'waiting' : PHASES.has(l.phase) ? l.phase : 'starting', accountId: r.accountId, account: l.account || '', startedAt: l.startedAt, text: l.text || '', steps: (l.running || []).map((s) => ({ id: s.id ? 't:' + s.id : 's:' + s.at, at: s.at, type: 'step', ...I.stepOf(s.name, s.detail), state: 'running' })), ask: askOf(key, l.ask) };
   }
+  const canCompact = (key) => client.engineOf(key) === 'claude' && client.asTyped(key, 'claude');
+  function memory(key) { const c = client.memory(key); return c && c.window > 0 ? { usedPct: Math.min(100, Math.round((c.tokens / c.window) * 100)), tokens: c.tokens, window: c.window, compact: canCompact(key) } : null; }
   const queue = (key) => client.waiting(key).map(({ id, text, at, by }) => ({ id, text, at, by }));
 
   // ---------- the chats that are open on a phone: one record per chat, however many phones look at it ----------
@@ -68,12 +70,12 @@ function createChats({ client, secret, files, marks, sends }) {
     opening.set(key, p); return p;
   }
   return {
-    chatOut, accounts, list, folders, folderId, live, queue, views,
+    canCompact, memory, chatOut, accounts, list, folders, folderId, live, queue, views,
     // The page of a chat; `who` follows it from exactly here on. look(): sends the others what this reading found first.
     async open(key, who, look) {
       const w = await record(key); w.who.add(who); look(key); if (views.get(key) !== w) return this.open(key, who, look);
       const chat = client.chat(key); if (!chat) throw gone('That chat is not in the list any more.');
-      return { chat: chatOut(chat), ...pageOf(w), live: live(key), queue: queue(key), background: client.background(key) };
+      return { chat: chatOut(chat), ...pageOf(w), live: live(key), queue: queue(key), background: client.background(key), memory: memory(key) };
     },
     more(key, who, before) { const w = views.get(key); if (!w || !w.who.has(who)) throw gone('Open the chat first.'); return pageOf(w, String(before)); },
     leave(who, but) { for (const [k, w] of views) if (k !== but && w.who.delete(who) && !w.who.size) views.delete(k); },
