@@ -71,7 +71,7 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | B4 | Name a project file with @ | A list of files as you type | Yes: the most exact way to say "this file" | missing; needs a call that gives names inside the chat's own folder only | missing (nothing in `src/app.js` or `src/ui/slash-core.js`) | A M, D M | D, R |
 | B5 | Commands and skills with / | A list with a line about each | Yes | missing; needs the list from the PC | there (`src/ui/slash.js`) | A M | D, R |
 | B6 | Speak instead of type | It listens, then the words stand in the box | Yes | missing as a button; a keyboard with a microphone does it | there (`src/voice.js`) | A S | V |
-| B7 | A spoken conversation | You talk, it answers aloud | With a change: the Claude app uses its own service; we can read a finished reply aloud with the device's voice | missing | partly: reads replies aloud (`src/voice.js`) | A S | D, M |
+| B7 | A spoken conversation | You talk, it answers aloud | With a change: the Claude app uses its own service; we can read a finished reply aloud with the device's voice | missing | partly: reads replies aloud (`src/voice.js`) | A S, D S | D, M |
 | B8 | A suggestion for the next message | Grey words in the empty box, taken with one key | With a change: off until you turn it on, because each one uses some of your limit | missing | missing (`src/app.js`) | A S, D S | D |
 | B9 | See and change the keyboard shortcuts | A list, with your own keys | Yes on the desktop | - | there (`src/ui/keys.js`, `src/ui/palette.js`) | none | D, N |
 | B10 | Add a second folder to a chat | The folder is listed with the chat | Yes: work often spans two projects | missing | missing: extra folders are only passed for a worktree (`src/engine.js`) | A S, D M | D |
@@ -80,11 +80,11 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 
 | ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
 |---|---|---|---|---|---|---|---|
-| S1 | The answer appears as it is written | Text grows at the end of the chat | Yes | there (`ui/ChatScreen.kt`) | there (`src/engine.js`, `src/app.js`) | none | R |
-| S2 | What it is doing right now | One line: reading, editing, running, waiting | Yes | there, simple; planned to grow (`ui/activity/`) | there (`src/app.js`, `toolSay`) | none | D, R |
+| S1 | The answer appears as it is written | Text grows at the end of the chat | Yes | there (`ui/ChatScreen.kt`) | there (`src/engine.js`, `src/app.js`) | none | R; whether word by word on the phone: not seen, needs access |
+| S2 | What it is doing right now | One line: reading, editing, running, waiting | Yes | there, simple; planned to grow (`ui/activity/`) | there (`src/app.js`, `toolSay`) | none | R; how the line looks: not seen, needs access |
 | S3 | How long it has been going | A clock on that line | Yes: tells "slow" from "stuck" | planned; the contract already has `startedAt` | there (`src/app.js`, `act-time`) | A S | not seen in the Claude app: needs access; ours |
 | S4 | Its thinking | Muted words, folded | Yes on the desktop | missing on purpose: the contract never sends it, the phone shows only that it thinks | there (`src/app.js`, `thoughtNode`) | none | D |
-| S5 | Its own list of what is left | A box by the chat: done, now, next | Yes: the best answer to "how far is it?" | missing; needs a new field | missing in a chat (no list is read in `src/history.js`); a project's tasks have their steps (`src/ui/projects.js`) | A M, D M | N |
+| S5 | Its own list of what is left | What it plans to do, in a box at the end of the chat, while it works | Yes: the best answer to "how far is it?" | missing; needs a new field | missing in a chat (no list is read in `src/history.js`); a project's tasks have their steps (`src/ui/projects.js`) | A M, D M | N |
 | S6 | A short recap when it ends, with what to do next | One or two lines and buttons | With a change: off until you turn it on, because it uses some of your limit | missing | missing (`src/engine.js` lists it as terminal only) | A S, D S | N |
 | S7 | The chat was summarized to make room | A line at the place where it happened | Yes: explains why it forgot something | there: a note in the chat | there (`src/history.js`) | none | R |
 | S8 | More or less detail | A choice: folded steps, with thinking, everything | Partly: folds you open do the same; one switch for "open all" is enough | missing | missing (`src/app.js`) | A S, D S | D |
@@ -97,9 +97,9 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | T2 | What a step gave back | The end of the output, and a clear mark when it failed; for a build or a test, passed or failed | Yes: without it you must take its word that the tests passed | there, simple: state, exit code, last 2000 characters; planned to grow | missing: a step shows its name and target only (`src/app.js`, `renderTools`); the result reaches the hub for the phone (`src/engine.js`, `tool-done`) | D M | D |
 | T3 | What the chat changed in the files | Files with counts of new and removed lines, then the lines | Yes: the main thing to check before you say yes | missing; needs a new read-only call | there (`src/ui/changes.js`, `src/changes.js`) | A L | D, R |
 | T4 | A comment on a line | A small box at the line; all comments go with one message | Yes | missing | there (`src/ui/changes.js`) | A M | D, W |
-| T5 | Compare with a branch of your choice | A branch menu over the changes | Yes, sometimes | missing | partly: not saved yet, this branch, last reply; no choice of branch (`src/app.html`, `src/changes.js`) | D S | W |
+| T5 | Compare with a branch of your choice | A branch menu over the changes | Yes, sometimes | missing | partly: not saved yet, this branch, last reply; no choice of branch (`src/app.html`, `src/changes.js`) | A S, D S | W |
 | T6 | Colours for code | Words of the language in their own colours, in changes and in answers | Yes: code is read faster | missing (`ui/Markdown.kt`) | missing (`src/markdown.js`, `src/ui/changes.js`) | A M, D M | V |
-| T7 | Open the lines that did not change | A folded stretch with its number of lines | Yes | missing | missing: the place is named, the lines cannot be opened (`src/ui/changes.js`) | D S | V |
+| T7 | Open the lines that did not change | A folded stretch with its number of lines | Yes | missing | missing: the place is named, the lines cannot be opened (`src/ui/changes.js`) | A S, D S | V |
 | T8 | Commit, push and open a pull request | Buttons in the changes, a title to check first | Yes on the desktop. On the phone with a change: the contract forbids it, and it leaves the PC, so it would need its own yes | missing on purpose | there (`src/reviewhub.js`, `src/gh.js`) | none | D, W |
 | T9 | The checks of the pull request | How many run, passed, failed | Yes | missing | partly: a watch tells the chat what failed; no counts in the changes (`src/prwatch.js`, `src/gh.js`) | A S, D S | D, V |
 | T10 | It repairs failed checks by itself | A switch, and a line that it is watching | Yes: you turn it on and can stop it | missing | there (`src/prwatch.js`) | A S | D |
@@ -114,14 +114,14 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 |---|---|---|---|---|---|---|---|
 | Q1 | Answer a question it asks | Choices to press, several at once if allowed, or your own words | Yes: until then it stands still | planned: today it is shown and answered on the PC (`ui/activity/Activity.kt`); the contract can carry the answer | there (`src/app.js`, `buildQuestions`) | A S | D, M |
 | Q2 | Agree to a plan, or say what to change | The plan as a document, two buttons, a line for your words | Yes | planned: today yes or no, without words | there (`src/app.js`, `buildChoice`) | A S | Q |
-| Q3 | Change the plan's text, or comment on one line of it | You write in the plan before you agree | Yes, for long plans | missing | missing (`src/app.js`, `buildChoice`) | A M, D M | Q |
-| Q4 | See the whole command before you allow it | The full text, scrolling if it is long | Yes: you cannot agree to what you cannot see | partly: gets the same shortened text from the PC | partly: **cut after 200 characters with no sign of it** (`src/engine.js`, `toolDetail`; `src/app.js`, `buildChoice`) | A S, D S | D, Q |
+| Q3 | Change the plan's text, or comment on one line of it | You write in the plan before you agree | Yes, for long plans | missing | missing (`src/app.js`, `buildChoice`) | A M, D M | N for comments; Q for changing the text, there in the terminal |
+| Q4 | See the whole command before you allow it | The full text, scrolling if it is long | Yes: you cannot agree to what you cannot see | partly: gets the same shortened text from the PC | partly: **cut after 200 characters with no sign of it** (`src/engine.js`, `toolDetail`; `src/app.js`, `buildChoice`) | A S, D S | Q says it asks first; how much of the command it shows: not seen, needs access |
 | Q5 | See the change before you allow an edit | The old and new lines, then yes or no | Yes: same reason | missing: only the file's name | missing: only the file's path (`src/engine.js`, `toolDetail`) | A M, D M | D, Q |
-| Q6 | Say no, and why | A line for what to do instead | Yes: it goes on in the right direction | planned; the contract has `message` | there (`src/app.js`, `buildChoice`) | A S | Q |
-| Q7 | Allow this kind of thing for the rest of the chat | A third button next to yes and no | Yes: fewer stops. The rule must be shown, end with the chat, and be easy to take back | missing | partly: only for sites (`src/app.js`, `buildSite`) | A M, D M | D, Q |
+| Q6 | Say no, and why | A line for what to do instead | Yes: it goes on in the right direction | planned; the contract has `message` | there (`src/app.js`, `buildChoice`) | A S | Q for a plan; for a command: not seen, needs access; ours |
+| Q7 | Allow this kind of thing for the rest of the chat | A third button next to yes and no | Yes: fewer stops. The rule must be shown, end with the chat, and be easy to take back | missing | partly: only for sites (`src/app.js`, `buildSite`) | A M, D M | D for sites and other apps, N for tools of add-ons; for commands: not seen, needs access |
 | Q8 | Plan first, then work | A mode to choose; it only reads until you agree | Yes, with a change: we left it out because it swaps in its own model (`src/engine.js`, `MODES`), so the model you picked must stay | missing | missing on purpose; plans show when it makes one by itself | A S, D M | D, Q |
 | Q9 | Let a checker decide the routine cases | It asks only when something looks wrong | Yes: a middle way between asking always and never. Only for models that have it | missing | missing: ask, edit or everything (`src/engine.js`, `MODES`) | A S, D M | D, Q |
-| Q10 | A button that just appeared cannot be pressed by accident | It takes a press only after a short moment | Yes: you may be typing or scrolling when it comes | missing (`ui/activity/Activity.kt`) | missing (`src/app.js`, `askCard`) | A S, D S | N |
+| Q10 | A button that just appeared cannot be pressed by accident | It takes a press only after a short moment | Yes: you may be typing or scrolling when it comes | missing (`ui/activity/Activity.kt`) | missing (`src/app.js`, `askCard`) | A S, D S | N, for the questions about using the computer |
 | Q11 | Ask before it uses a website | Once, for this chat, or always | Yes | there: yes or no | there (`src/app.js`, `buildSite`) | none | D |
 | Q12 | Change what it may do in a chat that exists | A choice by the box | Yes. From the phone only to a stricter mode, or between ask and edit | missing: an existing chat keeps its mode (contract, section 3) | there (`src/ui/picker.js`) | A S | D, M |
 
@@ -137,7 +137,7 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | G6 | Work it noticed on the side | A card: start it as its own chat, or do it here | Yes, with a change: it must show which account and folder it would use | missing | missing as a card; it can start a chat itself when asked (`src/mcp/tm-tools.cjs`) | A M, D M | D |
 | G7 | A project with several workers | What waits for you, works, or is ready to look at | Yes | missing: its chats are in the list, the panel is not | there (`src/ui/projects.js`, `src/projhub.js`) | A L | P, M |
 | G8 | Scheduled work | A list with next time, run now, off, and what happened last | Yes | missing | there; only the last run is kept, not a history (`src/schedules.js`, `src/schedui.js`) | A M, D S | T |
-| G9 | Work cut off by a crash or a restart goes on | It continues by itself, or offers to | Yes, with a change: offer it with one button. By itself it may repeat a step and use up a limit | missing: follows the PC | partly: waiting messages are kept, a project's task offers "go on"; a plain chat says nothing (`src/hub/index.js`, `src/ui/projects.js`) | A S, D M | N |
+| G9 | Work cut off by a crash or a restart goes on | It continues by itself, or offers to | Yes, with a change: offer it with one button. By itself it may repeat a step and use up a limit | missing: follows the PC | partly: waiting messages are kept; a chat begun in the app says its reply was cut off, a project's task offers "go on"; no button in a chat, and a chat begun in the terminal says nothing (`src/hub/index.js`, `src/projhub.js`) | A S, D M | N |
 | G10 | The PC stays awake while it works | A switch | Yes: the phone needs it too | - | there (`src/awake.js`) | none | T |
 
 ### Accounts, models, effort, limits
@@ -147,12 +147,12 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | M1 | Change model and effort in a chat | A small control by the box; the next reply uses it | Yes | there (`ui/Sheets.kt`) | there (`src/ui/picker.js`) | none | D, R |
 | M2 | How much of the plan is used | A ring or bars, with the time it is full again | Yes | there: a line and bars | there, for every account (`src/ui/picker.js`) | none | D, N |
 | M3 | How full the chat's memory is | A number before it is full | Yes: explains slow or forgetful answers | missing; needs a new field | there from 80% (`src/context.js`) | A S | D, R |
-| M4 | What fills the chat's memory | Parts with their share: files, tools, messages | Partly: helps only people who tune their setup | missing | missing (`src/context.js`) | D M | D, N |
+| M4 | What fills the chat's memory | Parts with their share: files, tools, messages | Partly: helps only people who tune their setup | missing | missing (`src/context.js`) | A S, D M | D, N |
 | M5 | Make room now | One press; a line shows it was summarized | Yes | missing as a button | there from 90% (`src/app.js`, `ctx-compact`) | A S | D, R |
 | M6 | Go on when the limit is back | A line with the time, and a way to cancel | Yes | missing: the contract does not say that a chat waits for a limit | there (`src/schedhub.js`) | A S | N |
 | M7 | Faster answers for more money | Nothing: the release notes say the app starts its chats with this off | No: it costs extra and adds little here | - | - | none | N |
-| M8 | See and change the project's instructions and what it remembers | Two short documents with a save button | Yes: it is what makes answers fit | missing | missing in the app: notes for all chats are ours, the project's own file is not shown (`src/notes.js`) | D M | D |
-| M9 | See which tools and add-ons a chat has | A list with on and off | With a change: show the list first; changing it stays in Claude Code | missing | missing (`src/skills.js` handles skills only) | D M | D |
+| M8 | See and change the project's instructions and what it remembers | Two short documents with a save button | Yes: it is what makes answers fit | missing | missing in the app: notes for all chats are ours, the project's own file is not shown (`src/notes.js`) | A M, D M | D |
+| M9 | See which tools and add-ons a chat has | A list with on and off | With a change: show the list first; changing it stays in Claude Code | missing | missing (`src/skills.js` handles skills only) | A S, D M | D |
 
 ### Files, visuals, artifacts
 
@@ -166,7 +166,7 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | F6 | Everything a chat has made, in one place | A list with small pictures and the way back to the chat | Yes, with a change: files on your PC, never put on the web | planned (`ui/artifacts/`); the button is hidden until then | missing (`src/app.js` shows them only in the chat) | A M, D M | A |
 | F7 | Try the app it is building | The running page beside the chat; it can press and look too | With a change: on the desktop it uses your own browser; from the phone it would need a safe way to the PC | missing | partly: works in your own browser, not in the window (`src/browsers/`) | A L, D L | D, V |
 | F8 | Press a file's name in an answer | It opens, or a menu: open, show in folder, copy the path | Yes on the desktop | - | missing: the name is plain text with the path on hover (`src/markdown.js`, `fileLink`) | D S | D |
-| F9 | Read and change a file in the app | An editor beside the chat, with a warning if the file changed meanwhile | Partly: reading helps, for writing you have an editor | missing | missing (no such part in `src/ui/`) | D L | D |
+| F9 | Read and change a file in the app | An editor beside the chat, with a warning if the file changed meanwhile | Partly: reading helps, for writing you have an editor | missing | missing (no such part in `src/ui/`) | A M, D L | D |
 | F10 | A terminal | Tabs with commands and their output | Yes on the desktop. No on the phone: the contract forbids it | - | there (`src/ui/terminal.js`) | none | D |
 | F11 | Look at Word, Excel and PowerPoint files | A preview in the app | No: they open in their own program, and a second view adds little | - | - | none | N |
 
@@ -179,14 +179,14 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | H3 | What came out, in the message itself | The first words of the answer | Yes. On a locked phone only if you allow it | missing | partly: says only that the account finished (`src/hub/index.js`) | A S, D S | V |
 | H4 | A press opens that chat | The chat, at its end | Yes | missing | there (`src/main.js`) | A S | V; not seen working: needs access |
 | H5 | Choose what you are told | Switches: finished, needs you | Yes | missing | partly: Telegram and the web phone can be set up, the kinds cannot be chosen (`src/ui/reach.js`) | A S, D S | R |
-| H6 | Nothing while you are looking at it | Silence | Yes | missing, comes with H1 | there (`src/hub/index.js`) | none | D, R |
+| H6 | Nothing while you are looking at it | Silence | Yes | missing, comes with H1 | there (`src/hub/index.js`) | A L, with H1 | D, R |
 
 ### Errors, empty states, offline, loading
 
 | ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
 |---|---|---|---|---|---|---|---|
 | E1 | The connection is gone | A quiet line, and it comes back by itself | Yes on the phone; the desktop reads its own disk | there, with the reason in plain words (`ui/Parts.kt`) | - | none | R |
-| E2 | Did my message arrive? | Sent, waiting, or a question to you | Yes | there: better than what we read about the Claude app | there (`src/app.js`) | none | R; ours |
+| E2 | Did my message arrive? | Sent, waiting, or a question to you | Yes | there: it asks you when it is not sure (`core/Outbox.kt`) | there (`src/app.js`) | none | N |
 | E3 | A chat cannot be read | The reason, not an empty page | Yes | there (`ui/ChatScreen.kt`) | there (`src/app.js`) | none | D |
 | E4 | Nothing there yet, or nothing found | A sentence with what to do | Yes | there | there (`src/app.js`) | none | not seen: needs access |
 | E5 | Loading | A sign that it is reading | Yes | there: words | there: words | none | not seen: needs access |
@@ -259,8 +259,8 @@ side come first.
    shortened says so, the phone gets the same, and a key pressed in the moment the card appears does not answer it.
 2. **What each step gave back** (T2). The hub already gets it for the phone. Done when: a failed step is marked without opening it, a build or a test
    says passed or failed, the end of the output opens under the step, and it is the same after a restart.
-3. **Go on after a crash or a restart** (G9). Done when: a chat whose reply was cut off says so and has one button to go on; nothing starts by itself;
-   and it never says so about a chat that ended well.
+3. **Go on after a crash or a restart** (G9). A chat begun in the app already says that its reply was cut off, and a project's task has the button. Done when:
+   every chat says it and has that one button; nothing starts by itself; and it never says so about a chat that ended well.
 4. **Look at it in the window** (F3, F4, F5, F6). Done when: a page, a PDF, a chart and a diagram open beside the chat with no network and no way to the
    PC, the original program is one press away, and a list shows all that a chat has made.
 5. **@ for a project file** (B4). Done when: typing @ lists files of the chat's folder within a moment, also in a big project, and the message carries the
@@ -284,3 +284,24 @@ side come first.
 **Left out because they add little:** more or less detail (S8), suggestions and recaps that use up a limit (B8, S6), the parts of the chat's memory (M4),
 managing tools and add-ons (M9), an editor (F9), links that fill in a new chat (C7), changing single lines of a plan (Q3), the choice of a start branch (C3).
 
+## 4. How this list was checked
+
+- **Ten rows at random** (a generator with the seed 20261227 picked T12, F4, G10, Q3, B3, Q9, L8, S5, Q6, G2), read again in the source and in our code:
+  **3 of 10 were wrong**, and all three are corrected. Q3 and Q6 named a source that does not say it for the app, S5 described the box in more detail
+  than its source. What the rows said about our own code was right in all ten.
+- Because of that, both groups they came from were read again in full. Five more sources there were too sure: S1, S2, Q4, Q7 and Q10. They now say what was not seen.
+- Every gap in the first ten of both lists was looked up in the code once more. One was wrong: G9 said that a chat is silent after a restart, but chats
+  begun in the app do say it.
+- The other rows were read once. "Missing" means that the code was searched and read for it, not that the app was run.
+
+## 5. What was not seen
+
+Nobody signed in anywhere for this list, and no chat was opened. So these were not seen; each needs access to an account:
+
+- The phone app's own screen of a chat that works on code: its steps, changes, plans, questions and background work. Only the shop's pictures and the text of the pages were seen.
+- How the live line looks and moves, and whether text comes word by word on the phone.
+- How much of a long command an approval shows, and whether you can say why not.
+- The empty, loading and offline screens, and what can be read without a connection.
+- How the box with its plan, the suggested work and the review list look.
+- How the phone and desktop apps behave with a screen reader, big text and less motion. The release notes only name repairs.
+- Sounds, and how a notification behaves when it is pressed.
