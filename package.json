@@ -29,8 +29,10 @@
   "build": {
     "appId": "local.tasmeer-multi",
     "productName": "Tasmeer Multi",
+    "asar": false,
     "files": [
       "src/**/*",
+      "server/**/*",
       "package.json"
     ],
     "win": {

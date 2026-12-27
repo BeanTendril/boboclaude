@@ -20,7 +20,7 @@ function chat() {
     call: (id, name, input) => add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }),
     back: (id, content, more = {}, is_error = false) => add({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, ...(is_error ? { is_error } : {}) }] }, ...more }),
     notice: (id, task, status, summary) => add({ type: 'user', origin: { kind: 'task-notification' }, message: { role: 'user', content: `<task-notification>\n<task-id>${task}</task-id>\n<tool-use-id>${id}</tool-use-id>\n<status>${status}</status>\n<summary>${summary}</summary>\n</task-notification>` } }),
-    read: (o) => items.fromHistory(history.readBefore('claude', file, undefined, FULL).items, { key: 'claude:x', ...o }) };
+    raw: () => history.readBefore('claude', file, undefined, FULL).items, read: (o) => items.fromHistory(history.readBefore('claude', file, undefined, FULL).items, { key: 'claude:x', ...o }) };
 }
 const step = (list, id) => list.find((x) => x.id === 't:' + id);
 
@@ -93,7 +93,8 @@ test('an account switch, a message of another chat, an error of the service, att
   c.user('look\n\nAttached file (open from these paths):\n- C:\\secret place\\a.png'); c.think('SECRET-THOUGHT'); c.say("You've hit your limit", '<synthetic>');
   c.user('[Tasmeer Multi: one@example.com ran out of usage partway through the last message, so this chat moved to two@example.com. Carry on from where you stopped. Background agents that were still working on one@example.com could not reach the model once it ran out: check what they finished and start again any that did not.]');
   c.user('[Tasmeer Multi: message from the chat "Build" (claude:1), which waits for an answer]\nplease look'); c.say('fine');
-  const got = c.read({ fileId }); assert.deepEqual(got.map((x) => x.type), ['user', 'error', 'switch', 'user', 'assistant']);
+  const raw = c.raw(); assert.deepEqual(items.fromHistory(raw, { fileId })[0].files, [], 'a path in the words is no file: a phone can write any'); assert.deepEqual(seen, []);
+  raw[0].attached = { text: 'look', paths: ['C:\\secret place\\a.png'] }; const got = items.fromHistory(raw, { fileId }); assert.deepEqual(got.map((x) => x.type), ['user', 'error', 'switch', 'user', 'assistant']);
   assert.equal(got[0].text, 'look'); assert.deepEqual(got[0].files, [{ id: 'f:1', name: 'x' }]); assert.deepEqual(seen, ['C:\\secret place\\a.png']); assert.ok(!/SECRET-THOUGHT|secret place/.test(JSON.stringify(got)));
   const { id, at, ...sw } = got[2]; assert.deepEqual(sw, { type: 'switch', from: 'one@example.com', to: 'two@example.com', why: 'limit', resumed: 'carried' }); assert.equal(got[3].from, 'Build'); assert.equal(got[3].text, 'please look');
 });

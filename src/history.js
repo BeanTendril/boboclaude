@@ -214,7 +214,7 @@ function normalize(engine, e) {
       const c = e.message.content;
       const ans = answeredItem(c, ts); if (ans) { out.push(ans); return out; }
       const ar = agentResults(c, e.toolUseResult, ts); if (ar.length) { out.push(...ar); return out; }
-      const cu = stripCatchUp(claudeText(c)); const raw = cu.text; const cmd = commandText(raw); const t = cmd || raw;
+      const cu = stripCatchUp(claudeText(c)); const raw = cu.text; const cmd = commandText(raw); const t = cmd || raw; // readAs below says the same
       if (t && (cmd || !isNoise(t)) && !(Array.isArray(c) && c.some((x) => x.type === 'tool_result'))) out.push({ role: 'user', text: t, ts, via: VIA[e.entrypoint] || e.entrypoint || '', ...(cu.caughtUp ? { caughtUp: true } : {}) });
     } else if (e.type === 'assistant' && e.message) {
       for (const c of e.message.content || []) {
@@ -639,4 +639,6 @@ function agentLogTimes(file, ids) {
   }
   return out;
 }
-module.exports = { codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };
+// every way a message's words may come back out of a history file (src/mobile/attached.js asks before a phone's words go in)
+function readAs(text) { const t = stripCatchUp(text).text; return [String(text || ''), t, commandText(t)].filter(Boolean); }
+module.exports = { readAs, codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };

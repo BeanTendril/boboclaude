@@ -19,17 +19,17 @@ function plain(p, win = WIN) {
   const s = path.win32.normalize(p); return s.slice(3).split('\\').some((x) => /[. ]$/.test(x) || DEVICE.test(x)) ? '' : s;
 }
 // Logins, keys and the app's own records: never, whatever chat showed them.
-const SECRET_NAME = /^(\.credentials\.json|\.?credentials(\.json)?|\.claude\.json|auth\.json|oauth_creds\.json|devices\.json|prefs\.json|mobile-.*\.json|\.?_?netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk))$/i;
+const SECRET_NAME = /^(\.credentials.*|credentials(\.json)?|\.?claude\.json.*|auth\.json|oauth_creds\.json|devices\.json|prefs\.json|mobile-.*\.jsonl?|byok-key|cookies(\.\w+|-journal)?|login data.*|web data|\.?_?netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk))$/i;
 const ENV_FILE = /^\.env(\.(?!example$|sample$|template$).*)?$/i;
-const SECRET_DIR = /[\\/]\.(ssh|gnupg|aws|azure|kube|docker)[\\/]/i;
+const SECRET_DIR = /[\\/]\.(tasmeer-android|ssh|gnupg|aws|azure|kube|docker)[\\/]/i;
 const inside = (dir, p) => { if (!dir) return ''; const a = dir.replace(/[\\/]+$/, '') + path.sep; const same = WIN ? p.toLowerCase().startsWith(a.toLowerCase()) : p.startsWith(a); return same ? p.slice(a.length) : ''; };
 function secret(p, { dataDir = '', home = os.homedir() } = {}) {
   const name = path.basename(p).replace(/(\.(tmp|bak|old|orig|\d+)|~)+$/i, '');
   if (SECRET_NAME.test(name) || ENV_FILE.test(name) || SECRET_DIR.test(p)) return true;
   // the app's data folder holds the accounts' logins; what you attached lies there too, in a folder of its own
   for (const d of [dataDir, path.join(home, 'AppData', 'Roaming', 'Tasmeer Multi')]) { const r = inside(d, p); if (r && !/^attachments[\\/][^\\/]+$/i.test(r)) return true; }
-  // Claude Code's, Codex's and Gemini's own folder: logins, settings, chats and databases; a plan or a skill (.md) is no secret. (A project's .claude, where worktrees are, is not this one.)
-  return ['.claude', '.codex', '.gemini'].some((d) => { const r = inside(path.join(home, d), p); return !!r && /\.(json|jsonl|toml|zst|db|sqlite)([-.]|$)/i.test(path.basename(r)); });
+  // Claude Code's, Codex's and Gemini's own folder: logins, settings, chats, logs and copies of files; only a plan or a skill (.md) is no secret. (A project's .claude, where worktrees are, is not this one.)
+  return ['.claude', '.codex', '.gemini'].some((d) => { const r = inside(path.join(home, d), p); return !!r && !/\.md$/i.test(r); });
 }
 // The real file behind a path: { path, size } or null. Links are followed here one by one, so that where each one leads is looked at before anything goes there.
 function real(p, opts) {
@@ -66,13 +66,14 @@ function nameOf(p) {
   const n = String(p).split(/[\\/]/).pop().replace(/^\d{13}-[0-9a-f]{12}-/, ''); // the app's own mark in front of an attachment's name
   return n.replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(-200) || 'file';
 }
-// your words and the files under them (the hub's promptOf writes their paths into the message)
+// your words and the files under them (the hub's promptOf writes their paths into the message). Only for messages from before there was a phone: attached.js
 const ATTACHED = /(?:^|\n\n)Attached files? \(open from these paths\):\n((?:- [^\n]+(?:\n|$))+)\s*$/;
 function splitAttached(text) {
   const t = String(text || '').replace(/\r\n/g, '\n'); const m = ATTACHED.exec(t);
   return m ? { text: t.slice(0, m.index).trim(), paths: m[1].trim().split('\n').map((l) => l.slice(2).trim()) } : { text: t, paths: [] };
 }
-const pathsOf = (raw) => (raw || []).flatMap((r) => (!r ? [] : r.role === 'files' ? r.files || [] : r.role === 'user' ? splitAttached(r.text).paths : []));
+// r.attached: what the host knows it attached itself (attached.js). Never the words of the message: a phone can write any.
+const pathsOf = (raw) => (raw || []).flatMap((r) => (!r ? [] : r.role === 'files' ? r.files || [] : r.role === 'user' && r.attached ? r.attached.paths : []));
 
 // secret: the host's own random key; dataDir: the app's data folder, of which only the attachments may be served
 function create({ secret: key0, dataDir = '' }) {
