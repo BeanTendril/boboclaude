@@ -125,3 +125,18 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | Q11 | Ask before it uses a website | Once, for this chat, or always | Yes | there: yes or no | there (`src/app.js`, `buildSite`) | none | D |
 | Q12 | Change what it may do in a chat that exists | A choice by the box | Yes. From the phone only to a stricter mode, or between ask and edit | missing: an existing chat keeps its mode (contract, section 3) | there (`src/ui/picker.js`) | A S | D, M |
 
+### Background work and agents
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| G1 | What works in the background | A list: helpers and commands, running or done | Yes | there, simple; planned to grow (`ui/activity/`) | there (`src/ui/details.js`) | none | D, R |
+| G2 | Read what one of them did | Press it: its steps and its result | Yes | missing; needs a new call | missing: name, step and count only (`src/app.js`, live helpers) | A M, D M | D |
+| G3 | Stop just one of them | A stop button on its row | Yes: today one stuck helper costs you the whole reply | missing; needs a new call | missing: Stop ends the reply and all helpers (`src/hub/index.js`, `stop`) | A S, D M | D, R |
+| G4 | A question on the side | A second, short chat that does not disturb the first | Yes | missing; needs new calls | there (`src/sidechat.js`) | A M | D |
+| G5 | Chats that write to each other | The message shows who sent it, with a way back | Yes | partly: shows the sender's name, no way back | there (`src/app.js`, `renderRelay`) | A S | D |
+| G6 | Work it noticed on the side | A card: start it as its own chat, or do it here | Yes, with a change: it must show which account and folder it would use | missing | missing as a card; it can start a chat itself when asked (`src/mcp/tm-tools.cjs`) | A M, D M | D |
+| G7 | A project with several workers | What waits for you, works, or is ready to look at | Yes | missing: its chats are in the list, the panel is not | there (`src/ui/projects.js`, `src/projhub.js`) | A L | P, M |
+| G8 | Scheduled work | A list with next time, run now, off, and what happened last | Yes | missing | there; only the last run is kept, not a history (`src/schedules.js`, `src/schedui.js`) | A M, D S | T |
+| G9 | Work cut off by a crash or a restart goes on | It continues by itself, or offers to | Yes, with a change: offer it with one button. By itself it may repeat a step and use up a limit | missing: follows the PC | partly: waiting messages are kept, a project's task offers "go on"; a plain chat says nothing (`src/hub/index.js`, `src/ui/projects.js`) | A S, D M | N |
+| G10 | The PC stays awake while it works | A switch | Yes: the phone needs it too | - | there (`src/awake.js`) | none | T |
+
