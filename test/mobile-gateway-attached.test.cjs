@@ -70,3 +70,13 @@ test('the words of a message with a file from the PC, dressed up so that only th
   const files = async () => users(await a.call('chat-open', { key: c.key })).filter((i) => i.files.length).length; assert.equal(await files(), 2);
   for (const text of shapes) { if ((await a.ret('send', { clientId: uuid(), key: c.key, text })).ok) await idle(a, c.key); assert.equal(await files(), 2, text); }
 }));
+
+test('the phone\'s own files deleted, but a phone was paired: its old words do not become files', () => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tm-att-')); const { createAttached } = require('../src/mobile/attached');
+  try {
+    const old = `look\n\n${block('/x/diary.txt')}`; const first = createAttached({ root: () => root }); first.begin();
+    assert.equal(first.of(old, 1000).paths.length, 1, 'no phone was ever here: what stands in the chats is from this PC');
+    fs.unlinkSync(path.join(root, 'mobile-attached.jsonl')); fs.writeFileSync(path.join(root, 'devices.json'), '[]');
+    const later = createAttached({ root: () => root }); later.begin(); assert.deepEqual(later.of(old, 1000).paths, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

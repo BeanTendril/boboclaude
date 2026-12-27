@@ -20,7 +20,7 @@ function createAttached({ root, log = () => {} }) { // root(): the data folder, 
   const line = (o) => fs.appendFileSync(file(), JSON.stringify(o) + '\n', { mode: 0o600 });
   return {
     // The gateway starts. The first time ever, all that is written already is from this PC; when there are signs of an earlier time, nobody can say.
-    begin() { load(); if (on) return; const before = ['mobile-ids.json', 'mobile-sends.json', 'mobile-marks.json'].some((f) => fs.existsSync(path.join(root(), f))); const at = before ? 0 : Date.now(); line({ since: at }); since = at; on = true; },
+    begin() { load(); if (on) return; const before = ['devices.json', 'mobile-ids.json', 'mobile-sends.json', 'mobile-marks.json'].some((f) => fs.existsSync(path.join(root(), f))); const at = before ? 0 : Date.now(); line({ since: at }); since = at; on = true; },
     // The app attached files: `n` is how long the list at the end of the message is. Without a phone nothing is kept.
     add(text, n) { load(); if (!on) return; const r = { h: hash(text), n, at: Date.now() }; if (all.has(r.h)) return; all.set(r.h, r); try { line(r); } catch (e) { log('mobile-attached.jsonl not saved: ' + e.message); } },
     has(text) { load(); return all.has(hash(text)); },
