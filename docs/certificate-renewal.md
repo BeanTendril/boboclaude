@@ -2,6 +2,10 @@
 
 Dec 27, 2026. For the home setup of [android-host.md](android-host.md), where port 80 of the public address belongs to another machine.
 
+## Read this first
+
+**Added by the lead, Dec 27, 2026:** on this home network public port 443, not only 80, belongs to the other machine (the phone uses another public port). So the proposal below does **not** work here: do not remove `disable_tlsalpn_challenge`. What is left is DNS-01 (see "If 443 cannot be used one day"), or forwarding port 80 to this PC for the few minutes of a renewal. The rest holds only for a setup where 443 reaches this Caddy.
+
 ## Proposal
 
 **Use what `deploy/windows/Caddyfile` does: TLS-ALPN-01 over port 443, renewed by Caddy itself.** The router and DNS stay as they are.
