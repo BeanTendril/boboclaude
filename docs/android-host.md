@@ -47,7 +47,7 @@ A mostani telepített változat még nem ismeri a telefont. Az új build a proje
 1. Várd meg, amíg a futó válaszok elkészülnek, és zárd be a Tasmeer Multit. A szkript nem zárja be: ha nyitva van, szól és megáll.
 2. `.\install-app.ps1 -Build C:\a\tasmeer-multi\mappaja\dist\win-unpacked`
 
-A régi változat megmarad mellette (`Tasmeer Multi.old-<dátum>`). Vissza: `.\install-app.ps1 -Undo`. Az adataidhoz (`%APPDATA%\Tasmeer Multi`) egyik sem nyúl. A szkript csak olyan buildet enged fel, amely ismeri a Claude-fiók zárolását.
+A régi változat megmarad mellette (`Tasmeer Multi.old-<dátum>`). Vissza: `.\install-app.ps1 -Undo`. Az adataidhoz (`%APPDATA%\Tasmeer Multi`) egyik sem nyúl. A telefon fájljai `-Undo` után is ott maradhatnak, a régi változatot nem zavarják; a `mobile-attached.jsonl` fájlt külön se töröld. A szkript csak olyan buildet enged fel, amely ismeri a Claude-fiók zárolását.
 
 ## 4. A telefonos mód bekapcsolása
 
@@ -137,7 +137,23 @@ A telefonon **kapcsold ki a Wi-Fi-t**, és nyisd meg a böngészőben:
 - `https://tasmeer.example.com/m/health` válasza: `{"ok":true,"api":1}`, figyelmeztetés nélkül
 - `https://tasmeer.example.com/` válasza: 404 (üres vagy hibaoldal)
 
-## 9. A telefon párosítása
+## 9. Az alkalmazás a telefonra
+
+Android 9 vagy újabb kell. Az APK a projekt mappájában van: `android\app\build\outputs\apk\release\app-release.apk`
+
+1. **Ellenőrizd a PC-n**, hogy ugyanaz a fájl, amelyik elkészült: a kapott érték egyezzen az elkészüléskor megadott SHA-256 értékkel.
+
+   ```powershell
+   Get-FileHash C:\a\tasmeer-multi\mappaja\android\app\build\outputs\apk\release\app-release.apk -Algorithm SHA256
+   ```
+
+2. **Másold a telefonra** USB-kábellel (a telefonon: „Fájlátvitel”), vagy a saját tárhelyeden át. Nyilvános linket ne készíts hozzá.
+3. **Nyisd meg a telefon Fájlok alkalmazásában.** Az Android megkérdezi, telepíthet-e ez az alkalmazás ismeretlen appokat: csak ennek az egynek engedd meg.
+4. **Telepítés után vedd vissza az engedélyt:** Beállítások > Alkalmazások > Különleges hozzáférés > Ismeretlen appok telepítése (a menü neve telefononként kicsit más). Az APK-t törölheted a telefonról.
+
+**Frissítés:** az új APK-t ugyanígy telepítsd a régire, ne töröld előtte a régit. Ez csak akkor megy, és a párosítás csak akkor marad meg, ha az új ugyanazzal a kulccsal van aláírva. A kulcs a PC-n a `%USERPROFILE%\.tasmeer-android` mappában van: **készíts róla mentést, és soha ne add oda senkinek**. Ha elvész, a régi alkalmazást törölni kell a telefonról, és újra párosítani.
+
+## 10. A telefon párosítása
 
 1. `.\tasmeer-host.ps1 pair`: kapsz egy egyszer használható kódot, 10 percig jó.
 2. A telefonon írd be a címet és a kódot.
