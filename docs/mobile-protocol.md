@@ -104,7 +104,8 @@ A new chat has its real key (`mixed:...`) in the `SendResult` already; `chat-key
 
 ```ts
 Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned,
-          state: 'idle'|'working'|'waiting'|'queued'|'background' }        // waiting: for the person
+          state: 'idle'|'working'|'waiting'|'queued'|'background',         // waiting: for the person
+          ask?: { id, kind, tool?, text, options?: [label], look? } }      // what it waits for
 Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],
           limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }
 Folder  { id, name }                                                       // folders of existing chats, nothing else
@@ -147,6 +148,10 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
   where a path of the PC is shown, as that is what the person must see. `exists`: a `Write` replaces a file; `hidden`: its old lines are not shown (a login or a key, too big, no text).
   Numbers are null when the place in the file is not known. Characters that hide or turn text are written `<U+202E>`.
 - `thinking` text is never sent: the phase is all the phone gets.
+
+- **Answering from the list.** With `options` the ask is one short question: `text` is the whole question, and a press sends `answer { key, askId: ask.id, decision: 'allow', answers: { [text]: label } }`.
+  With `look: true` it must be opened: several or long questions, a plan, and every permission. A permission has only the tool's name there, never a part of the command, and must not
+  get a button in the list.
 
 ### Events
 | `ch` | `d` | to |
