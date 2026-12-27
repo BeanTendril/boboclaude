@@ -94,7 +94,7 @@ const desktopHost = {
 const hub = createAppHub({ root: root(), host: desktopHost, opts: { where: 'desktop', browsers: true } });
 for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; });
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
-ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); });
+ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } if (voice.toggleHandy()) return 'handy'; setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
 ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 

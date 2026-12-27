@@ -2181,15 +2181,21 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- voice ----------
-// Double-click the message box (or press Talk): Windows voice typing types what you say into it.
+// Double-click the message box (or press Talk): Handy, or Windows voice typing, types what you say into it.
 let hintTimer = null;
 function talk() {
   if (!M.voiceType) return; // Windows voice typing: the desktop app only
   input.focus();
-  M.voiceType();
-  $('#voice-hint').hidden = false; input.classList.add('listening');
-  clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
+  Promise.resolve(M.voiceType()).then((by) => {
+    if (by === 'handy') { // the same button ends it, and Handy shows its own recording mark (Dec 27, 2026)
+      if (window.tmUI) window.tmUI.toast((handyOn = !handyOn) ? 'Listening with Handy. Press the microphone again to stop.' : 'Writing it down...');
+      return;
+    }
+    $('#voice-hint').hidden = false; input.classList.add('listening');
+    clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
+  });
 }
+let handyOn = false;
 function endTalk() { $('#voice-hint').hidden = true; input.classList.remove('listening'); }
 input.addEventListener('dblclick', (e) => { e.preventDefault(); talk(); });
 $('#mic').addEventListener('click', talk);
