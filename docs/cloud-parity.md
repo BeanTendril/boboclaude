@@ -150,7 +150,23 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | M4 | What fills the chat's memory | Parts with their share: files, tools, messages | Partly: helps only people who tune their setup | missing | missing (`src/context.js`) | D M | D, N |
 | M5 | Make room now | One press; a line shows it was summarized | Yes | missing as a button | there from 90% (`src/app.js`, `ctx-compact`) | A S | D, R |
 | M6 | Go on when the limit is back | A line with the time, and a way to cancel | Yes | missing: the contract does not say that a chat waits for a limit | there (`src/schedhub.js`) | A S | N |
-| M7 | Faster answers for more money | A switch by the model | With a change: only after a clear word on the price | missing | missing (`src/engine.js` lists it as terminal only) | A S, D S | D |
+| M7 | Faster answers for more money | Nothing: the release notes say the app starts its chats with this off | No: it costs extra and adds little here | - | - | none | N |
 | M8 | See and change the project's instructions and what it remembers | Two short documents with a save button | Yes: it is what makes answers fit | missing | missing in the app: notes for all chats are ours, the project's own file is not shown (`src/notes.js`) | D M | D |
 | M9 | See which tools and add-ons a chat has | A list with on and off | With a change: show the list first; changing it stays in Claude Code | missing | missing (`src/skills.js` handles skills only) | D M | D |
+
+### Files, visuals, artifacts
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| F1 | A file it made for you | A card with name and size; press to open or keep it | Yes | there, simple; planned to grow (`ui/visual/`) | there (`src/app.js`) | none | V |
+| F2 | Pictures | Shown in the chat, bigger on a press | Yes | planned: a row with a name today (`preview/`) | there (`src/app.js`, `showPicture`) | A S | V, D |
+| F3 | Look at a page or a PDF without leaving the app | It opens beside the chat; a clear word when it cannot be shown | Yes, shut in: no network, no access to the PC or the app | planned for pages (`preview/`); a PDF is not in the plan | missing: opens in another program (`src/hub/index.js`, `open-file`) | A M, D M | D, N |
+| F4 | Diagrams written in the answer | A drawing in place of its code, with the code one press away | Yes | missing (`ui/Markdown.kt`) | missing (`src/markdown.js`) | A M, D M | N |
+| F5 | Charts you can touch | Pick a point, filter, then ask about it | Yes: ours is data only, no code ([visuals.md](visuals.md)) | planned (`ui/visual/`) | missing: the checker is there, nothing draws it (`src/mobile/visual.js`) | A M, D M | A; ours |
+| F6 | Everything a chat has made, in one place | A list with small pictures and the way back to the chat | Yes, with a change: files on your PC, never put on the web | planned (`ui/artifacts/`); the button is hidden until then | missing (`src/app.js` shows them only in the chat) | A M, D M | A |
+| F7 | Try the app it is building | The running page beside the chat; it can press and look too | With a change: on the desktop it uses your own browser; from the phone it would need a safe way to the PC | missing | partly: works in your own browser, not in the window (`src/browsers/`) | A L, D L | D, V |
+| F8 | Press a file's name in an answer | It opens, or a menu: open, show in folder, copy the path | Yes on the desktop | - | missing: the name is plain text with the path on hover (`src/markdown.js`, `fileLink`) | D S | D |
+| F9 | Read and change a file in the app | An editor beside the chat, with a warning if the file changed meanwhile | Partly: reading helps, for writing you have an editor | missing | missing (no such part in `src/ui/`) | D L | D |
+| F10 | A terminal | Tabs with commands and their output | Yes on the desktop. No on the phone: the contract forbids it | - | there (`src/ui/terminal.js`) | none | D |
+| F11 | Look at Word, Excel and PowerPoint files | A preview in the app | No: they open in their own program, and a second view adds little | - | - | none | N |
 
