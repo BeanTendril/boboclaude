@@ -116,7 +116,6 @@ function chatFacts(s, where) {
   const tip = [
     titleOf(s),
     `${ENGINE_NAME[s.engine] || s.engine} chat in ${p.name}${p.tree ? ' (worktree ' + p.tree + ')' : ''}`,
-    s.cwd,
     s.agents > 0 ? `${s.agents} helper agent${s.agents === 1 ? '' : 's'} working in the background.` : '',
     working ? 'Working right now.' : s.waiting ? 'Waiting for something in the background.' : done ? 'Finished while you were away.' : 'Last message ' + when(s.updated) + '.',
     draft ? 'Unsent message saved here.' : '',
@@ -1340,7 +1339,6 @@ function renderHead() {
   $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}`;
   $('#folder').disabled = !isNew; $('#folder').hidden = !isNew && cur?.engine === 'dot';
   renderUnderBox(isNew);
-  renderPony();
   $('#reveal').hidden = isNew || cur?.engine === 'dot'; // a Dot's messages live in ChatGPT: no history file here
   if (welcome) renderSeats();
   pushDetails(isNew);
@@ -1352,7 +1350,7 @@ function pushDetails(isNew) {
   const helpers = k && window.TMDetailsCore ? window.TMDetailsCore.helpersAtWork(lives[k] && !lives[k].done ? lives[k] : null, agentView(k), Date.now()) : [];
   window.TMDetails.set({ key: k || null, isNew: !!isNew, dot: cur?.engine === 'dot', noReveal: !!(isNew || cur?.engine === 'dot'), wt: s && s.wt ? s.wt : null, helpers });
 }
-function shortPath(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || 'folder'; } // the folder's name, never its path (Dec 27, 2026)
+function shortPath(p) { return p ? project(p).name : 'folder'; } // the folder's name, never its path (Dec 27, 2026)
 
 // The ponytail band above the message box (Dec 27, 2026). The numbers are the plugin's own; a reply writes them when it ends, so look again now and then.
 let ponyAsked = '';
@@ -1380,7 +1378,6 @@ $('#pony-more').addEventListener('click', () => { const d = $('#pony-details'); 
 setInterval(() => { if (!document.hidden) renderPony(); }, 5000);
 
 // The row under the message box, like the Claude app (Dec 27, 2026): folder and branch at the left; mode, model and effort at the right.
-if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
 $('#ub-folder').addEventListener('click', () => { if (isNewChat()) M.pickFolder(); });
 let branchAsked = '';
 function renderUnderBox(isNew) {
@@ -1443,6 +1440,7 @@ function renderPicker() {
   $('#notice').textContent = wtNote ? wtNote : arch ? (s.archivedFile ? 'This chat is archived: its history file was moved out of its project, so a reply will fail. Right-click it and choose Unarchive to bring it back.' : 'This chat is archived in ' + ({ claude: 'the Claude app', codex: 'Codex', antigravity: 'Antigravity' }[s.engine] || 'this app') + '. Right-click it and choose Unarchive to bring it back.') : busyElsewhere ? 'This chat was written to in the last minute, maybe from another window. Sending here runs next to it.' : '';
   renderWtSwitch();
   if (pickerUI) pickerUI.refresh(); // the pill, the mode chip and the amber chip (Dec 21, 2026: the clean layout)
+  renderPony(); // after #acct is set for this chat
   if (!$('#welcome').hidden) renderSeats();
 }
 // The "Own worktree" switch of a new chat (Dec 18, 2026): shown when the folder is in a git repository; off by default and remembered per project.
@@ -2511,6 +2509,7 @@ applyTheme(); applySpeaker(); applySide();
 // history steps into 'tm-back'). The desktop app never gets any of it (M.where is the server's).
 const phoneMQ = matchMedia('(max-width: 600px)');
 function isPhone() { return M.where === 'server' && phoneMQ.matches; }
+if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
 function applyPhone() {
   const d = document.documentElement;
   d.classList.toggle('phone', isPhone());

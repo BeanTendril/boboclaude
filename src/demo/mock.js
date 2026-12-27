@@ -1816,7 +1816,7 @@
     const inWindow = (n, w, what) => { const r = n.getBoundingClientRect(); if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) w.push(what + ' leaves the window: ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); };
     // the list with an example of everything a row can say: working, done, asking, limit, draft, helpers, star, archived, worktrees, long names
     const setCards = () => {
-      org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true } }; reorg();
+      org.folderNames = true; org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true } }; reorg();
       Object.assign(sx('claude:team'), { asking: true, askKind: 'question' }); Object.assign(sx('claude:err'), { limited: true });
       sx('claude:longword').wt = wtOf('browser-reconnect-window-auto-fill-1a2b3c'); sx('claude:pin1').wt = wtOf('status-page-v5-9f8e7d', true);
       sx('claude:long').agents = 2; sx('codex:arch').archivedFile = true;
@@ -3023,7 +3023,7 @@
     // a card with the folder line gone: only a title line (title, status or time, then the logo) and a branch / helpers line when it has one
     const namesOffCheck = (w, compact) => {
       const rs = rows(); if (!rs.length) { w.push('no cards'); return rs; }
-      if (document.querySelectorAll('#chats .proj, #chats .mono').length) w.push('a folder name or badge is still in the list');
+      if (document.querySelectorAll('#chats .proj, #chats .chat .mono').length) w.push('a folder name or badge is still in the list');
       if ($('#chats').scrollWidth > $('#chats').clientWidth + 1) w.push('the list scrolls sideways');
       for (const r of rs) {
         const name = '"' + (r.querySelector('.tt')?.textContent || '').slice(0, 22) + '"';
