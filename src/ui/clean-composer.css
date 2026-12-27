@@ -115,6 +115,13 @@ button.ub-item:not(:disabled) { cursor: pointer; } button.ub-item:not(:disabled)
 .ub-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #dock:has(.dot-chat) :is(#mode-chip, #low-chip, #acct-seat, #who-model, #who-eff, .who-seat-model) { display: none; }
 #dock:has(.dot-chat) .who-dotlab { display: inline; }
+.pony { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; max-width: var(--col-max); margin: 0 auto; padding: 0 10px 6px; font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.pony[hidden], .pony [hidden] { display: none; }
+.pony-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-3); }
+.pony b { font-weight: 500; color: var(--fg-2); }
+.pony button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; cursor: pointer; }
+.pony button:hover { background: var(--hover); color: var(--fg-2); }
+.pony-details { flex-basis: 100%; }
 .usage-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 20px; max-width: var(--col-max); margin: 0 auto; padding: 8px 4px 0; font-size: 12px; line-height: 16px; color: var(--fg-3); }
 .usage-line .uitem { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .usage-line .uitem b { font-weight: 500; color: var(--fg-2); }

@@ -843,3 +843,5 @@ on Dec 23. The picture he posted (a lead chat at the left, one task at the right
 ### Rows and the line under the box (Dec 27, 2026)
 
 A chat row is its name, its state and its engine mark: no branch, and no folder line unless Settings > Folder names is turned on (off by default). Paths are never shown in the row or the header, only the folder's name. Under the message box, as in the Claude app: folder and branch at the left; model, effort and mode at the right (the full mode says "Bypass permissions"). Long names shorten, a narrow window wraps. The phone keeps these controls inside the box.
+
+Above the box, the ponytail band (only when the plugin is on for the answering account): level, cost, agent time, Review, Audit, Board, Details. It reads the plugin's own CSV and flag files; it counts nothing itself. Review and Audit send the plugin's command to the chat.

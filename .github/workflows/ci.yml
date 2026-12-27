@@ -131,6 +131,7 @@ jobs:
           test/picker.test.cjs
           test/subchat.test.cjs
           test/folder-branch.test.cjs
+          test/ponyband.test.cjs
           test/slash-core.test.cjs
           test/enginecmds.test.cjs
   # the one-line install, from the checkout, in a fresh Ubuntu container on both processors: no systemd, no

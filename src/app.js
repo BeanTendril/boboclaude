@@ -1340,6 +1340,7 @@ function renderHead() {
   $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}`;
   $('#folder').disabled = !isNew; $('#folder').hidden = !isNew && cur?.engine === 'dot';
   renderUnderBox(isNew);
+  renderPony();
   $('#reveal').hidden = isNew || cur?.engine === 'dot'; // a Dot's messages live in ChatGPT: no history file here
   if (welcome) renderSeats();
   pushDetails(isNew);
@@ -1352,6 +1353,31 @@ function pushDetails(isNew) {
   window.TMDetails.set({ key: k || null, isNew: !!isNew, dot: cur?.engine === 'dot', noReveal: !!(isNew || cur?.engine === 'dot'), wt: s && s.wt ? s.wt : null, helpers });
 }
 function shortPath(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || 'folder'; } // the folder's name, never its path (Dec 27, 2026)
+
+// The ponytail band above the message box (Dec 27, 2026). The numbers are the plugin's own; a reply writes them when it ends, so look again now and then.
+let ponyAsked = '';
+function renderPony() {
+  const box = $('#pony'); if (!box || !M.ponyBand || isPhone()) return;
+  const key = cur?.key || 'new'; const acct = $('#acct').value; const ask = key + '|' + acct;
+  if (ask !== ponyAsked) box.hidden = true;
+  ponyAsked = ask;
+  if (cur?.engine === 'dot') return;
+  M.ponyBand(key, acct).then((p) => {
+    if (ponyAsked !== ask) return;
+    box.hidden = !p; if (!p) return;
+    const m = Math.round(p.minutes);
+    $('#pony-level').textContent = p.level;
+    $('#pony-nums').textContent = `$${p.cost.toFixed(2)} · ${m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`}`;
+    $('#pony-nums').title = 'Cost and agent time of this chat, as ponytail recorded them';
+    $('#pony-review').hidden = $('#pony-audit').hidden = key === 'new';
+    $('#pony-board').hidden = !p.board;
+    $('#pony-details').textContent = [`${p.turns} turns`, `${p.tokens.toLocaleString('en-US')} tokens`, p.reuse && `reuse ${p.reuse}%`, Number(p.callers) > 0 && `${p.callers} callers open`, p.tests && `tests: ${p.tests}`].filter(Boolean).join(' · ');
+  }, () => {});
+}
+for (const [id, cmd] of [['#pony-review', '/ponytail:ponytail-review'], ['#pony-audit', '/ponytail:ponytail-audit']]) $(id).addEventListener('click', () => { if (cur && cur.key !== 'new') M.send(cur.key, cmd, []); });
+$('#pony-board').addEventListener('click', () => M.ponyBoard());
+$('#pony-more').addEventListener('click', () => { const d = $('#pony-details'); d.hidden = !d.hidden; $('#pony-more').setAttribute('aria-expanded', String(!d.hidden)); });
+setInterval(() => { if (!document.hidden) renderPony(); }, 5000);
 
 // The row under the message box, like the Claude app (Dec 27, 2026): folder and branch at the left; mode, model and effort at the right.
 if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box

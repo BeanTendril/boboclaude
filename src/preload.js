@@ -119,6 +119,8 @@ contextBridge.exposeInMainWorld('multi', {
   setPrefs: (key, patch) => ipcRenderer.invoke('set-prefs', key, patch),
   setCollapsed: (c) => ipcRenderer.invoke('set-collapsed', c),
   pickFolder: () => ipcRenderer.invoke('pick-folder'),
+  ponyBand: (key, accountId) => ipcRenderer.invoke('pony-band', key, accountId),
+  ponyBoard: () => ipcRenderer.invoke('pony-board'),
   folderBranch: (dir) => ipcRenderer.invoke('folder-branch', dir),
   reveal: (key) => ipcRenderer.invoke('reveal', key),
   send: (key, text, files) => ipcRenderer.invoke('send', key, text, files),

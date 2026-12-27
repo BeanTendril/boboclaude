@@ -44,7 +44,7 @@ const { killTreeSync } = require('../kill-tree');
 const { createSearch, redact: redactSecrets } = require('../search'); // search in the full text of every chat (Dec 18, 2026)
 const { createWtChats } = require('../wtchat'); // a worktree for each chat (Dec 18, 2026)
 const { createTermHub } = require('../termhub'); // a terminal for each chat, pipes not a PTY (Dec 19, 2026)
-const { createProjects } = require('../projects'); const { createProjHub } = require('../projhub'); const { createCloud } = require('../cloud'); const changesLib = require('../changes'); const ghLib = require('../gh'); const treesLib = require('../worktrees'); // projects: a lead chat and its workers (Dec 24, 2026)
+const { createProjects } = require('../projects'); const { createProjHub } = require('../projhub'); const { createCloud } = require('../cloud'); const changesLib = require('../changes'); const ghLib = require('../gh'); const treesLib = require('../worktrees'); const ponyBand = require('../ponyband'); // projects: a lead chat and its workers (Dec 24, 2026)
 const { createReviewHub } = require('../reviewhub'); // the Changes panel, review comments, commit / push / PR, Watch this PR (Dec 18, 2026)
 const { createCheckpointHub } = require('../checkpointhub'); // a copy of the folder before each message, rewind to here, undo (Dec 18, 2026)
 const { createSchedHub } = require('../schedhub'); // scheduled messages, unattended-run safety, continue at reset (Dec 18, 2026)
@@ -1373,6 +1373,14 @@ handle('folder-menu', (_e, id) => {
     { label: 'Delete folder', icon: 'trash', note: 'Its chats go back to their projects', click: () => organise({ kind: 'delete-folder', id }) },
   ]);
 });
+// The ponytail band (Dec 27, 2026): src/ponyband.js reads the plugin's files for the account that answers this chat.
+handle('pony-band', (_e, key, accountId) => {
+  const a = getAcct(accountId); if (!a || a.engine !== 'claude') return null;
+  const s = sessions.find((x) => x.key === key);
+  const file = s && (s.engine === 'claude' ? s.file : ((s.parts || []).find((x) => x.engine === 'claude') || {}).file);
+  return ponyBand.read(engine.accountDir(root(), a), ponyBand.ledgerDir(), file ? path.basename(file, '.jsonl') : null);
+});
+handle('pony-board', () => { const f = path.join(ponyBand.ledgerDir(), 'board.html'); return fs.existsSync(f) ? host.openPath(f) : 'not found'; });
 handle('folder-branch', (_e, dir) => treesLib.folderBranch(dir));
 handle('pick-folder', async () => {
   const picked = await host.pickFolder(prefs.draft.cwd);

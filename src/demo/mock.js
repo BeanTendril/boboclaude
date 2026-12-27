@@ -600,7 +600,8 @@
     init: () => { emit('accounts', { accounts }); emit('org', JSON.parse(JSON.stringify(org))); emit('sessions', sessions); emit('collapsed', collapsed); if (agentTasks) setTimeout(() => emit('agent-live', agentTasks), 250); return Promise.resolve(true); },
     open, more: () => { emit('prepend', { key: view.key, items: older, more: false }); return Promise.resolve(); },
     setPrefs: (k, patch) => { calls('setPrefs', [k, patch]); return setPrefs(k, patch); }, setCollapsed: (c) => { collapsed = c; return Promise.resolve(); },
-    folderBranch: async () => 'tm/a-very-long-branch-name-for-the-narrow-window-check-c9bde7', pickFolder: () => {}, reveal: () => {}, send: (k, t) => Promise.race([send(k, t), wait(20)]).then((x) => x || 'sent'),
+    ponyBand: async () => ({ level: 'full', cost: 4.2, minutes: 1815, turns: 12, tokens: 1234000, reuse: '80', callers: '0', tests: 'pass', board: true }), ponyBoard: () => {},
+    folderBranch: async () => 'main', pickFolder: () => {}, reveal: () => {}, send: (k, t) => Promise.race([send(k, t), wait(20)]).then((x) => x || 'sent'),
     saveAttachment: (name) => Promise.resolve(HOME + '\\AppData\\Roaming\\Tasmeer Multi\\attachments\\' + Date.now() + '-3f9c2a-' + name),
     // key accounts (Dec 5, 2026): the same providers as src/byok.js; a model list for any key; no network, no real keys
     keyProviders: () => Promise.resolve([
