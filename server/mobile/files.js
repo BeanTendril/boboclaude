@@ -2,27 +2,16 @@
 // the socket and fetches it with that: the address holds no path and stops working after a minute, or when the phone is removed.
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const crypto = require('crypto');
 const { CallError, bad, gone } = require('./errors');
+const { real, MAX_BYTES: FILE_MAX } = require('../../src/mobile/files');
 
-const FILE_MAX = 50 * 1024 * 1024; const UP_MAX = 25 * 1024 * 1024; const TICKET_MS = 60e3; const KEEP_UP_MS = 24 * 3600e3; const UPS_PER_PHONE = 40;
-// Never, whatever a chat showed: sign-ins, keys, and what this app and the CLIs keep for themselves.
-const SECRET = /^(\.credentials.*|\.?claude\.json.*|auth\.json|byok-key|\.env.*|\.netrc|_netrc|\.npmrc|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|pfx|p12|ppk|kdbx|keystore|jks)|credentials|login data.*|cookies.*)$/i;
-const inside = (p, dir) => { const r = path.relative(dir, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-
+const UP_MAX = 25 * 1024 * 1024; const TICKET_MS = 60e3; const KEEP_UP_MS = 24 * 3600e3; const UPS_PER_PHONE = 40;
 function createFiles({ dataDir, alive, now = Date.now }) { // alive(deviceId): is this phone still paired?
-  const real = (p) => { try { return fs.realpathSync.native(p); } catch { return p; } };
-  const own = [dataDir, path.join(os.homedir(), '.claude'), path.join(os.homedir(), '.codex'), path.join(os.homedir(), '.ssh'), path.join(os.homedir(), '.aws'), path.join(os.homedir(), '.gnupg')].map(real);
-  const uploadsDir = path.join(dataDir, 'attachments'); // the one folder of the app's own that a chat may show again
-  // the real file behind a path, or null when it is not one to give away
-  function servable(p) {
-    if (typeof p !== 'string' || !path.isAbsolute(p) || /^[\\/]{2}/.test(p) || (process.platform === 'win32' && p.indexOf(':', 2) >= 0)) return null; // no network share, no "\\?\", no hidden stream of a file
-    let r; let st; try { r = fs.realpathSync.native(p); st = fs.statSync(r); } catch { return null; }
-    if (!st.isFile() || st.size > FILE_MAX || /^[\\/]{2}/.test(r) || SECRET.test(path.basename(r)) || SECRET.test(path.basename(p))) return null;
-    if (own.some((d) => inside(r, d)) && !inside(r, real(uploadsDir))) return null;
-    return r;
-  }
+  let own = dataDir; try { own = fs.realpathSync.native(dataDir); } catch { /* not there yet */ }
+  const uploadsDir = path.join(dataDir, 'attachments');
+  // the real file behind a path, or null when it is not one to give away: looked at again each time, it may be another file by now
+  const servable = (p) => { const f = real(p, { dataDir: own }); return f && f.size <= FILE_MAX ? f.path : null; };
   const tickets = new Map(); const uploads = new Map(); const moving = new Set(); // moving: { device, end } what is being sent or taken right now
   const sweep = () => { for (const [k, t] of tickets) if (t.until < now()) tickets.delete(k); for (const [k, u] of uploads) if (u.at + KEEP_UP_MS < now()) { uploads.delete(k); fs.unlink(u.path, () => {}); } };
   const give = (t) => { sweep(); const id = crypto.randomBytes(32).toString('base64url'); tickets.set(id, { ...t, until: now() + TICKET_MS }); return id; };

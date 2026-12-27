@@ -171,3 +171,36 @@ test('the first sync brings the chats once: not again as events', () => pc({}, a
   for (let i = 0; i < 5; i += 1) p.chat('shop' + i, [['hello ' + i, 'hi']]); await p.start(); const a = await p.phone(await p.pair()); assert.equal((await a.call('sync', {})).chats.length, 5); await sleep(400);
   assert.deepEqual(a.evs('chats').flatMap((d) => d.upsert.map((x) => x.key)), []);
 }));
+
+test('one switch is one line, one error is one line: live, opened again and after a restart, with the same id', () => pc({ env: { TM_FAKE_LIMIT_FOR: 'main' } }, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const dev = await p.pair(); const a = await p.phone(dev); const page = await a.call('chat-open', { key: c.key }); const live = screen(a, page); const of = (items, type) => items.filter((i) => i.type === type);
+  await a.call('send', { clientId: uuid(), key: c.key, text: '[LIMITSTEP] a longer one' }); await until(async () => p.starts().length === 2 && (await a.call('chats', {})).chats[0].state === 'idle', 15000, 'the end on the other account'); await sleep(1200);
+  const shown = live.items(); const sw = of(shown, 'switch'); assert.equal(sw.length, 1, JSON.stringify(shown)); assert.deepEqual([sw[0].from, sw[0].to, sw[0].why, sw[0].resumed], ['Claude', 'Claude two', 'limit', 'carried']); assert.ok(of(shown, 'error').length <= 1);
+  const same = async (x) => { const { items } = await x.call('chat-open', { key: c.key }); assert.deepEqual(of(items, 'switch'), sw); assert.deepEqual(of(items, 'error'), of(shown, 'error')); }; await same(a);
+  await p.host.do('quit').catch(() => {}); await p.host.gone(); await p.start(); await same(await p.phone(dev));
+}));
+
+test('a limit with nowhere to go: the error stands once, though the history file has it too', () => pc({ env: { TM_FAKE_LIMIT_FOR: 'main', TM_FAKE_FIVE_HOUR_STOP: '1' }, usage: { 'c-two': 100 } }, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const dev = await p.pair(); const a = await p.phone(dev); const live = screen(a, await a.call('chat-open', { key: c.key })); await a.call('send', { clientId: uuid(), key: c.key, text: '[LIMIT] go on' });
+  await until(() => live.items().some((i) => i.type === 'error'), 10000, 'the error'); await sleep(1500); const errors = live.items().filter((i) => i.type === 'error'); assert.equal(errors.length, 1, JSON.stringify(errors)); assert.ok(p.linesOf(c).some((l) => l.message && l.message.model === '<synthetic>'), 'the file has it as well');
+  const same = async (x) => assert.deepEqual((await x.call('chat-open', { key: c.key })).items.filter((i) => i.type === 'error'), errors); await same(a); await p.host.do('quit').catch(() => {}); await p.host.gone(); await p.start(); await same(await p.phone(dev));
+}));
+
+test('finished steps come with their end and output, and only the phone gets them: the window\'s events stay as they were', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', [{ type: 'tool_use', id: 'toolu_9', name: 'Bash', input: { command: 'npm test' } }]]]); const last = p.linesOf(c).pop();
+  fs.appendFileSync(c.file, JSON.stringify({ ...last, type: 'user', uuid: uuid(), parentUuid: last.uuid, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_9', is_error: true, content: 'Exit code 3\n2 tests failed' }] } }) + '\n');
+  await p.start(); const a = await p.phone(await p.pair()); const page = await a.call('chat-open', { key: c.key }); const live = screen(a, page); const from = await p.host.do('count'); await p.host.call('open', c.key);
+  const st = page.items.find((i) => i.type === 'step'); assert.deepEqual([st.id, st.kind, st.state, st.exitCode, st.output], ['t:toolu_9', 'test', 'error', 3, '2 tests failed']);
+  await a.call('send', { clientId: uuid(), key: c.key, text: '[LIMITSTEP] run' }); await until(() => p.linesOf(c).some((l) => JSON.stringify(l).includes('tool_result') || JSON.stringify(l).includes('ANSWER')), 10000, 'the end'); await sleep(1000);
+  for (const ch of ['append', 'view']) for (const d of await p.host.events(ch, from)) for (const i of d.items || []) assert.ok(!('attached' in i) && i.role !== 'result' && !('step' in i), 'nothing of the phone in the window: ' + JSON.stringify(i));
+  assert.ok(live.items().length > 2);
+}));
+
+test('one Claude account only (claude-preference.json): the phone sees it, and cannot put a chat on another one', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); fs.writeFileSync(path.join(p.data, 'claude-preference.json'), JSON.stringify({ accountId: 'c-two', only: true })); await p.start(); const a = await p.phone(await p.pair()); const s = await a.call('sync', {}); const now = async (key) => (await a.call('chats', {})).chats.find((x) => x.key === key).accountId;
+  assert.equal(s.chats[0].accountId, 'c-two', 'the account that will answer'); const no = async (m, x) => { const r = await a.ret(m, x); assert.equal(r.ok, false); assert.equal(r.e.code, 'not-allowed'); assert.match(r.e.message, /Claude two/); };
+  await no('set-chat', { key: c.key, accountId: 'main-claude' }); const base = { folderId: s.folders[0].id, text: 'start' }; await no('chat-new', { clientId: uuid(), ...base, accountId: 'main-claude' }); await sleep(300); assert.equal(p.starts().length, 0);
+  assert.equal((await a.call('set-chat', { key: c.key, model: 'opus' })).chat.accountId, 'c-two', 'another model is no other account'); await a.call('send', { clientId: uuid(), key: c.key, text: 'one' }); await until(() => p.starts().length === 1, 10000, 'the run'); assert.ok(p.starts()[0].env.CLAUDE_CONFIG_DIR.includes('c-two'));
+  const n = await a.call('chat-new', { clientId: uuid(), ...base, accountId: 'c-two' }); await no('set-chat', { key: n.key, accountId: 'main-claude' }); assert.equal((await a.call('set-chat', { key: n.key, accountId: 'main-codex' })).chat.accountId, 'main-codex', 'GPT is not locked'); await no('set-chat', { key: n.key, accountId: 'main-claude' }); assert.equal(await now(n.key), 'main-codex');
+  await until(() => p.starts().length === 2, 10000, 'the new chat'); for (const x of p.starts()) assert.ok(x.env.CLAUDE_CONFIG_DIR.includes('c-two'));
+}));

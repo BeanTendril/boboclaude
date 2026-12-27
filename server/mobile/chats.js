@@ -2,7 +2,7 @@
 // Claude's thinking cannot slip through, and the chats that phones have open, followed as their history files grow.
 const crypto = require('crypto');
 const path = require('path');
-const { items: I } = require('./standin'); // -> ../../src/mobile/items
+const I = require('../../src/mobile/items');
 const { gone } = require('./errors');
 
 const PAGE = 100; const PAGE_BYTES = 512 * 1024; // one page: whichever comes first
@@ -33,14 +33,25 @@ function createChats({ client, secret, files, marks, sends }) {
     const r = client.run(key); if (!r) return null; const l = r.live; // never l.thinking
     return { runId: String(l.startedAt), phase: l.ask ? 'waiting' : PHASES.has(l.phase) ? l.phase : 'starting', accountId: r.accountId, account: l.account || '', startedAt: l.startedAt, text: l.text || '', steps: (l.running || []).map((s) => ({ id: s.id ? 't:' + s.id : 's:' + s.at, at: s.at, type: 'step', ...I.stepOf(s.name, s.detail), state: 'running' })), ask: askOut(l.ask) };
   }
-  const queue = (key) => client.waiting(key).map((q) => ({ id: q.id, text: I.splitAttached(q.prompt).text, at: q.at, by: q.by }));
+  const queue = (key) => client.waiting(key).map(({ id, text, at, by }) => ({ id, text, at, by }));
 
   // ---------- the chats that are open on a phone: one record per chat, however many phones look at it ----------
   const views = new Map(); // key -> { v (what the hub read), raw, items, sent: Map(id -> json), who: Set, last }
+  // A switch or an error may be told twice: by our mark, made the moment it happened, and by the history file. The mark stays, as its id is known first
+  // and never changes; an error of a reply that still runs waits for the end, when it is sure whether there is a mark (Dec 27, 2026).
+  function told(its, ms, run) {
+    const now = ms.map((m) => ({ ...m })); const used = new Set();
+    const rest = its.filter((x) => {
+      if (x.type === 'switch') { const m = now.filter((y) => y.type === 'switch' && !used.has(y) && y.from === x.from && y.to === x.to && y.at <= x.at + 5000).pop(); if (m) { used.add(m); m.resumed = x.resumed; } return !m; }
+      if (x.type !== 'error') return true; if (run && x.at >= run.startedAt - 1000) return false;
+      return !now.some((y) => y.type === 'error' && x.at >= Number(y.id.slice(3)) - 1000 && x.at <= y.at + 5000); // er:<when the reply began>
+    });
+    return now.length ? [...rest, ...now].map((x, i) => [x, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(([x]) => x) : rest;
+  }
   function shape(w) {
-    const r = client.run(w.v.key); const its = I.fromHistory(w.raw, { key: w.v.key, fileId: refFor(w.v.key), live: r && r.live }); const from = w.v.start && its.length ? its[0].at : 0; // a mark from before the part that is read waits for that part
-    const m = marks.of(w.v.key).filter((x) => x.at >= from); const all = m.length ? [...its, ...m].map((x, i) => [x, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(([x]) => x) : its;
-    const mine = sends.match(w.v.key, all); w.items = mine.size ? all.map((x) => (mine.has(x.id) ? { ...x, clientId: mine.get(x.id) } : x)) : all;
+    const { key } = w.v; const r = client.run(key); const its = I.fromHistory(w.raw, { key, fileId: refFor(key), live: r && r.live, background: client.background(key) }); const from = w.v.start && its.length ? its[0].at : 0; // a mark from before the part that is read waits for that part
+    const all = told(its, marks.of(key).filter((x) => x.at >= from), r && r.live);
+    const mine = sends.match(key, all); w.items = mine.size ? all.map((x) => (mine.has(x.id) ? { ...x, clientId: mine.get(x.id) } : x)) : all;
   }
   function changed(w) { const out = []; for (const it of w.items) { const j = JSON.stringify(it); if (w.sent.get(it.id) !== j) { w.sent.set(it.id, j); out.push(it); } } return out; }
   function pageOf(w, before) {
@@ -68,7 +79,7 @@ function createChats({ client, secret, files, marks, sends }) {
     // what is new in a chat somebody has open: { upsert } or { reset: true }
     look(key) {
       const w = views.get(key); if (!w) return { upsert: [] }; const raw = client.reader.newer(w.v); if (!raw) { views.delete(key); return { reset: true, who: w.who }; }
-      const r = client.run(key); const sig = JSON.stringify([marks.of(key), r ? [(r.live.running || []).map((x) => x.id), r.live.ask && r.live.ask.id] : null]); if (!raw.length && sig === w.last) return { upsert: [], who: w.who };
+      const r = client.run(key); const sig = JSON.stringify([marks.of(key), client.background(key).map((t) => t.id + t.state), r ? [(r.live.running || []).map((x) => x.id), r.live.ask && r.live.ask.id] : null]); if (!raw.length && sig === w.last) return { upsert: [], who: w.who };
       w.last = sig; if (raw.length) w.raw = [...w.raw, ...raw]; shape(w); return { upsert: changed(w), who: w.who };
     },
     async found(key, fileId) { const w = views.get(key); return (w && files.resolve(key, fileId, w.raw)) || files.resolve(key, fileId, await client.reader.all(key)); },

@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth, addrKey, writePrivate, readJson } = require('../auth');
 const { CallError, bad, gone } = require('./errors');
-const { files: fileIds } = require('./standin'); // -> ../../src/mobile/files
+const fileIds = require('../../src/mobile/files'); const items = require('../../src/mobile/items');
 const { createFiles } = require('./files');
 const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
@@ -19,17 +19,17 @@ const PER_ADDRESS = 10; const UNPROVED = 50;
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log = () => {}, hostName = os.hostname() }) {
-  const client = hub.client; const auth = createAuth({ dataDir }); const epoch = crypto.randomBytes(6).toString('hex');
+  const client = hub.client; client.begin(); const auth = createAuth({ dataDir }); const epoch = crypto.randomBytes(6).toString('hex');
   const secretFile = path.join(dataDir, 'mobile-ids.json'); let { secret } = readJson(secretFile, {}); if (!/^[\w-]{43}$/.test(secret || '')) { secret = crypto.randomBytes(32).toString('base64url'); writePrivate(secretFile, { secret }); } // file and folder ids stay the same after a restart
   const has = (id) => { try { return auth.has(id); } catch { return false; } };
   const files = createFiles({ dataDir, alive: has }); const marks = createMarks({ dataDir, log });
   // after a crash: is the message that was being sent in its chat, or waiting there?
   const sends = createSends({ dataDir, async find(rec) {
     const { shaOf } = require('./sends'); if (chats.queue(rec.key).some((q) => shaOf(q.text) === rec.sha)) return 'queued';
-    const v = await client.reader.open(rec.key).catch(() => null); const { items } = require('./standin');
+    const v = await client.reader.open(rec.key).catch(() => null);
     return v && items.fromHistory(v.items, { key: rec.key, fileId: () => null, live: null }).some((x) => x.type === 'user' && x.at >= rec.at - 5000 && shaOf(x.text) === rec.sha) ? 'sent' : null;
   } });
-  const chats = createChats({ client, secret, files: fileIds.create({ secret }), marks, sends });
+  const chats = createChats({ client, secret, files: fileIds.create({ secret, dataDir }), marks, sends });
 
   // ---------- connections ----------
   const conns = new Set(); // proved: { ws, device, key (the open chat), turn }
@@ -71,13 +71,14 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   const words = (t) => { if (t !== undefined && typeof t !== 'string') throw bad('The text is not a text.'); if ((t || '').length > TEXT_MAX) throw new CallError('too-big', 'That message is too long.'); return tidy(t); };
   function pick(accountId, engine, { model, effort }) { // an account that may answer, and only models and levels it has
     const a = chats.accounts().find((x) => x.id === accountId); if (!a || !a.signedIn || (engine === 'claude' && a.engine !== 'claude')) throw bad('That account cannot answer this chat.');
+    const only = a.engine === 'claude' && client.lock(); if (only && only !== a.id) throw new CallError('not-allowed', `Only the account ${(chats.accounts().find((x) => x.id === only) || { label: 'chosen on the PC' }).label} runs Claude on this PC now.`);
     if (model !== undefined && !a.models.some((m) => m.id === model)) throw bad('That account does not have this model.'); if (effort !== undefined && effort !== '' && !a.efforts.includes(effort)) throw bad('That is not an effort level of this account.'); return a;
   }
   // both kinds of sending: once per clientId. `ready` looks at the chat or folder as it is now, so only when this clientId is new: a repeated one gets
   // its old answer also when the chat has gone meanwhile. It and the attachments are checked before anything starts.
   function sendOnce(c, a, ready, start) {
     if (typeof a.clientId !== 'string' || !/^[0-9A-Za-z-]{16,64}$/.test(a.clientId)) throw bad('clientId is missing.'); const t = words(a.text); const n = Array.isArray(a.attachments) ? new Set(a.attachments).size : 0; if (!t && !n) throw bad('There is nothing to send.');
-    return sends.once(a.clientId, t || `Look at the attached file${n > 1 ? 's' : ''}.`, async (keyIs) => { const to = ready(); const paths = files.pathsOf(c.device, a.attachments); const r = start(t, paths, keyIs, to); if (r.status !== 'refused') files.used(a.attachments); listChanged(); return r; });
+    return sends.once(a.clientId, t || `Look at the attached file${n > 1 ? 's' : ''}.`, async (keyIs) => { if (client.foreign(t)) throw bad('This is a message with a file from the PC. Write it in your own words.'); const to = ready(); const paths = files.pathsOf(c.device, a.attachments); const r = start(t, paths, keyIs, to); if (r.status !== 'refused') files.used(a.attachments); listChanged(); return r; });
   }
   async function open(c, key) {
     known(key); c.turn += 1; const { turn } = c; const page = await chats.open(key, c, look); if (!conns.has(c) || c.turn !== turn) { if (c.key !== key) { const w = chats.views.get(key); if (w && w.who.delete(c) && !w.who.size) chats.views.delete(key); } throw new CallError('busy', 'Another chat was opened meanwhile.'); }

@@ -265,11 +265,11 @@ function mixedItems(m, engine, items) {
   });
 }
 const byTime = (items) => items.map((it, i) => [it, i]).sort((a, b) => (a[0]._t - b[0]._t) || (a[1] - b[1])).map(([it]) => { const o = { ...it }; delete o._t; return o; });
-function readMixed(s) { // the whole merged chat, and where each file was read up to (for following it)
+function readMixed(s, o) { // the whole merged chat, and where each file was read up to (for following it)
   const m = mixedOf(s.key); const files = []; const items = [];
   for (const part of s.parts || []) {
     const fl = { engine: part.engine, file: part.file, end: 0 };
-    try { const r = history.readTail(part.engine, part.file, MIXED_READ); fl.end = r.end; if (m) items.push(...mixedItems(m, part.engine, r.items)); } catch { /* not written yet */ }
+    try { const r = history.readTail(part.engine, part.file, MIXED_READ, o); fl.end = r.end; if (m) items.push(...mixedItems(m, part.engine, r.items)); } catch { /* not written yet */ }
     files.push(fl);
   }
   return { items: byTime(items), files };
@@ -1637,7 +1637,10 @@ function killProcsNow() {
 function promptOf(text, files) { // your words, plus the paths of anything you attached
   const paths = (Array.isArray(files) ? files : []).filter((f) => typeof f === 'string' && fs.existsSync(f)).slice(0, 20);
   let prompt = String(text || '').trim();
-  if (paths.length) prompt = (prompt || 'Look at the attached file' + (paths.length > 1 ? 's' : '') + '.') + '\n\nAttached file' + (paths.length > 1 ? 's' : '') + ' (open from these paths):\n' + paths.map((f) => '- ' + f).join('\n');
+  if (paths.length) {
+    const list = '\n\nAttached file' + (paths.length > 1 ? 's' : '') + ' (open from these paths):\n' + paths.map((f) => '- ' + f).join('\n');
+    prompt = (prompt || 'Look at the attached file' + (paths.length > 1 ? 's' : '') + '.') + list; if (phone) phone.attached(prompt, list.length); // the phone's readers go by this record, never by the words (Dec 27, 2026)
+  }
   return prompt;
 }
 handle('send', (_e, key, text, files) => {
@@ -1911,7 +1914,7 @@ function startRun(key, prompt, opts = {}) {
   const pick = preferred && preferred !== acct.id && !locked ? roomiest(acct, opts.tried) : null;
   const target = locked || (pick?.account.id === preferred ? pick.account : null);
   if (target && target.id !== acct.id) {
-    moved = { from: label(acct), to: label(target), why: 'preferred' };
+    moved = { from: label(acct), to: label(target), why: 'preferred', at: Date.now() };
     usageLog(`preferred Claude profile: chat ${key} moves to ${label(target)} (${target.id})`);
     moveChatTo(key, p, acct, target, { draft: !!opts.fromDraft });
     acct = target;
@@ -3109,7 +3112,7 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ root, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 function createAppHub({ root: dir, host: h, opts = {} }) {

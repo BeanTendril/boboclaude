@@ -2,6 +2,7 @@
 // open chat (the hub's `view`), its new-chat box and its lists stay untouched: nothing here goes through the window's calls `open`, `more` or `act`.
 // Only the chats the window lists count (Claude Code's and the app's own), and every function takes the chat's key and looks it up again.
 const fs = require('fs');
+const { createAttached } = require('./mobile/attached');
 
 const LISTED = new Set(['claude', 'mixed']);
 const ENDED = { completed: 'ok', failed: 'error', killed: 'stopped', stopped: 'stopped' };
@@ -12,6 +13,10 @@ function createMobileHub(d) {
   const meta = (key) => d.prefs().meta[key] || {};
   const listed = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !s.archived && !s.archivedFile && !meta(s.key).archived && !d.facts(s.key).worker;
   const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
+
+  // ---------- what a message holds: words, and the files this app attached to it ----------
+  const attached = createAttached({ root: d.root, log: d.log }); const FULL = { full: true }; // only the phone reads results and call ids; the window's reading stays as it is
+  const marked = (items) => items.map((x) => (x && x.role === 'user' ? { ...x, attached: attached.of(x.text, Date.parse(x.ts || '')) } : x));
 
   // ---------- background tasks: what runs, and how the last ones ended (kept in memory only) ----------
   const tasks = new Map(); // chat key -> Map(task id -> { id, type, title, state, startedAt, endedAt })
@@ -29,8 +34,8 @@ function createMobileHub(d) {
     return d.queueOf(s.key).length ? 'queued' : d.helpersOf(s.key) ? 'background' : 'idle';
   }
   function chat(s) {
-    const p = d.chatPrefs(s.key, s.engine); const acct = d.getAcct(p.accountId);
-    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
+    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const only = set && set.engine === 'claude' && d.lock(); const acct = (only && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
+    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
   }
 
   // ---------- reading a chat for somebody else than the window: the caller keeps `v` and asks what is new ----------
@@ -42,10 +47,10 @@ function createMobileHub(d) {
   const reader = {
     async open(key) {
       if (!find(key)) return null; const s = await d.withFiles(find(key));
-      if (s.engine === 'mixed') { const r = d.readMixed(s); return { key, items: r.items, start: 0, files: r.files.map((f) => ({ ...f, leaf: d.leafOf(f.engine, f.file) })) }; }
-      const end = lastLineEnd(s.file); const r = d.history.readBefore(s.engine, s.file, end); return { key, items: r.items, start: r.start, files: [{ engine: s.engine, file: s.file, end, leaf: d.leafOf(s.engine, s.file) }] };
+      if (s.engine === 'mixed') { const r = d.readMixed(s, FULL); return { key, items: marked(r.items), start: 0, files: r.files.map((f) => ({ ...f, leaf: d.leafOf(f.engine, f.file) })) }; }
+      const end = lastLineEnd(s.file); const r = d.history.readBefore(s.engine, s.file, end, FULL); return { key, items: marked(r.items), start: r.start, files: [{ engine: s.engine, file: s.file, end, leaf: d.leafOf(s.engine, s.file) }] };
     },
-    older(v) { if (!v.start) return []; const r = d.history.readBefore(v.files[0].engine, v.files[0].file, v.start); v.start = r.start; return r.items; },
+    older(v) { if (!v.start) return []; const r = d.history.readBefore(v.files[0].engine, v.files[0].file, v.start, FULL); v.start = r.start; return marked(r.items); },
     // -> the new items, or null when the chat went another way (taken back): it must be opened again
     newer(v) {
       const s = find(v.key); if (!s) return []; const m = s.engine === 'mixed' ? d.mixedOf(v.key) : null; const out = [];
@@ -53,21 +58,24 @@ function createMobileHub(d) {
       for (const f of v.files) {
         let size = 0; try { size = fs.statSync(f.file).size; } catch { continue; } if (size < f.end) return null; if (size === f.end) continue;
         const b = d.branchOf(f.engine, f.file); if (b && f.leaf && b.wentAnotherWay(f.leaf)) return null; if (b) f.leaf = b.leaf;
-        try { const r = d.history.readAfter(f.engine, f.file, f.end); f.end = r.end; out.push(...(m ? d.mixedItems(m, f.engine, r.items) : r.items)); } catch { /* busy: the next look reads it */ }
+        try { const r = d.history.readAfter(f.engine, f.file, f.end, FULL); f.end = r.end; out.push(...(m ? d.mixedItems(m, f.engine, r.items) : r.items)); } catch { /* busy: the next look reads it */ }
       }
-      return m ? d.byTime(out) : out;
+      return marked(m ? d.byTime(out) : out);
     },
-    async all(key) { const s = find(key) && await d.withFiles(find(key)); if (!s) return []; return s.engine === 'mixed' ? d.readMixed(s).items : d.history.readAll(s.engine, s.file); },
+    async all(key) { const s = find(key) && await d.withFiles(find(key)); if (!s) return []; return marked(s.engine === 'mixed' ? d.readMixed(s, FULL).items : await d.history.readAll(s.engine, s.file, FULL)); },
   };
 
   const client = {
+    begin: () => attached.begin(), // before the first phone can write
+    foreign: (text) => attached.has(text), // the very words of a message the app attached files to
+    lock: () => d.lock(), // the one Claude account that may run now, or ''
     watch(f) { watchers.add(f); return () => watchers.delete(f); },
     chats: () => d.sessions().filter(listed).map(chat),
     chat: (key) => { const s = find(key); return s && chat(s); },
     accounts: () => d.accounts(),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
     // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
-    waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))]; },
+    waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))].map(({ prompt, ...x }) => ({ ...x, text: attached.of(prompt, x.at).text })); },
     background: (key) => [...(tasks.get(key) || new Map()).values()].map((t) => ({ ...t })),
     reader,
     // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
@@ -83,6 +91,6 @@ function createMobileHub(d) {
     refreshUsage: () => { d.handlers['refresh-usage'](); },
     search: (q) => d.search(q, 50),
   };
-  return { client, tell, onBackground };
+  return { client, tell, onBackground, attached: attached.add };
 }
 module.exports = { createMobileHub };

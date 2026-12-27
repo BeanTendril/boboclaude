@@ -88,6 +88,9 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `upload-ticket` | `{ name, size, mime }` | `{ path }`; at most 25 MB each, 10 per message |
 | `devices` / `device-remove` | `{}` / `{ id }` | `{ devices: [{ id, name, pairedAt, lastSeen, current }] }` / `{ removed }` |
 
+**One account only.** With `only: true` in the PC's `claude-preference.json` every Claude reply runs on that account: `Chat.accountId` shows it, and `set-chat` and `chat-new` with
+another Claude account answer `not-allowed` with its name. GPT accounts are not concerned.
+
 `mode` is `ask` or `edit` (default `edit`); `full` cannot be given from the phone. An existing chat keeps its own mode.
 No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import or developer call.
 
@@ -120,7 +123,7 @@ Item = { id, at, type, ... }      // id: unique in the chat and the same after r
               state: 'open'|'answered'|'skipped'|'unknown', answers? /* { [question text]: the answer's text } */ }
   files     { files: [FileRef], caption }
   visual    { visual: Visual|null, file: FileRef, summary }                // null: not valid, show summary and the file
-  switch    { from, to, why: 'limit'|'low', resumed: 'resent'|'carried'|'waiting'|'no' }
+  switch    { from, to, why: 'limit'|'low'|'preferred' /* the PC's owner prefers that account */, resumed: 'resent'|'carried'|'waiting'|'no' }  // told once; `resumed` may change
   note      { text }   error { text }
 
 Live { runId, phase: 'starting'|'thinking'|'writing'|'preparing'|'tool'|'waiting', accountId, account, startedAt,
@@ -152,9 +155,11 @@ Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?
 ## 5. Files
 
 A file id is made by the host and means "this file of this chat". The host finds it again only among the chat's own `files`, `visual` and attachment items; a path never comes
-from the phone and never goes to it. It resolves the real path, serves regular files only, at most 50 MB, never login, key or app data files, with `nosniff` and
+from the phone and never goes to it. The files under a message are the ones the app itself attached, by its own record (`<userData>/mobile-attached.jsonl`, hashes only; what is
+older than the first start of host mode is read by its words): text that looks like the app's list of files is only text, shown and sent on as typed (line ends and outer spaces
+tidied). The very words of a message with a file from the PC are refused (`bad-request`). It resolves the real path, serves regular files only, at most 50 MB, never login, key or app data files, with `nosniff` and
 `Content-Disposition: attachment`. A file that is gone, or that the phone may not have, has `missing: true` and size 0; its name and summary stay.
-Never served: network and device paths, second streams (`a.txt:x`), links that lead to one of these, and in the app's data folder anything but `attachments`.
+Never served: network and device paths, second streams (`a.txt:x`), links that lead to one of these, and in the app's data folder anything but `attachments`, and all under a folder `.tasmeer-android` (the signing key).
 An artifact is a file or visual a chat showed (`send_user_file`): the link to its chat is the chat's history itself.
 
 ## 6. Visuals (`tmviz` 1)
@@ -193,10 +198,9 @@ What `src/mobile/` gives the gateway:
 items.fromHistory(rawItems, { key, fileId, live, background })  -> [Item]   // fileId(path) -> FileRef; live: the hub's record of the running reply, or null; background: [Task]
 items.stepOf(name, input)                           -> { kind, name, detail }   // input: the call's own, or the one line a run event has
 items.resultOf(toolResult, toolUseResult?)          -> { state, exitCode?, output? }
-items.splitAttached(text)                           -> { text, paths }
 files.create({ secret, dataDir })   -> { idOf(key, path), refOf(key, path), resolve(key, fileId, rawItems) -> { path, ref } | null, artifacts(key, title, rawItems) }
 visual.parse(text)                                  -> { visual } | { error, summary }
 ```
 `rawItems` come from `src/history.js` read with `{ full: true }`: `readBefore(engine, file, end, o)`, `readAfter(engine, file, from, o)`, `readTail(engine, file, max, o)`,
-`readAll(engine, file, o)`. Without it the items are the window's: no results, so a finished step is `unknown`. Give `fromHistory` everything that is held of the chat, not
+`readAll(engine, file, o)`. The hub adds `attached: { text, paths }` to a message of yours (`src/mobile/attached.js`); without it that message has no files. Without `full` the items are the window's: no results, so a finished step is `unknown`. Give `fromHistory` everything that is held of the chat, not
 only what is new: a call and its result may lie on two pages. A run's `tool-done` event has the fields of `resultOf` (`state: 'running'`: it went to the background).
