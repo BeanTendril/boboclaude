@@ -120,6 +120,11 @@ The release is shrunk by R8, which the tests above do not see: `gradlew assemble
 
 Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched. It takes about four minutes. `node gateway-files.cjs` does the same for visuals, pictures, files and the way back from an artifact to its chat.
 
+The same over HTTPS and WSS, through the shipped `deploy/windows/Caddyfile` in a real Caddy, with certificates the phone must refuse and the release build at the end:
+`$env:TM_PHONE = 'tasmeer-test7:5590'; .\emulator.ps1 start; ..\gradlew -p .. assembleDebug assembleRelease; node gateway.cjs --https`, then `.\emulator.ps1 stop`.
+It needs Caddy (`CADDY`, or `C:\Program Files\Caddy\caddy.exe`), openssl (Git for Windows has it; `OPENSSL`), the release key, and free ports 18443 and 17879 on this PC. It changes nothing on this PC:
+the name, the port 443 and the throwaway authority live on the test phone.
+
 What was checked how, and what was not: [TESTED.md](TESTED.md).
 
 Two people or programs at once: `$env:TM_PHONE = 'tasmeer-test3:5588'` and `$env:TM_MOCK_PORT = '7911'` give the scripts a virtual device and a port of their own. Three of them run the tests in parts, side by side:

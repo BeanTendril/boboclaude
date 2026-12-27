@@ -11,8 +11,10 @@ import app.tasmeer.multi.core.Socket
 import app.tasmeer.multi.core.Wire
 import java.io.File
 import java.io.IOException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runInterruptible
@@ -68,6 +70,7 @@ class Net {
     }
 
     fun dialer(address: String) = Dialer { signals ->
+        http.connectionPool.evictAll() // Dec 27, 2026: after a lost line a kept connection is dead too, and would hold a file for the whole minute
         val ws = http.newWebSocket(Request.Builder().url("$address/m/ws").build(), Listener(signals))
         object : Socket {
             override fun send(text: String) = ws.send(text)
@@ -120,13 +123,17 @@ class Net {
 
     private suspend fun <T> answering(f: suspend () -> T): T = try { f() } catch (_: IOException) { throw NoAnswer() }
 
+    /** 502 to 504 are a proxy whose PC is off or restarting, not an answer of the PC (Dec 27, 2026). */
     private suspend fun <T> ask(r: Request, read: (Response) -> T): T {
         val call = http.newCall(r)
-        try { return runInterruptible(Dispatchers.IO) { call.execute().use(read) } } finally { call.cancel() }
+        try { return runInterruptible(Dispatchers.IO) { call.execute().use { r -> if (r.code in 502..504) throw IOException("HTTP ${r.code}") else read(r) } } } finally { call.cancel() }
     }
 
     companion object {
         const val MAX_FILE = 50L * 1024 * 1024
-        fun kindOf(t: Throwable) = if (t is SSLException) Problem.Certificate else Problem.Line
+        // Dec 27, 2026: a line that breaks in the handshake is an SSLException too; only what speaks of the certificate is one
+        fun kindOf(t: Throwable) =
+            if (t is SSLPeerUnverifiedException || generateSequence(t) { it.cause }.take(10).any { it is CertificateException || it is CertPathValidatorException }) Problem.Certificate
+            else Problem.Line
     }
 }

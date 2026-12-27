@@ -15,10 +15,10 @@ async function see(words, ms = 20e3) { // -> the middle of what shows these word
 const tap = async (words) => { const [x, y] = await see(words); adb('shell', 'input', 'tap', String(x), String(y)); await wait(400); };
 const type = (t) => adb('shell', 'input', 'text', t.replace(/ /g, '%s'));
 // the app as if just installed, open, and paired up to the number to compare; `code` is asked for only when it is needed
-async function fresh(apk, port, code) {
-  adb('install', '-r', '-t', apk || path.join(__dirname, '..', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')); adb('shell', 'pm', 'clear', APP); adb('reverse', 'tcp:7899', 'tcp:' + port); adb('logcat', '-c');
+async function fresh(apk, port, code, address = 'http://127.0.0.1:7899') {
+  adb('install', '-r', '-t', apk || path.join(__dirname, '..', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')); adb('shell', 'pm', 'clear', APP); if (port) adb('reverse', 'tcp:7899', 'tcp:' + port); adb('logcat', '-c');
   adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
-  await tap('Address of your PC'); type('http://127.0.0.1:7899'); await tap('Pairing code'); type(await code()); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); await see('Compare the number');
+  await tap('Address of your PC'); type(address); await tap('Pairing code'); type(await code()); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); await see('Compare the number');
 }
 const up = async (w) => { for (let i = 0; ; i++) try { return await see(w, 6e3); } catch (e) { if (i > 5) throw e; adb('shell', 'input', 'swipe', '540', '700', '540', '1300', '400'); } }; // looks for it further up
 const say = async (words, box = 'Message') => { await tap(box); type(words); await tap('Send'); };
