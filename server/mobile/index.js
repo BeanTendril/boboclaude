@@ -114,7 +114,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
     'chat-organise': async (_c, a) => {
       const put = () => client.archived().find((x) => x.key === a.key); const chat = (a.archived === false && put()) || known(a.key); const op = {};
-      if (a.title !== undefined) { op.title = words(a.title).replace(/\s+/g, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }
+      if (a.title !== undefined) { op.title = words(a.title).replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }
       if (op.archived && chat.state !== 'idle') throw new CallError('busy', 'This chat is still working.');
       if (!await client.organise(a.key, op)) throw new CallError('failed', 'That did not work on the PC.'); listChanged(); const now = client.chat(a.key) || put(); if (!now) throw gone('That chat is not in the list any more.'); return { chat: chats.chatOut(now) };
     },

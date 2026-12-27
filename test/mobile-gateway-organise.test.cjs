@@ -11,8 +11,8 @@ test('a new name and a pin are on the PC and on the other phone at once; no box 
   const r = await a.call('chat-organise', { key: c.key, title: '  The\n shop  ', pinned: true }); assert.equal(r.chat.title, 'The shop'); assert.equal(r.chat.pinned, true); assert.equal(r.chat.key, c.key);
   await b.wait('chats', (d) => d.upsert.some((x) => x.key === c.key && x.title === 'The shop' && x.pinned)); assert.equal(p.linesOf(c).filter((e) => e.type === 'custom-title').pop().customTitle, 'The shop');
   assert.equal((await h.events('org', from)).pop().meta[c.key].pin, true); assert.ok(JSON.stringify(await h.events('sessions', from)).includes('The shop')); assert.deepEqual(await h.events('undo-toast', from), []);
-  assert.equal((await a.call('chat-organise', { key: c.key, pinned: false })).chat.pinned, false);
-  for (const more of [{ title: '' }, { title: ' \n ' }, { title: 5 }, { pinned: 1 }, { archived: 'yes' }]) assert.equal((await a.ret('chat-organise', { key: c.key, ...more })).e.code, 'bad-request', JSON.stringify(more));
+  assert.equal((await a.call('chat-organise', { key: c.key, pinned: false })).chat.pinned, false); assert.equal((await a.call('chat-organise', { key: c.key, title: 'The\u0007 \u202eshop' })).chat.title, 'The shop', 'nothing that hides or turns text');
+  for (const more of [{ title: '' }, { title: ' \n ' }, { title: '\u0000\u0007\u202e' }, { title: 5 }, { pinned: 1 }, { archived: 'yes' }]) assert.equal((await a.ret('chat-organise', { key: c.key, ...more })).e.code, 'bad-request', JSON.stringify(more));
   fs.chmodSync(c.file, 0o444); const no = await a.ret('chat-organise', { key: c.key, title: 'Not this' }); fs.chmodSync(c.file, 0o644); assert.equal(no.e.code, 'failed'); assert.deepEqual(await h.events('(message)', from), []); assert.equal((await a.call('sync', {})).chats[0].title, 'The shop');
 }));
 
