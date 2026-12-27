@@ -10,7 +10,7 @@ host.stdout.once('data', async () => {
     await tap('Every kind of entry'); await see('npm run watch'); console.log('ok   list, chat, entries'); await tap('Back');
     await tap('A quiet chat'); await say('hello from outside'); await see('console.log', 30e3); const s = await ctl('/stats'); assert.deepEqual(s.runs.map((r) => r.text), ['hello from outside']); console.log('ok   sent once, answer streamed');
     await tap('Back'); await tap('Everything that can be drawn'); await tap('counter.html'); const t0 = Date.now(); await see('A small page', 30e3); await tap('Tap me'); await see('network: no'); console.log(`ok   a page opens in its own process, without a network (${Date.now() - t0} ms)`); await tap('Back');
-    await up('Picture: way.svg'); await up(/^Flow chart/); await tap('Full screen'); await tap('Larger'); await tap('Back'); await see('Message'); console.log('ok   an SVG, a flow chart, full screen');
+    await up('Picture: way.svg'); await up(/^Flow chart/); await up('Full screen'); await tap('Full screen'); await tap('Larger'); await tap('Back'); await see('Message'); console.log('ok   an SVG, a flow chart, full screen');
     const log = adb('logcat', '-d'); assert(!/FATAL EXCEPTION/.test(log)); assert(!/"key"|hello from outside|hmac/i.test(log.split('\n').filter((l) => !/InputMethod|adbd|AiAi/i.test(l)).join('\n')), 'the log holds something of the chat'); console.log('ok   no crash, nothing of the chat in the log');
   } catch (e) { console.error('FAIL ' + e.message); process.exitCode = 1; } finally { host.kill(); }
 });

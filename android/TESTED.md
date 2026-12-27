@@ -2,6 +2,26 @@
 
 Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scripts and these pages changed), merged with the finished PC side (`c7aeda5`).
 
+## Visuals, files and the preview (Dec 27, 2026)
+
+The app's code as in commit `2256bc5`, on the virtual device `emulator-5586`. The tables below this section are from before this work: where they say stand-ins for visuals, files, artifacts and previews, those are built now.
+
+| What | How | Result |
+|---|---|---|
+| Debug and release APK | `gradlew assembleDebug assembleRelease` | builds |
+| Visuals, files and artifacts against the real PC side | `gateway-files.cjs` | 10 of 10, on the build before the "Loading" change to pages |
+| Chat, preview attacks, visual screens | `e2e.cjs` | every test passed at least once, but never all of them in one run |
+| The same chat driven by tapping | `smoke.cjs`, debug build, not shrunk | 6 of 6 |
+| Light, dark, large letters, Hungarian, landscape | `e2e.cjs --shots` | 172 pictures taken, **not looked at** |
+
+**A page that stayed blank** was not stuck: each page gets a new process, and the whole screen waited until it and its WebView had started (seconds on the virtual device). Now the bar and "Loading..." come first.
+In about 10 openings the page showed every time.
+
+**Not run:** unit tests, lint (the last full run had failed on one lint error, fixed since and not run again), the shrunk build, `gateway.cjs`, a real phone.
+**Not verified:** the change to the test `v4_picturesAndPreviews`, which failed when run alone: it scrolled past the SVG and so cancelled its drawing.
+
+## Earlier: the chat client
+
 **No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400, `tasmeer-test2`.
 
 - **Unit**: `gradlew testDebugUnitTest`, 33 tests on the PC, no Android.

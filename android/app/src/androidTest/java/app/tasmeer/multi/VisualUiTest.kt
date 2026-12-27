@@ -71,7 +71,9 @@ class VisualUiTest {
     }
     private fun to(text: String) { ui.onNodeWithTag("messages").performScrollToNode(hasText(text)); ui.waitForIdle() }
     /** Loaded by itself, so it may take a moment to be there. */
-    private fun toPicture(name: String) = until("the picture $name", 30_000) { runCatching { ui.onNodeWithTag("messages").performScrollToNode(hasContentDescription(s(R.string.picture_named, name))) }.isSuccess }
+    private fun toPicture(name: String) = until("the picture $name", 30_000) { // it stops at the file's row until the picture is there: scrolling past cancels the drawing
+        val drawn = hasContentDescription(s(R.string.picture_named, name)); runCatching { ui.onNodeWithTag("messages").performScrollToNode(drawn or hasText(name)) }; ui.onAllNodes(drawn).fetchSemanticsNodes().isNotEmpty()
+    }
     /** The drawing whose card has this title. */
     private fun chart(title: String) = ui.onAllNodes(hasTestTag("chart") and hasContentDescription(title, substring = true)).onFirst()
     private fun said(title: String) = chart(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.joinToString()
