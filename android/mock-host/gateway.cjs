@@ -16,7 +16,7 @@ const ok = (s) => console.log('ok   ' + s);
     const [p] = pc.auth().pending(); await see(p.check); pc.auth().confirm(p.id); ok('paired, both show ' + p.check);
     await tap('Plan the shed'); await see('Base, frame, roof.'); await see('Last.'); ok('list, chat with its history');
     await say('And paint'); await see('ANSWER And paint'); assert.equal(said('And paint'), 1); ok('sent once, answered');
-    await say('PERMIT.[PERM]'); await tap('Allow'); await see('PERM allow'); ok('allowed from the phone');
+    await say('PERMIT.[PERM]'); await see('Allow'); const short = /may be shortened/.test(screen()); const old = !require('fs').existsSync(path.join(path.resolve(process.argv[2] || path.join(__dirname, '..', '..')), 'server', 'mobile', 'asks.js')); assert.equal(short, old, 'only an older PC sends a short form'); shot('permission'); ok(old ? 'an older PC: the card says that it may be shortened' : 'the card shows all that the PC sends'); await tap('Allow'); await see('PERM allow'); ok('allowed from the phone');
     await say('[ASK]'); await see('Pick one'); await tap('Stop'); await see('Attach'); await until(async () => !/text="Stop"|desc="Stop"/.test(screen()), 15000, 'the stop'); ok('a question is shown; stopped from the phone'); await say('[ASK].again'); await see('Pick one'); await tap('Blue'); await tap('Send the answer'); await see(/PICKED .*Blue/); ok('a question answered from the phone');
     await say('[STEP].cut'); await see('running'); await say('meanwhile'); await see('You: meanwhile'); ok('a running step is shown, and a message sent into the reply stays to be seen');
     // Dec 27, 2026: the gateway sends no `queue` event for a message sent into a reply, so the phone learns that it waits only when it opens the chat again

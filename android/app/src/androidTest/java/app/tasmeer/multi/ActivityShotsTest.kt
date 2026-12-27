@@ -59,7 +59,7 @@ class ActivityShotsTest {
         ui.onNodeWithTag("back").performClick(); ui.waitUntil(10_000) { repo.open.value == null }
         open("claude:live")
         act("start&kind=test&detail=node+--test+test/upload.test.js&name=Bash"); act("task"); act("task&id=b2&title=npm+run+lint&state=error"); shot("live"); act("end")
-        for (kind in listOf("short", "long", "cut", "edit", "write", "question", "plan")) { ui.onNodeWithTag("messages").performScrollToIndex(0); act("ask&kind=$kind"); seeTag("ask"); Thread.sleep(800); shot(kind); if (kind == "long") { ui.onNodeWithTag("big").performScrollTo().performClick(); seeTag("whole"); shot("long-full"); ui.onNodeWithContentDescription(ui.activity.getString(R.string.close)).performClick() }; if (kind == "question" || look == "large" || look == "landscape") { ui.onNodeWithTag("messages").performTouchInput { swipeDown(durationMillis = 300) }; shot("$kind-up") }; act("pc-answers") }
+        for (kind in listOf("short", "long", "cut", "edit", "write", "question", "plan")) { ui.onNodeWithTag("messages").performScrollToIndex(0); act("ask&kind=$kind"); seeTag("ask"); ui.waitUntil(10_000) { ui.onAllNodes(hasTestTag("deny") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }; shot(kind); if (kind == "long") { ui.onNodeWithTag("big").performScrollTo().performClick(); seeTag("whole"); shot("long-full"); ui.onNodeWithContentDescription(ui.activity.getString(R.string.close)).performClick() }; if (kind == "question" || look == "large" || look == "landscape") { ui.onNodeWithTag("messages").performTouchInput { swipeDown(durationMillis = 300) }; shot("$kind-up") }; act("pc-answers") }
         ui.onNodeWithTag("messages").performScrollToIndex(0); shot("closed"); act("finish")
     }
 }

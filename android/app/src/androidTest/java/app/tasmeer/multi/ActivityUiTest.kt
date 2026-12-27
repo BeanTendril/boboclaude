@@ -146,7 +146,7 @@ class ActivityUiTest {
         act("ask", "kind" to "missing"); see(s(R.string.permission_missing, 1234)); tag("allow").assertIsNotEnabled()
         act("ask", "kind" to "edit"); see("C:/Windows/System32/drivers/etc/hosts"); see(s(R.string.permission_outside)); see("127.0.0.1 localhost shop.test"); see("replace_all"); see(s(R.string.permission_changes))
         act("ask", "kind" to "write"); see(s(R.string.permission_replaces)); see("the old notes")
-        act("ask", "kind" to "site"); see("wants to use example.com"); see(s(R.string.permission_old)); until("a short one is whole") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        act("ask", "kind" to "old"); see(s(R.string.permission_old)); act("ask", "kind" to "site"); see("wants to use example.com"); assertEquals("a sentence is never cut", 0, count(s(R.string.permission_old))); until("a short one is whole") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun m08_questions() {

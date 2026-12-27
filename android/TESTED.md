@@ -7,7 +7,7 @@ Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC
 
 - **Unit**: `gradlew testDebugUnitTest`, 63 tests on the PC, no Android.
 - **Mock**: `mock-host/e2e.cjs`, 49 tests (22 of them `m...`, new) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
-- **Real PC side**: `mock-host/gateway.cjs`, 19 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
+- **Real PC side**: `mock-host/gateway.cjs`, 20 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
 - **By hand**: a command or a look, no test that stays.
 
 | What | How | Result |
@@ -42,6 +42,7 @@ Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC
 | **new** Permission: allowed, denied with a reason, a long command read to its end, a cut one refused | mock (m05-m07), unit | passes |
 | **new** Held sideways the command has to come into sight before "Allow" works | mock (m20) | passes; before the fix it could be allowed unseen |
 | **new** A long command on the full screen; what gets replaced or lies outside the folder stands out; an older PC's short form is called that | mock (m07, m22), pictures | passes |
+| **new** A permission with `full` from the PC side that sends it (branch `tm/windows-host-and-mobile-6d5556`) | real PC side of that branch; its own output for an edit, a replaced file and 61 000 characters compared with the app's reader | shown whole, allowed |
 | **new** A tap in the first moment of a card | mock (m21) | allows and denies nothing |
 | **new** Question with one or several choices or own words; plan approved or sent back | mock (m08, m09), unit | passes |
 | **new** Answered on the PC meanwhile; a double tap; an answer that got lost | mock (m10-m12), unit | closes and says so; answered once; can be given again |
@@ -57,11 +58,11 @@ Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC
 | Switch line, also `preferred` | mock (b2) | passes |
 | 5-hour and weekly limits with reset | real PC side, pictures | passes |
 | Device removed on the PC; Forget this PC | mock (z1, z2); removal also real PC side | the phone is out at once, everything of the PC is deleted from it |
-| Light, dark, 200% text, Hungarian, landscape | pictures; all 80 of steps and cards looked at, the other screens on Dec 26 | no cut or overlapping text seen |
+| Light, dark, 200% text, Hungarian, landscape | 142 pictures, every one looked at: 92 of steps and cards, 50 of the other screens | no cut or overlapping text seen. An earlier set was worthless: Android's own "isn't responding" box lay over all of it. The script now closes that box and fails when one is there |
 
 ## Not checked
 
-- **Against the real PC side:** plans, a denied permission, background work, and a permission with `full` (it is on another branch). They ran only against the mock host.
+- **Against the real PC side:** plans, a denied permission, and background work. They ran only against the mock host.
 - **A real phone**, and any Android version but 16. The app says it runs from Android 9 (API 28) on.
 - **A working connection over HTTPS and WSS.** Every connection that worked was plain HTTP to 127.0.0.1 in the debug app. HTTPS was only seen refusing.
 - Mobile data, a change from Wi-Fi to mobile data, and the battery's sleep.

@@ -12,11 +12,15 @@ const all = [...home.keys()].sort(); const tests = only.length ? all.filter((t) 
 function takeShots() { // -> how many looks failed
   let bad = 0; const to = path.join(__dirname, 'shots'); const some = shots.split('=')[1]?.split(','); if (!some) fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true }); const sh = (...a) => adb('shell', ...a); const from = `/sdcard/Android/data/${APP}/files/shots`;
   const look = ({ night = 'no', font = '1.0', lang = 'en' }) => { sh('cmd', 'uimode', 'night', night); sh('settings', 'put', 'system', 'font_scale', font); sh('cmd', 'locale', 'set-app-locales', APP, '--locales', lang); };
+  // a slow start leaves Android's own "isn't responding" box over the app: the tests press right through it, a picture shows only the box (Dec 27, 2026)
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
+  const covered = () => /^ *Window #\d+ Window.*Application (Not Responding|Error)/m.test(sh('dumpsys', 'window', 'windows'));
   try {
     for (const [name, l] of Object.entries({ light: {}, dark: { night: 'yes' }, large: { night: 'yes', font: '2.0' }, hungarian: { lang: 'hu' }, landscape: { night: 'yes' } })) {
       if (some && !some.includes(name)) continue;
       look(l); const out = sh('am', 'instrument', '-w', '-e', 'class', `${APP}.ShotsTest,${APP}.ActivityShotsTest`, '-e', 'look', name, `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
       if (!/OK \(/.test(out)) bad++, console.log(`shots ${name}: ${out.slice(0, 600)}`);
+      if (covered()) bad++, console.log(`shots ${name}: a box of Android lies over the pictures`);
     }
     adb('pull', from + '/.', to); console.log(`${fs.readdirSync(to).length} pictures in ${to}`);
   } finally { look({}); }

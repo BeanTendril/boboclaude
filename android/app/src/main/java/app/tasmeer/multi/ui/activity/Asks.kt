@@ -161,7 +161,7 @@ private fun Decide(ask: Ask, state: Answers.State?, yes: Int, no: Int, reason: I
     val why = rememberTextFieldState()
     if (!ask.whole) Hint(if (ask.missing > 0) stringResource(R.string.permission_missing, ask.missing) else stringResource(R.string.permission_cut))
     else {
-        if (ask.kind == "permission" && ask.full == null) Hint(stringResource(R.string.permission_old))
+        if (ask.kind == "permission" && ask.full == null && ask.tool.isNotEmpty()) Hint(stringResource(R.string.permission_old)) // without a tool it is a whole sentence: may it use a site
         if (!seen) Hint(stringResource(R.string.permission_read_on))
     }
     Words(why, reason, "why")
