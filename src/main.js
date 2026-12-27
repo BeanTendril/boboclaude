@@ -12,11 +12,22 @@ app.setName('Tasmeer Multi');
 // Settings from when this app was called Claude Multi move over once.
 (() => { try { const oldDir = path.join(app.getPath('appData'), 'Claude Multi'); const newDir = path.join(app.getPath('appData'), 'Tasmeer Multi'); if (!process.env.CLAUDE_MULTI_DATA && fs.existsSync(path.join(oldDir, 'prefs.json')) && !fs.existsSync(path.join(newDir, 'prefs.json'))) { fs.mkdirSync(newDir, { recursive: true }); fs.copyFileSync(path.join(oldDir, 'prefs.json'), path.join(newDir, 'prefs.json')); } } catch { /* first run */ } })();
 if (process.env.CLAUDE_MULTI_DATA) app.setPath('userData', process.env.CLAUDE_MULTI_DATA);
-if (!app.requestSingleInstanceLock()) app.quit();
+// Host mode (Dec 27, 2026; docs/mobile-protocol.md, section 1): with <data folder>/mobile-host.json switched on, this process also serves the phone app
+// and lives on without its window. --host starts it with none, --stop-host ends the one that runs. Without that file nothing here changes anything.
+const wants = process.argv.includes('--stop-host') ? 'stop' : process.argv.includes('--host') ? 'host' : 'window';
+const phone = (() => { try { const s = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'mobile-host.json'), 'utf8')); return s && s.enabled === true ? { port: Number.isInteger(s.port) ? s.port : 7879, publicHost: String(s.publicHost || '') } : null; } catch { return null; } })();
+const first = app.requestSingleInstanceLock({ wants });
+// Not the one that runs the chats: end here, before a second hub is made on the same data folder.
+if (!first || wants === 'stop' || (wants === 'host' && !phone)) {
+  if (first && wants === 'host') console.error('Host mode is not switched on: mobile-host.json in the data folder needs "enabled": true.');
+  app.exit(first && wants === 'host' ? 2 : 0); return;
+}
 
 const root = () => app.getPath('userData');
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico'); // the window and taskbar icon (tools/make-icon.cjs draws it)
 let win = null;
+let gateway = null; // the phone's gateway, in host mode: while it is there the chats go on without a window
+let whenOpened = null; // what a new window does once it shows its first chat
 let powerBlock = null; // the id of the held powerSaveBlocker, while chats work
 
 // Our own menu (Dec 20, 2026): the window draws it (src/ui/menu.js) in place of Windows' plain one. A menu goes to the
@@ -43,7 +54,7 @@ ipcMain.handle('menu-pick', (_e, seq, id) => {
 const desktopHost = {
   emit: (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); },
   menu: showMenu,
-  message: (opts) => dialog.showMessageBox(win, opts),
+  message: async (opts) => { if (win) return dialog.showMessageBox(win, opts); hostLog(`not shown, no window is open: ${opts.message}`); return { response: opts.cancelId ?? 0 }; }, // nobody is there to answer: that is a no
   async saveText(name, text) { // export: pick where, write it, show it in its folder
     const r = process.env.CLAUDE_MULTI_TEST_CONFIRM ? { filePath: path.join(root(), 'export-test.md') } : await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Markdown', extensions: ['md'] }] });
     if (r.canceled || !r.filePath) return;
@@ -60,7 +71,7 @@ const desktopHost = {
   notify({ title, body, onClick }) { // a reply finished or a question waits, and you were not looking
     if (Notification.isSupported()) {
       const n = new Notification({ title, body });
-      n.on('click', () => { win.show(); win.focus(); onClick(); });
+      n.on('click', () => { if (win) { win.show(); win.focus(); onClick(); } else { whenOpened = onClick; createWindow(); } });
       n.show();
     }
     if (win && !win.isFocused()) win.flashFrame(true);
@@ -70,7 +81,7 @@ const desktopHost = {
   isLooking: () => !!(win && win.isFocused()),
   isShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), // on the screen at all (Dec 22, 2026): nothing is counted for a window nobody can see
   signIn: (a) => engine.openSignIn(root(), a), // a console window where you sign in; your password never passes through the app
-  restart: () => { app.relaunch(); app.exit(0); },
+  restart: () => { if (gateway) app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])] }); else app.relaunch(); app.exit(0); }, // as it is now: with its window or without
   // Keep the PC awake while a run or helper agent works (Dec 18, 2026): the hub tells; the server's host has no such method.
   keepAwake(on) {
     if (on && powerBlock == null) powerBlock = powerSaveBlocker.start('prevent-app-suspension');
@@ -81,7 +92,7 @@ const desktopHost = {
 };
 
 const hub = createAppHub({ root: root(), host: desktopHost, opts: { where: 'desktop', browsers: true } });
-for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, fn);
+for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; });
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
 ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); });
 ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
@@ -116,7 +127,8 @@ function createWindow() {
   const remember = () => { if (!win.isMaximized() && !win.isMinimized()) hub.windowBounds.set(win.getBounds()); };
   win.on('resize', remember); win.on('move', remember);
   win.on('focus', () => { win.flashFrame(false); hub.focused(); }); // back at the window: fresh numbers
-  win.on('close', () => { voice.stopSpeaking(); hub.closing(); });
+  win.on('close', () => { voice.stopSpeaking(); if (!gateway) hub.closing(); });
+  win.on('closed', () => { win = null; menuOpen = null; });
 
   if (process.env.CLAUDE_MULTI_SHOT) { // test hook: run page steps, then screenshot and quit
     const [out, wait] = process.env.CLAUDE_MULTI_SHOT.split('|');
@@ -129,7 +141,26 @@ function createWindow() {
   }
 }
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(() => { hub.start(); createWindow(); });
-app.on('window-all-closed', () => app.quit());
+// ---------- host mode ----------
+// An unseen process has no console: what went wrong stands in a file next to its settings, started anew when it gets long.
+function hostLog(line) {
+  if (!phone) return; const file = path.join(root(), 'mobile-host.log');
+  try { const long = fs.existsSync(file) && fs.statSync(file).size > 1e6; fs[long ? 'writeFileSync' : 'appendFileSync'](file, `${new Date().toISOString()} ${line}\n`); } catch { /* best effort */ }
+}
+async function openGateway() {
+  try { gateway = await require('../server/mobile').createGateway({ hub, dataDir: root(), port: phone.port, publicHost: phone.publicHost, log: hostLog }); hostLog(`listening on 127.0.0.1:${gateway.port}`); } catch (e) { hostLog('the phone gateway did not start: ' + (e && e.stack || e)); }
+}
+function showWindow() { if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); win.focus(); } }
+
+app.on('second-instance', (_e, _argv, _dir, data) => {
+  const what = (data && data.wants) || 'window';
+  if (what === 'stop') { if (phone) app.quit(); } else if (what === 'window') app.whenReady().then(showWindow);
+});
+app.whenReady().then(async () => {
+  hub.start(); if (wants === 'window') createWindow(); else hub.handlers.init(); // init: what a window asks for first; it may be asked again
+  if (!phone) return; await openGateway();
+  if (!gateway && !win) { hub.closing(); hub.shutdown(); app.exit(1); } // never a process nobody can see or reach
+});
+app.on('window-all-closed', () => { if (!gateway) app.quit(); });
+app.on('before-quit', () => { if (!gateway) return; gateway.close(); gateway = null; if (!win) hub.closing(); }); // with a window, its own close does that
 app.on('will-quit', () => hub.shutdown());

@@ -14,7 +14,8 @@ const files = F.create({ secret: 'a made-up secret for the tests', dataDir }); c
 const shown = (...paths) => [{ role: 'files', files: paths, caption: 'Here', ts: '2026-12-20T10:00:00Z' }]; const get = (p, raw = shown(p)) => files.resolve(K, files.idOf(K, p), raw);
 
 test('a shown file and an attached one are found again; the path is in no answer', () => {
-  const a = put('out/report.pdf', '%PDF'); const b = put('data/attachments/1766000000000-0123456789ab-my_photo.png'); const raw = [...shown(a), { role: 'user', text: `look\n\nAttached file (open from these paths):\n- ${b}` }];
+  const a = put('out/report.pdf', '%PDF'); const b = put('data/attachments/1766000000000-0123456789ab-my_photo.png'); const raw = [...shown(a), { role: 'user', text: 'look', attached: { text: 'look', paths: [b] } }];
+  const words = { role: 'user', text: `look\n\nAttached file (open from these paths):\n- ${a}` }; assert.equal(files.resolve(K, files.idOf(K, a), [words]), null, 'a path in the words is no file: a phone can write any');
   assert.deepEqual(files.refOf(K, a), { id: files.idOf(K, a), name: 'report.pdf', mime: 'application/pdf', size: 4, kind: 'pdf' }); assert.equal(get(a, raw).path, a);
   assert.equal(get(b, raw).ref.name, 'my_photo.png'); assert.equal(get(b, raw).ref.kind, 'image'); assert.ok(!JSON.stringify([files.refOf(K, a), files.artifacts(K, 'T', raw)]).includes('tm-itemsfiles'));
 });
@@ -78,4 +79,9 @@ test('artifacts: each file once, newest first, with what its chart or caption sa
   const got = items.fromHistory(raw, { key: K, fileId: (p) => files.refOf(K, p) }); assert.deepEqual(got.map((x) => [x.id, x.type]), [['f:c1', 'files'], ['f:c1:v0', 'visual'], ['f:c1:v1', 'visual'], ['f:c2', 'files']]);
   assert.equal(got[1].visual.flow.nodes.length, 5); assert.equal(got[1].file.kind, 'visual'); assert.equal(got[2].visual, null); assert.equal(got[2].summary, 'Half a chart'); fs.unlinkSync(viz);
   const later = items.fromHistory(raw, { key: K, fileId: (p) => files.refOf(K, p) })[1]; assert.equal(later.visual, null); assert.equal(later.file.missing, true); assert.equal(later.summary, 'Three');
+});
+
+test('backups and renamed copies of a login, and what Claude Code and Codex keep for themselves, are secrets too', () => {
+  const home = path.join(dir, 'me'); const no = ['.claude.json.backup', '.claude.json.backup.1766000000000', '.credentials.json.backup', '.credentials.old.json', 'Login Data', 'cookies.sqlite', 'byok-key', '.claude/debug/x.txt', '.claude/shell-snapshots/a.sh', '.claude/file-history/a@v1', '.claude/paste-cache/x.txt', '.codex/log/tui.log', '.tasmeer-android/a.txt'];
+  for (const n of no) assert.equal(F.secret(path.join(home, ...n.split('/')), { home }), true, n); for (const n of ['.claude/plans/a.md', 'work/.claude/worktrees/x/a.txt', 'work/a.txt', '.env.example']) assert.equal(F.secret(path.join(home, ...n.split('/')), { home }), false, n);
 });

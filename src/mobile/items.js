@@ -2,7 +2,7 @@
 // src/history.js read (with { full: true }) goes in, items come out. A state is only ever what a result, a notice or the run itself said; when
 // nobody can tell it is 'unknown'. Claude's thinking never leaves this file.
 const crypto = require('crypto');
-const { splitAttached, isVisual, visualOf } = require('./files');
+const { isVisual, visualOf } = require('./files');
 
 const OUTPUT = 2000; // the most of a step's output that goes to the phone, from its end
 const line = (s, n) => { s = String(s === undefined || s === null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 3) + '...' : s; };
@@ -114,8 +114,8 @@ function fromHistory(raw, { key = '', fileId = () => null, live = null, backgrou
       if (/^\[Request interrupted by user/.test(r.text || '')) { cutOff(src); put(idFor(r), 'note', { text: 'Stopped' }); continue; }
       if (!r.midRun) cutOff(src);
       const moved = CARRIED.exec(r.text || ''); if (moved) { put(idFor(r), 'switch', { from: moved[1], to: moved[2], why: 'limit', resumed: 'carried' }); continue; }
-      const other = FROM_CHAT.exec(r.text || ''); const s = splitAttached(other ? r.text.slice(other[0].length) : r.text);
-      put(idFor(r), 'user', { text: s.text, files: refs(s.paths), ...(other ? { from: other[1] } : r.via === 'another ChatGPT chat' ? { from: r.via } : {}) });
+      const s = r.attached || { text: r.text || '', paths: [] }; const other = FROM_CHAT.exec(s.text); // files only where the host attached them (attached.js), never by the words
+      put(idFor(r), 'user', { text: other ? s.text.slice(other[0].length) : s.text, files: refs(s.paths), ...(other ? { from: other[1] } : r.via === 'another ChatGPT chat' ? { from: r.via } : {}) });
     } else if (r.role === 'assistant') put(idFor(r), r.model === '<synthetic>' ? 'error' : 'assistant', { text: r.text }); // Claude Code's own words: a limit, a failed request
     else if (r.role === 'tool' || r.role === 'relay') call(r, put(r.id ? 't:' + r.id : idFor(r), 'step', { ...(r.step || stepOf(r.name || (r.kind === 'start' ? 'mcp__tasmeer_multi__start_chat' : 'mcp__tasmeer_multi__send_message'), r.detail || r.to || '')), state: 'unknown' }));
     else if (r.role === 'plan') call(r, put(r.id ? 'p:' + r.id : idFor(r), 'plan', { text: r.text, state: 'unknown' }));
@@ -147,4 +147,4 @@ function fromHistory(raw, { key = '', fileId = () => null, live = null, backgrou
   }
   return drop.size ? out.filter((x) => !drop.has(x)) : out;
 }
-module.exports = { fromHistory, stepOf, resultOf, splitAttached, OUTPUT };
+module.exports = { fromHistory, stepOf, resultOf, OUTPUT };

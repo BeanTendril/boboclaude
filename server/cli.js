@@ -25,10 +25,8 @@ const dataDir = () => process.env.TM_DATA || path.join(os.homedir(), '.tasmeer-m
 const port = () => Number(process.env.TM_PORT) || 7878;
 const flag = (args, name) => args.includes(name);
 const opt = (args, name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const when = (ms) => (ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never');
+const ME = 'tasmeer-multi-server'; const pairing = require('./pairing'); const { waitForPhone, when } = pairing;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const CHECK_HELP = 'The same six digits must show on the phone. If they do not, someone else may be pairing: say no.';
 // After the code: wait for the phone, show its check code, and ask (Dec 18, 2026). Without a keyboard there is nothing to wait for:
 // `devices` shows the waiting phone and `devices confirm <id>` trusts it.
 async function pair() {
@@ -40,41 +38,10 @@ async function pair() {
   console.log(`Open ${link} on your phone, or open the address and type the code.`);
   try { require('qrcode-terminal').generate(link, { small: true }); } catch { /* the QR library is optional: the link and the code are enough */ }
   if (!(process.stdin.isTTY && process.stdout.isTTY)) { console.log('When the phone shows a check code, run: tasmeer-multi-server devices   (then: devices confirm <id>)'); return; }
-  const auth = createAuth({ dataDir: dataDir() }); const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
-  console.log('Waiting for the phone... (Ctrl+C to stop; you can confirm later with: tasmeer-multi-server devices confirm <id>)');
-  try {
-    for (const end = Date.now() + 10 * 60e3 + 5 * 60e3; Date.now() < end; await sleep(700)) {
-      const p = auth.pending()[0]; if (!p) continue;
-      console.log(`"${p.name}" is pairing. Check code: ${p.check}`); console.log(CHECK_HELP);
-      const yes = await new Promise((r) => rl.question('Does the phone show the same code? [y/N] ', (a) => r(/^y/i.test(String(a).trim()))));
-      if (yes && auth.confirm(p.id)) console.log(`Trusted ${p.name}. It can connect now.`);
-      else { auth.remove(p.id); console.log(`Refused ${p.name}. It cannot connect.`); }
-      return;
-    }
-    console.log('No phone paired. Run tasmeer-multi-server pair for a new code.');
-  } finally { rl.close(); }
+  await waitForPhone(createAuth({ dataDir: dataDir() }), ME);
 }
 
-function devices(args) {
-  const { createAuth } = require('./auth');
-  const auth = createAuth({ dataDir: dataDir() });
-  if (args[0] === 'remove') {
-    const id = String(args[1] || ''); const d = auth.devices().find((x) => x.id === id) || auth.pending().find((x) => x.id === id);
-    if (!d) { console.log(`No paired device ${id}.`); process.exitCode = 1; return; }
-    auth.remove(id); console.log(`Removed ${d.name}. It needs a new pairing code to come back.`); return;
-  }
-  if (args[0] === 'confirm') {
-    const id = String(args[1] || ''); const p = auth.pending().find((x) => x.id === id);
-    if (!p) { console.log(`No phone is waiting with id ${id}. Run tasmeer-multi-server devices.`); process.exitCode = 1; return; }
-    auth.confirm(id); console.log(`Trusted ${p.name}. It can connect now.`); return;
-  }
-  const waiting = auth.pending();
-  for (const p of waiting) console.log(`${p.id}  ${p.name}  WAITING for you: check code ${p.check}  (the phone must show the same; then: devices confirm ${p.id}, or devices remove ${p.id})`);
-  const list = auth.devices();
-  if (!list.length && waiting.length) return;
-  if (!list.length) { console.log('No devices paired yet. Run tasmeer-multi-server pair.'); return; }
-  for (const d of list) console.log(`${d.id}  ${d.name}  paired ${when(d.pairedAt)}, last used ${when(d.lastSeen)}`);
-}
+const devices = (args) => pairing.devices(require('./auth').createAuth({ dataDir: dataDir() }), args, ME);
 
 // Terminals on the phone (Dec 19, 2026): off unless this file says so. The app reads it on every call, so a change applies at once.
 function terminalCmd(args) {

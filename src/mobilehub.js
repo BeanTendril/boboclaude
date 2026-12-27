@@ -1,0 +1,96 @@
+// What a second client of this hub may do and see (Dec 26, 2026): the phone's gateway (server/mobile/, docs/mobile-protocol.md). The window's own
+// open chat (the hub's `view`), its new-chat box and its lists stay untouched: nothing here goes through the window's calls `open`, `more` or `act`.
+// Only the chats the window lists count (Claude Code's and the app's own), and every function takes the chat's key and looks it up again.
+const fs = require('fs');
+const { createAttached } = require('./mobile/attached');
+
+const LISTED = new Set(['claude', 'mixed']);
+const ENDED = { completed: 'ok', failed: 'error', killed: 'stopped', stopped: 'stopped' };
+
+function createMobileHub(d) {
+  const watchers = new Set();
+  const tell = (ch, x) => { for (const f of watchers) { try { f(ch, x); } catch (e) { d.log('phone gateway: ' + (e && e.stack || e)); } } }; // a listener's trouble never reaches a run
+  const meta = (key) => d.prefs().meta[key] || {};
+  const listed = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !s.archived && !s.archivedFile && !meta(s.key).archived && !d.facts(s.key).worker;
+  const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
+
+  // ---------- what a message holds: words, and the files this app attached to it ----------
+  const attached = createAttached({ root: d.root, log: d.log }); const FULL = { full: true }; // only the phone reads results and call ids; the window's reading stays as it is
+  const marked = (items) => items.map((x) => (x && x.role === 'user' ? { ...x, attached: attached.of(x.text, Date.parse(x.ts || '')) } : x));
+
+  // ---------- background tasks: what runs, and how the last ones ended (kept in memory only) ----------
+  const tasks = new Map(); // chat key -> Map(task id -> { id, type, title, state, startedAt, endedAt })
+  function onBackground(key, list, { statusOf = () => '', over = false } = {}) {
+    const mine = tasks.get(key) || new Map(); tasks.set(key, mine); const now = Date.now();
+    for (const t of list) if (!mine.has(t.id) || mine.get(t.id).state !== 'running') mine.set(t.id, { id: String(t.id), type: String(t.type || ''), title: String(t.description || ''), state: 'running', startedAt: now });
+    for (const t of mine.values()) if (t.state === 'running' && !list.some((x) => x.id === t.id)) { t.state = ENDED[statusOf(t.id)] || (over ? 'stopped' : 'ok'); t.endedAt = now; }
+    for (const [id, t] of mine) if (mine.size > 20 && t.state !== 'running') mine.delete(id);
+    tell('background', { key });
+  }
+
+  function state(s) {
+    const r = d.runs.get(s.key); if (r) return r.live && r.live.ask ? 'waiting' : 'working';
+    if (Date.now() - (s.mtime || 0) < 60000 && d.busyElsewhere(s)) return 'working'; // the Claude app or a terminal is at it
+    return d.queueOf(s.key).length ? 'queued' : d.helpersOf(s.key) ? 'background' : 'idle';
+  }
+  function chat(s, only = d.lock()) { // only: the one Claude account that may run, read once for a whole list
+    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
+    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
+  }
+
+  // ---------- reading a chat for somebody else than the window: the caller keeps `v` and asks what is new ----------
+  // Read up to the last whole line: one that is being written right now is read when it is complete.
+  function lastLineEnd(file) {
+    const fd = fs.openSync(file, 'r');
+    try { const buf = Buffer.alloc(64 * 1024); let end = fs.fstatSync(fd).size; while (end > 0) { const from = Math.max(0, end - buf.length); const n = fs.readSync(fd, buf, 0, end - from, from); const i = buf.subarray(0, n).lastIndexOf(10); if (i >= 0) return from + i + 1; end = from; } return 0; } finally { fs.closeSync(fd); }
+  }
+  const reader = {
+    async open(key) {
+      if (!find(key)) return null; const s = await d.withFiles(find(key));
+      if (s.engine === 'mixed') { const r = d.readMixed(s, FULL); return { key, items: marked(r.items), start: 0, files: r.files.map((f) => ({ ...f, leaf: d.leafOf(f.engine, f.file) })) }; }
+      const end = lastLineEnd(s.file); const r = d.history.readBefore(s.engine, s.file, end, FULL); return { key, items: marked(r.items), start: r.start, files: [{ engine: s.engine, file: s.file, end, leaf: d.leafOf(s.engine, s.file) }] };
+    },
+    older(v) { if (!v.start) return []; const r = d.history.readBefore(v.files[0].engine, v.files[0].file, v.start, FULL); v.start = r.start; return marked(r.items); },
+    // -> the new items, or null when the chat went another way (taken back): it must be opened again
+    newer(v) {
+      const s = find(v.key); if (!s) return []; const m = s.engine === 'mixed' ? d.mixedOf(v.key) : null; const out = [];
+      if (m) { for (const part of s.parts || []) if (!v.files.some((f) => f.file === part.file)) v.files.push({ engine: part.engine, file: part.file, end: 0, leaf: null }); } else if (s.file !== v.files[0].file) return null;
+      for (const f of v.files) {
+        let size = 0; try { size = fs.statSync(f.file).size; } catch { continue; } if (size < f.end) return null; if (size === f.end) continue;
+        const b = d.branchOf(f.engine, f.file); if (b && f.leaf && b.wentAnotherWay(f.leaf)) return null; if (b) f.leaf = b.leaf;
+        try { const r = d.history.readAfter(f.engine, f.file, f.end, FULL); f.end = r.end; out.push(...(m ? d.mixedItems(m, f.engine, r.items) : r.items)); } catch { /* busy: the next look reads it */ }
+      }
+      return marked(m ? d.byTime(out) : out);
+    },
+    async all(key) { const s = find(key) && await d.withFiles(find(key)); if (!s) return []; return marked(s.engine === 'mixed' ? d.readMixed(s, FULL).items : await d.history.readAll(s.engine, s.file, FULL)); },
+  };
+
+  const client = {
+    begin: () => attached.begin(), // before the first phone can write
+    foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
+    lock: () => d.lock(), // the one Claude account that may run now, or ''
+    watch(f) { watchers.add(f); return () => watchers.delete(f); },
+    chats: () => { const only = d.lock(); return d.sessions().filter(listed).map((s) => chat(s, only)); },
+    chat: (key) => { const s = find(key); return s && chat(s); },
+    accounts: () => d.accounts(),
+    run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
+    // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
+    waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))].map(({ prompt, ...x }) => ({ ...x, text: attached.of(prompt, x.at).text })); },
+    background: (key) => [...(tasks.get(key) || new Map()).values()].map((t) => ({ ...t })),
+    reader,
+    // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
+    send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files)); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
+    promptOf: (text, files) => d.promptOf(text, files),
+    // a new chat of the app's own kind (Claude and GPT can both answer it), as the window makes them, without the window's new-chat box
+    newChat: ({ cwd, accountId, model, effort, mode }, prompt) => d.newChat(prompt, { cwd, accountId, model: model || '', effort: effort || '', mode }),
+    stop: (key) => { if (find(key)) d.handlers.stop(null, key); },
+    async takeBack(key, id) { if (!find(key)) return false; return d.handlers.unqueue(null, key, id) !== null || await d.handlers['take-back'](null, key, id) !== null; },
+    answer(key, id, reply) { const r = find(key) && d.runs.get(key); return !!(r && r.live && r.live.ask && r.live.ask.id === id && d.handlers.answer(null, key, id, reply)); },
+    set(key, patch) { if (!find(key)) return false; const p = d.prefs(); const last = { ...p.lastAccount }; const ok = d.handlers['set-prefs'](null, key, patch); p.lastAccount = last; return ok; }, // the default for the window's new chats stays
+    read: (key) => { if (find(key)) d.markRead(key); },
+    refreshUsage: () => { d.handlers['refresh-usage'](); },
+    search: (q) => d.search(q, 50),
+  };
+  return { client, tell, onBackground, attached: attached.add };
+}
+module.exports = { createMobileHub };
