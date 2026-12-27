@@ -82,7 +82,8 @@ Good to know:
 - **Groups.** Steps that follow each other are one group. It starts folded and opens or folds only by a tap; each of its lines is a line of the chat's list, so hundreds of them cost only what is in sight.
 - **States** differ by shape and by a word, not only by colour. `unknown` is a question mark, never "done".
 - **A permission** can be allowed only when all of it is on the phone (`Ask.whole`) and its beginning and its end were on the screen. `Ask.full` holds everything the tool is given; a PC that does not send it cuts the command at 200
-  characters without a word, so a `detail` of that length can be denied on the phone and allowed only on the PC. The same when `missing` counts something.
+  characters without a word, so a `detail` of that length can be denied on the phone and allowed only on the PC. The same when `missing` counts something. A shorter `detail` can be allowed, and the card says that it may be shortened.
+  A long one scrolls in a box of its own height and opens on the full screen. The buttons of every card take no press for the first 0.7 s, so that a tap meant for something else allows nothing.
 - **A card that closes by itself** leaves a line. "Answered on the PC or another phone" only while the same reply still runs and this phone gave no answer; else "No longer waits for an answer".
 - **The place of what is read** (`Place`): while the person is further up, the list hangs on the lowest line in sight that does not grow. The words of an answer keep their line when they become an entry. After a break
   the pages read before stay (`Merge.page`).

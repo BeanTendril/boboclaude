@@ -1,13 +1,13 @@
 # What was checked, how, and what was not
 
 Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC side (`c7aeda5`). Steps, cards and background work came after it on the same day: the rows marked **new**, the unit tests, the mock tests
-(old and new ones), R8 and the pictures were run on that newer code. The rows "real PC side" and "by hand" were not run again.
+(old and new ones), the real PC side, R8 and the pictures were run on that newer code. The rows "by hand" were not run again, except the build.
 
 **No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400.
 
 - **Unit**: `gradlew testDebugUnitTest`, 63 tests on the PC, no Android.
-- **Mock**: `mock-host/e2e.cjs`, 47 tests (20 of them `m...`, new) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
-- **Real PC side**: `mock-host/gateway.cjs`, 18 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
+- **Mock**: `mock-host/e2e.cjs`, 49 tests (22 of them `m...`, new) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
+- **Real PC side**: `mock-host/gateway.cjs`, 19 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
 - **By hand**: a command or a look, no test that stays.
 
 | What | How | Result |
@@ -41,13 +41,15 @@ Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC
 | **new** A step from its beginning to its place in the history, also over a break | mock (m04), unit | there once, in one place |
 | **new** Permission: allowed, denied with a reason, a long command read to its end, a cut one refused | mock (m05-m07), unit | passes |
 | **new** Held sideways the command has to come into sight before "Allow" works | mock (m20) | passes; before the fix it could be allowed unseen |
+| **new** A long command on the full screen; what gets replaced or lies outside the folder stands out; an older PC's short form is called that | mock (m07, m22), pictures | passes |
+| **new** A tap in the first moment of a card | mock (m21) | allows and denies nothing |
 | **new** Question with one or several choices or own words; plan approved or sent back | mock (m08, m09), unit | passes |
 | **new** Answered on the PC meanwhile; a double tap; an answer that got lost | mock (m10-m12), unit | closes and says so; answered once; can be given again |
 | **new** Background work and the reply after it, also over a break | mock (m13) | passes |
 | **new** Account switch: from, to, why, what became of the broken-off step | mock (m14), pictures | passes |
 | **new** 600 steps, an answer coming in five times a second while reading further up | mock (m15-m18) | what is read moves by at most 1 px; no measurement of dropped frames |
 | **new** Older pages that come at once fill the screen | mock (m19) | passes. It also passed before the change made for it, so the fault it is meant for was never seen |
-| Question from Claude | real PC side | shown; answering it there was not tried since the cards came |
+| Question from Claude | real PC side | shown, and answered from the phone |
 | Attachment | mock (g1, 300 kB byte for byte), real PC side (through Android's file picker) | arrives whole |
 | Account and model of a chat | mock (e3) | passes |
 | New chat: folder, account, model | mock (f1), real PC side | starts in that folder, on that account and model |
@@ -59,7 +61,7 @@ Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC
 
 ## Not checked
 
-- **Steps, cards and background work against the real PC side.** They ran only against the mock host.
+- **Against the real PC side:** plans, a denied permission, background work, and a permission with `full` (it is on another branch). They ran only against the mock host.
 - **A real phone**, and any Android version but 16. The app says it runs from Android 9 (API 28) on.
 - **A working connection over HTTPS and WSS.** Every connection that worked was plain HTTP to 127.0.0.1 in the debug app. HTTPS was only seen refusing.
 - Mobile data, a change from Wi-Fi to mobile data, and the battery's sleep.

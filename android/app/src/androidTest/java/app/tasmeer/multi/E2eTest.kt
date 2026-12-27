@@ -220,6 +220,7 @@ class E2eTest {
 
     @Test fun e2_allowFromThePhone() {
         fresh(); open("Clean up the build folder"); see("rm -r build/old")
+        until("the card takes a press") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         tag("allow").performClick(); see("Allowed from the phone")
     }
 

@@ -2,6 +2,7 @@ package app.tasmeer.multi
 
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -77,7 +78,9 @@ class ActivityUiTest {
     /** Older pages come only while the top is near, so it keeps going up. */
     private fun allPages() { until("every page is here", 30_000) { (repo.open.value?.more == false).also { if (!it) tag("messages").performTouchInput { swipeDown(durationMillis = 200) } } }; ui.waitForIdle() }
     private fun openLive() = open("An answer under way", "claude:live")
-    private fun ask(kind: String) { openLive(); act("ask", "kind" to kind); seeTag("ask") }
+    private fun ask(kind: String) { openLive(); act("ask", "kind" to kind); ready() }
+    /** A card takes no press in its first moment. */
+    private fun ready() { seeTag("ask"); until("the buttons work") { ui.onAllNodes(hasTestTag("deny") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() } }
 
     // ---- steps ----
 
@@ -141,8 +144,9 @@ class ActivityUiTest {
         tag("why").performTextInput("Not that folder"); tag("deny").performScrollTo().performClick()
         until("the PC has it") { answered().size == 1 }; assertEquals("deny", answered()[0].getString("decision")); assertEquals("Not that folder", answered()[0].getString("message"))
         act("ask", "kind" to "missing"); see(s(R.string.permission_missing, 1234)); tag("allow").assertIsNotEnabled()
-        act("ask", "kind" to "edit"); see("C:/Windows/System32/drivers/etc/hosts"); see(s(R.string.permission_outside)); see("127.0.0.1 localhost shop.test"); see("replace_all")
-        act("ask", "kind" to "site"); see("wants to use example.com"); until("a short one is whole") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        act("ask", "kind" to "edit"); see("C:/Windows/System32/drivers/etc/hosts"); see(s(R.string.permission_outside)); see("127.0.0.1 localhost shop.test"); see("replace_all"); see(s(R.string.permission_changes))
+        act("ask", "kind" to "write"); see(s(R.string.permission_replaces)); see("the old notes")
+        act("ask", "kind" to "site"); see("wants to use example.com"); see(s(R.string.permission_old)); until("a short one is whole") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun m08_questions() {
@@ -151,7 +155,7 @@ class ActivityUiTest {
         tag("allow").assertIsNotEnabled()
         ui.onNodeWithText("src").performScrollTo().performClick().assertIsOn(); ui.onNodeWithText("docs").performScrollTo().performClick(); ui.onNodeWithText("test").assertIsOff()
         tag("own:1").performScrollTo().performTextInput("and tools"); tag("own:0").performScrollTo().performTextInput("the one we have")
-        ui.activityRule.scenario.recreate(); seeTag("ask") // a turned phone loses nothing
+        ui.activityRule.scenario.recreate(); ready() // a turned phone loses nothing
         tag("allow").performScrollTo().assertIsEnabled().performClick(); until("the PC has it") { answered().size == 1 }
         assertEquals("""{"Which runner should stay?":"the one we have","Which folders?":["src","docs","and tools"]}""", answered()[0].getJSONObject("answers").toString())
         until("it is in the history, once") { count("Which folders?") == 1 && count("src, docs, and tools") == 1 }
@@ -161,7 +165,7 @@ class ActivityUiTest {
         ask("plan"); assertEquals("the open one of the history is this card", 1, count("Run it 200 times"))
         tag("why").performScrollTo().performTextInput("Only 20 times"); tag("deny").performScrollTo().performClick()
         until("the PC has it") { answered().size == 1 }; assertEquals("Only 20 times", answered()[0].getString("message")); see(s(R.string.plan_rejected))
-        act("ask", "kind" to "plan"); seeTag("ask"); tag("allow").performScrollTo().performClick(); see(s(R.string.plan_approved)); assertEquals(2, answered().size)
+        act("ask", "kind" to "plan"); ready(); tag("allow").performScrollTo().performClick(); see(s(R.string.plan_approved)); assertEquals(2, answered().size)
     }
 
     @Test fun m10_answeredOnThePc() {
@@ -183,7 +187,7 @@ class ActivityUiTest {
         until("the card is still there") { tags("allow") == 1 }; tag("allow").performClick(); until("now it is there") { answered().size == 1 }
         until("closed") { tags("ask") == 0 }
         // the PC took it, and only its word about that was lost
-        act("ask", "kind" to "short"); seeTag("allow"); ctl("/next?do=lose-answer"); tag("allow").performClick(); until("it was cut") { repo.link.value !is LinkState.Online }; online()
+        act("ask", "kind" to "short"); ready(); ctl("/next?do=lose-answer"); tag("allow").performClick(); until("it was cut") { repo.link.value !is LinkState.Online }; online()
         until("closed after the reconnect") { tags("ask") == 0 }; assertEquals(2, answered().size); assertEquals("nobody claims the PC did it", 0, count(s(R.string.closed_elsewhere, "Bash")))
     }
 
@@ -247,12 +251,26 @@ class ActivityUiTest {
         try {
             ui.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             until("it lies on its side") { ui.activity.resources.configuration.run { screenWidthDp > screenHeightDp } }
-            openLive(); act("task"); act("task", "id" to "b2"); act("ask", "kind" to "short"); seeTag("ask"); ui.waitForIdle(); tag("allow").assertIsNotEnabled()
+            openLive(); act("task"); act("task", "id" to "b2"); act("ask", "kind" to "short"); ready(); ui.waitForIdle(); tag("allow").assertIsNotEnabled()
             fun can() = ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
             until("allowed once it was in sight") { can().also { if (!it) tag("messages").performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f, durationMillis = 400) } } }
             assertTrue("the command is on the screen", count("npm test") > 0); assertEquals(0, answered().size)
             tag("allow").performScrollTo().performClick(); until("the PC has it") { answered().size == 1 }
         } finally { ui.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+
+    @Test fun m21_aTapInTheFirstMomentAllowsNothing() {
+        openLive(); act("ask", "kind" to "short"); seeTag("allow")
+        tag("allow").assertIsNotEnabled().performClick(); tag("deny").assertIsNotEnabled().performClick()
+        ready(); Thread.sleep(300); assertEquals(0, answered().size)
+        tag("allow").assertIsEnabled().performClick(); until("the PC has it") { answered().size == 1 }
+    }
+
+    @Test fun m22_aLongCommandOnTheFullScreen() {
+        ask("long"); tag("big").performScrollTo().performClick(); seeTag("whole"); assertEquals("not read yet", 0, ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().size)
+        // not by a fling: at the end its glow runs on the test's clock and the test never comes to rest
+        tag("whole").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 100_000f) }; ui.waitForIdle(); ui.onNodeWithContentDescription(s(R.string.close)).performClick()
+        until("closed") { tags("whole") == 0 }; tag("allow").performScrollTo().assertIsEnabled()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onRoot0() = onNode(androidx.compose.ui.test.isRoot())

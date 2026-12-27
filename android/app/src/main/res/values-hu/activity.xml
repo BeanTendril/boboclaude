@@ -63,7 +63,10 @@
     <string name="permission_empty">Részletek nélkül hívja meg.</string>
     <string name="permission_file">Fájl</string>
     <string name="permission_new">Új fájlt hoz létre.</string>
-    <string name="permission_replaces">A fájl létezik, és módosul.</string>
+    <string name="permission_changes">A fájl létezik, és módosul.</string>
+    <string name="permission_replaces">Ez a fájl már létezik, és teljesen lecserélődik.</string>
+    <string name="permission_big">Teljes képernyőn</string>
+    <string name="permission_old">Régebbi Tasmeer Multi küldte a gépedről. Lehet, hogy rövidítve van.</string>
     <string name="permission_outside">Ez a csevegés mappáján kívül van.</string>
     <string name="permission_hidden">A fájl régi tartalma nem látható.</string>
     <string name="permission_read_on">Előbb nézd végig az egészet. Utána engedélyezheted.</string>

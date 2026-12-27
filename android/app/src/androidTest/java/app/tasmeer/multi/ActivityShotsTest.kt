@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -57,7 +59,7 @@ class ActivityShotsTest {
         ui.onNodeWithTag("back").performClick(); ui.waitUntil(10_000) { repo.open.value == null }
         open("claude:live")
         act("start&kind=test&detail=node+--test+test/upload.test.js&name=Bash"); act("task"); act("task&id=b2&title=npm+run+lint&state=error"); shot("live"); act("end")
-        for (kind in listOf("short", "long", "cut", "edit", "question", "plan")) { ui.onNodeWithTag("messages").performScrollToIndex(0); act("ask&kind=$kind"); seeTag("ask"); shot(kind); if (kind == "question" || look == "large" || look == "landscape") { ui.onNodeWithTag("messages").performTouchInput { swipeDown(durationMillis = 300) }; shot("$kind-up") }; act("pc-answers") }
+        for (kind in listOf("short", "long", "cut", "edit", "write", "question", "plan")) { ui.onNodeWithTag("messages").performScrollToIndex(0); act("ask&kind=$kind"); seeTag("ask"); Thread.sleep(800); shot(kind); if (kind == "long") { ui.onNodeWithTag("big").performScrollTo().performClick(); seeTag("whole"); shot("long-full"); ui.onNodeWithContentDescription(ui.activity.getString(R.string.close)).performClick() }; if (kind == "question" || look == "large" || look == "landscape") { ui.onNodeWithTag("messages").performTouchInput { swipeDown(durationMillis = 300) }; shot("$kind-up") }; act("pc-answers") }
         ui.onNodeWithTag("messages").performScrollToIndex(0); shot("closed"); act("finish")
     }
 }

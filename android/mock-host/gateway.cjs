@@ -8,7 +8,7 @@ const { makePc, until } = require(path.join(path.resolve(process.argv[2] || path
 const shot = (n) => { const to = path.join(__dirname, 'shots'); require('fs').mkdirSync(to, { recursive: true }); adb('shell', 'screencap -p /sdcard/s.png'); adb('pull', '/sdcard/s.png', path.join(to, n + '.png')); };
 const ok = (s) => console.log('ok   ' + s);
 (async () => {
-  const pc = makePc({ env: { TM_FAKE_STEP_MS: '40000' } });
+  const pc = makePc({ env: { TM_FAKE_STEP_MS: '60000' } });
   const idle = () => { const x = screen(); return x && !/(text|desc)="Stop"/.test(x); };
   try {
     const shed = pc.chat('shop', [['Plan the shed', 'Base, frame, roof.'], ['And the door?', 'Last.']]); pc.chat('long', Array.from({ length: 130 }, (_x, i) => ['question ' + i, 'answer ' + i])); const said = (t) => pc.userTexts(shed).filter((x) => x === t).length;
@@ -17,13 +17,13 @@ const ok = (s) => console.log('ok   ' + s);
     await tap('Plan the shed'); await see('Base, frame, roof.'); await see('Last.'); ok('list, chat with its history');
     await say('And paint'); await see('ANSWER And paint'); assert.equal(said('And paint'), 1); ok('sent once, answered');
     await say('PERMIT.[PERM]'); await tap('Allow'); await see('PERM allow'); ok('allowed from the phone');
-    await say('[ASK]'); await see('Pick one'); await tap('Stop'); await see('Attach'); await until(async () => !/text="Stop"|desc="Stop"/.test(screen()), 15000, 'the stop'); ok('a question is shown; stopped from the phone');
+    await say('[ASK]'); await see('Pick one'); await tap('Stop'); await see('Attach'); await until(async () => !/text="Stop"|desc="Stop"/.test(screen()), 15000, 'the stop'); ok('a question is shown; stopped from the phone'); await say('[ASK].again'); await see('Pick one'); await tap('Blue'); await tap('Send the answer'); await see(/PICKED .*Blue/); ok('a question answered from the phone');
     await say('[STEP].cut'); await see('running'); await say('meanwhile'); await see('You: meanwhile'); ok('a running step is shown, and a message sent into the reply stays to be seen');
     // Dec 27, 2026: the gateway sends no `queue` event for a message sent into a reply, so the phone learns that it waits only when it opens the chat again
     await tap('Back'); await tap('Plan the shed'); await tap('Take back'); await until(() => !/Take back/.test(screen()), 8000, 'the take back'); await tap('Stop'); await until(idle, 8000, 'the stop'); await wait(3000);
     assert(!/meanwhile|STEP DONE/.test(JSON.stringify(pc.linesOf(shed)))); ok('taken back, and stopped in the middle of an answer: neither reached the chat');
     await tap('Send'); await see('ANSWER meanwhile'); ok('its text was back in the box and could be sent after all');
-    await say('[STEP].long'); await see('Stop'); await say('in between'); await see('STEP DONE, in between', 60e3); assert.equal(JSON.stringify(pc.linesOf(shed)).split('in between').length > 1, true); ok('a message while it works is read in the same answer');
+    await say('[STEP].long'); await see('Stop'); await say('in between'); await see('STEP DONE, in between', 90e3); assert.equal(JSON.stringify(pc.linesOf(shed)).split('in between').length > 1, true); ok('a message while it works is read in the same answer');
     const NOTE = 'made-up file from the phone\n'; adb('shell', `mkdir -p /sdcard/Download && printf '${NOTE.trim()}\\n' > /sdcard/Download/tm-note.txt`); await tap('Attach'); await tap('Files'); await tap('Show roots'); await tap('Downloads'); await tap(/^tm-note\.txt$/); await see('Remove tm-note.txt'); await say('with a file'); await see('ANSWER with a file');
     const at = /- ([^\n]*tm-note[^\n]*)/.exec(pc.userTexts(shed).at(-1)); assert(at, 'the message names the file'); assert.equal(require('fs').readFileSync(at[1].trim(), 'utf8'), NOTE); ok("a file picked in the phone's own picker arrives whole");
     await see('Attach'); await pc.host.do('quit').catch(() => {}); await pc.host.gone(); await see('cannot be reached'); await say('while away'); await see('Goes out when'); assert.equal(said('while away'), 0);

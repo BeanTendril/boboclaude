@@ -63,7 +63,10 @@
     <string name="permission_empty">It is called without any details.</string>
     <string name="permission_file">File</string>
     <string name="permission_new">It makes a new file.</string>
-    <string name="permission_replaces">The file exists and is changed.</string>
+    <string name="permission_changes">The file exists and is changed.</string>
+    <string name="permission_replaces">This file exists. All of it is replaced.</string>
+    <string name="permission_big">Show on the full screen</string>
+    <string name="permission_old">An older Tasmeer Multi on your PC sent this. It may be shortened.</string>
     <string name="permission_outside">This is outside the folder of the chat.</string>
     <string name="permission_hidden">The old content of this file is not shown.</string>
     <string name="permission_read_on">Look through all of it first. Then you can allow it.</string>
