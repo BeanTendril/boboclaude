@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.RangeSlider
@@ -82,7 +84,7 @@ fun described(v: Visual, shown: List<List<IndexedValue<Point>>>?, most: Int = 40
         values = if (all == 0) f.nodes.take(most).map { it.label } else f.edges.take(most).map { e -> stringResource(R.string.flow_step, names.getValue(e.from), names.getValue(e.to)) + if (e.label.isEmpty()) "" else " (${e.label})" }
     }
     val rest = if (all > most) pluralStringResource(R.plurals.more_values, all - most, all - most) else null
-    return (listOf(kind, v.title, v.summary) + values + listOfNotNull(rest)).filter { it.isNotEmpty() }.joinToString(". ")
+    return (listOf(kind, v.title, v.summary) + values + listOfNotNull(rest)).filter { it.isNotEmpty() }.joinToString(". ") { it.trimEnd('.') }
 }
 
 /** The question for a picked value, in the words of the file or in ours. */
@@ -100,13 +102,13 @@ private fun Visual.valid(p: Pick?, shown: List<List<IndexedValue<Point>>>) = p?.
 fun ChartBody(v: Visual, state: MutableState<Choice>, chart: Modifier, zoom: Zoom?, onAsk: ((String) -> Unit)?) {
     val c = v.chart!!; var choice by state; val shown = remember(v, choice.tags, choice.ends) { v.shown(choice) }; val pick = v.valid(choice.pick, shown)
     val words = described(v, shown)
-    if (c.yLabel.isNotEmpty() || c.unit.isNotEmpty()) Text(if (c.unit.isEmpty()) c.yLabel else if (c.yLabel.isEmpty()) c.unit else "${c.yLabel} (${c.unit})", color = tm.fg2, style = Type.meta)
+    val top = if (c.unit.isEmpty()) c.yLabel else if (c.yLabel.isEmpty()) c.unit else "${c.yLabel} (${c.unit})"
+    if (top.isNotEmpty() || zoom != null) Row(verticalAlignment = Alignment.CenterVertically) { Text(top, Modifier.weight(1f), color = tm.fg2, style = Type.meta); if (zoom != null) ZoomButtons(zoom) }
     val slices = if (c.kind == Kind.pie) remember(shown) { slices(shown[0], c.series[0].points.size) } else emptyList()
     Box(chart, contentAlignment = Alignment.Center) {
         if (shown.all { it.isEmpty() } || (c.kind == Kind.pie && slices.isEmpty())) Text(stringResource(R.string.nothing_matches), color = tm.fg2, style = Type.control)
         else {
             ChartView(c, shown, pick, { choice = choice.copy(pick = it) }, Modifier.fillMaxSize().testTag("chart").semantics { contentDescription = words; role = Role.Image }, zoom)
-            if (zoom != null) ZoomButtons(zoom, Modifier.align(Alignment.TopEnd))
         }
     }
     if (c.xLabel.isNotEmpty() && c.kind != Kind.pie) Text(c.xLabel, Modifier.fillMaxWidth(), color = tm.fg2, style = Type.meta, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -130,6 +132,7 @@ private fun Legend(c: Chart, slices: List<Slice>) {
 @Composable
 private fun LegendItem(text: String, l: Look, kind: Kind) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Key(l, kind); Text(text, color = tm.fg2, style = Type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun Controls(v: Visual, choice: Choice, onChange: (Choice) -> Unit) {
     if (v.controls.isEmpty()) return
@@ -139,7 +142,7 @@ private fun Controls(v: Visual, choice: Choice, onChange: (Choice) -> Unit) {
             when (k) {
                 is Filter -> {
                     val name = k.label.ifEmpty { k.tag }; val tags = remember(v, k) { v.tagsOf(k) }
-                    Text(name, color = tm.fg2, style = Type.meta)
+                    Text(name, Modifier.padding(bottom = 6.dp), color = tm.fg2, style = Type.meta)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { Chip(stringResource(R.string.filter_all), name, i !in choice.tags) { onChange(choice.copy(tags = choice.tags - i)) } }
                         items(tags) { t -> Chip(t, name, choice.tags[i] == t) { onChange(choice.copy(tags = choice.tags + (i to t))) } }
@@ -159,7 +162,8 @@ private fun Controls(v: Visual, choice: Choice, onChange: (Choice) -> Unit) {
                             axis.share(now[0]).coerceIn(0f, 1f)..axis.share(now[1]).coerceIn(0f, 1f),
                             { r -> onChange(choice.copy(ends = if (r.start <= 0f && r.endInclusive >= 1f) choice.ends - i else choice.ends + (i to listOf(at(r.start), at(r.endInclusive))))) },
                             Modifier.testTag("range-$i").semantics { contentDescription = "$name: $from - $to" },
-                            colors = SliderDefaults.colors(thumbColor = tm.fg, activeTrackColor = tm.fg, inactiveTrackColor = tm.line2),
+                            startThumb = { Thumb() }, endThumb = { Thumb() },
+                            track = { SliderDefaults.Track(it, Modifier.height(4.dp), colors = SliderDefaults.colors(activeTrackColor = tm.fg, inactiveTrackColor = tm.line2), drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
                         )
                     }
                 }
@@ -168,6 +172,8 @@ private fun Controls(v: Visual, choice: Choice, onChange: (Choice) -> Unit) {
         if (!choice.all) QuietButton(stringResource(R.string.show_all), Modifier.padding(top = 4.dp).testTag("show-all")) { onChange(Choice(pick = choice.pick)) }
     }
 }
+
+@Composable private fun Thumb() = Box(Modifier.size(20.dp).background(tm.fg, CircleShape))
 
 @Composable
 private fun Chip(text: String, group: String, on: Boolean, onClick: () -> Unit) {
@@ -212,7 +218,7 @@ fun VisualScreen(v: Visual, state: MutableState<Choice>, onAsk: ((String) -> Uni
         bar()
     }
     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-        if (table) Values(v, state.value) { state.value = state.value.copy(pick = it); table = false }
+        if (table) Values(v, state.value) { state.value = state.value.copy(pick = it); table = false; zoom.by(0f) }
         else if (v.flow != null) {
             val words = described(v, null)
             FlowView(v.flow, null, Modifier.fillMaxSize().padding(8.dp).semantics { contentDescription = words; role = Role.Image }, zoom); ZoomButtons(zoom, Modifier.align(Alignment.TopEnd))

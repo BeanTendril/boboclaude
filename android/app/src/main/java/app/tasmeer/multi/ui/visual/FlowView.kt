@@ -38,21 +38,23 @@ import kotlin.math.sin
 @Composable
 fun FlowView(f: Flow, height: Dp?, modifier: Modifier = Modifier, zoom: Zoom? = null) {
     val c = tm; val d = LocalDensity.current; val text = rememberTextMeasurer(0)
-    val drawn = remember(f, c, d) {
+    val both = remember(f, c, d) {
         fun px(dp: Float) = dp * d.density
         val words = f.nodes.associateWith { n -> text.measure(n.label, Type.control.copy(color = c.fg, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = px(if (n.shape == Shape.diamond) 140f else 180f).toInt())) }
         val notes = f.edges.associateWith { e -> text.measure(e.label, Type.meta.copy(color = c.fg2, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = px(140f).toInt())) }
-        val plan = FlowLayout.plan(f, { n ->
+        fun plan(f: Flow) = FlowLayout.plan(f, { n ->
             val t = words.getValue(n).size; val w = t.width + px(28f); val h = t.height + px(20f)
             // the words of a diamond have to fit in its middle
             if (n.shape == Shape.diamond) t.width * 1.45f + px(36f) to t.height * 1.9f + px(26f) else maxOf(w, px(64f)) to maxOf(h, px(40f))
         }, { e -> if (e.label.isEmpty()) 0f to 0f else notes.getValue(e).size.run { this.width.toFloat() to this.height.toFloat() } }, px(20f), px(34f))
-        Drawn(plan, words, notes)
+        listOfNotNull(f, if (f.leftToRight) Flow(false, f.nodes, f.edges) else null).map { Drawn(plan(it), words, notes) }
     }
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val pad = with(d) { 4.dp.toPx() }; val w = constraints.maxWidth.toFloat()
         val most = if (height == null) constraints.maxHeight.toFloat() else with(d) { height.toPx() }
-        val fit = minOf(1f, w / (drawn.plan.w + pad * 2), most / (drawn.plan.h + pad * 2))
+        fun fit(x: Drawn) = minOf(1f, w / (x.plan.w + pad * 2), most / (x.plan.h + pad * 2))
+        // from left to right as asked, but on a narrow screen that can be too small to read: then from top to bottom, where that is larger
+        val drawn = both[0].takeIf { fit(it) >= .7f } ?: both.maxBy { fit(it) }; val fit = fit(drawn)
         val h = if (height == null) most else (drawn.plan.h + pad * 2) * fit
         val room = Size(w, h); zoom?.frame = room
         Canvas((if (height == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(with(d) { h.toDp() })).then(if (zoom != null) Modifier.zooming(zoom) else Modifier)) {

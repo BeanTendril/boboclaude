@@ -126,6 +126,10 @@ class VisualTest {
         val p = plan(f)
         assertEquals(f.nodes.size, p.nodes.size); assertEquals(f.edges.size, p.ways.size)
         for (n in p.nodes) assertTrue("inside", n.x - n.w / 2 >= -0.5f && n.y - n.h / 2 >= -0.5f && n.x + n.w / 2 <= p.w + 0.5f && n.y + n.h / 2 <= p.h + 0.5f)
+        for (w in p.ways) if (w.edge.label.isNotEmpty()) { // its words are whole, and those of a loop lie on no neighbour
+            val half = w.edge.label.length * 4f; val (x, y) = w.labelAt; assertTrue("words of ${w.edge.label}", x - half >= -0.5f && x + half <= p.w + 0.5f && y >= 7.5f && y + 7.5f <= p.h)
+            if (w.edge.from == w.edge.to) for (n in p.nodes) assertTrue("a loop on ${n.node.id}", kotlin.math.abs(x - n.x) >= half + n.w / 2 - 0.5f || kotlin.math.abs(y - n.y) >= 8 + n.h / 2 - 0.5f)
+        }
         for ((i, a) in p.nodes.withIndex()) for (b in p.nodes.drop(i + 1)) assertTrue("${a.node.id} and ${b.node.id} lie on each other", kotlin.math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.5f || kotlin.math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 0.5f)
         assertTrue(p.ways.all { w -> w.points.size >= 2 && w.points.all { it.first.isFinite() && it.second.isFinite() } })
     }
@@ -135,6 +139,7 @@ class VisualTest {
         val at = plan(f).nodes.associate { it.node.id to it.y }
         assertTrue("down the page, and the way back does not turn it over", at["change"]!! < at["tests"]!! && at["tests"]!! < at["ok"]!! && at["ok"]!! < at["look"]!! && at["look"]!! < at["out"]!!)
         val lr = plan(Flow(true, f.nodes, f.edges)).nodes.associate { it.node.id to it.x }; assertTrue(lr["change"]!! < lr["out"]!!)
+        val abc = listOf("a", "b", "c").map { Node(it, it, Shape.box) }; for (lr in listOf(true, false)) sound(Flow(lr, abc, listOf(Edge("a", "b", "a rather long word on an arrow"), Edge("a", "c", ""), Edge("b", "b", "once more, please"), Edge("c", "c", "again"))))
         sound(Flow(false, f.nodes, f.edges + Edge("ok", "ok", "again") + Edge("ok", "look", "twice")))
         val n = List(200) { Node("$it", "node $it", Shape.box) }; val r = java.util.Random(1)
         sound(Flow(false, n, List(199) { Edge("$it", "${it + 1}", "") } + List(201) { Edge("0", "199", "") })) // one long chain, passed by 201 arrows

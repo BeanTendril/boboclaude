@@ -109,7 +109,8 @@ private class Plot(val v: Chart, val shown: List<List<IndexedValue<Point>>>, val
             val first = ((area.left - left0) / band).toInt().coerceIn(0, places.size); val last = ((area.right - left0) / band).toInt().coerceIn(0, places.size - 1)
             val seen = places.keys.toList().let { if (it.isEmpty()) it else it.subList(first.coerceAtMost(it.size), last + 1) }
             val widest = seen.take(60).maxOfOrNull { p.write(words(it)).size.width } ?: 0
-            val every = kotlin.math.ceil((minOf(widest.toFloat(), p.px(96f)) + p.px(8f)) / band).toInt().coerceAtLeast(1)
+            // a name cut short says more than a bar with no name
+            val every = if (r == XType.category && band >= p.px(44f) * p.d.fontScale) 1 else kotlin.math.ceil((minOf(widest.toFloat(), p.px(96f)) + p.px(8f)) / band).toInt().coerceAtLeast(1)
             xTicks = seen.mapIndexedNotNull { i, a -> (first + i).takeIf { it % every == 0 }?.let { mid(it) to p.write(words(a), (band * every - p.px(6f)).toInt()) } }
         } else {
             val lo = all.minOfOrNull { it.at } ?: 0.0; val hi = all.maxOfOrNull { it.at } ?: 1.0
@@ -148,7 +149,7 @@ private class Plot(val v: Chart, val shown: List<List<IndexedValue<Point>>>, val
             Kind.bar -> {
                 inside.forEach { drawBody(l, body(it.bar!!), p.c.bg) }
                 // a number on its bar where all of them have room
-                if (spots.size <= 12) for (b in inside) { val t = p.write(p.say.number(v.series[b.pick.series].points[b.pick.point].y)); if (t.size.width <= b.bar!!.width + 6.dp.toPx() && b.at.y <= base && b.bar.top - t.size.height > area.top - 6.dp.toPx()) drawText(t, topLeft = Offset(b.at.x - t.size.width / 2, b.bar.top - t.size.height - 1.dp.toPx())) }
+                if (spots.size <= 12) for (b in inside) { val t = p.write(p.say.number(v.series[b.pick.series].points[b.pick.point].y)); val y = if (b.at.y > base) b.bar!!.bottom + 1.dp.toPx() else b.bar!!.top - t.size.height - 1.dp.toPx(); if (t.size.width <= b.bar.width + 6.dp.toPx() && y > area.top - 7.dp.toPx() && y + t.size.height <= area.bottom + 1) drawText(t, topLeft = Offset(b.at.x - t.size.width / 2, y)) }
             }
             Kind.scatter -> { val many = spots.size > 400; for (b in inside) drawMark(l, b.at, (if (many) 3f else 4.5f).dp.toPx(), p.c.bg, ring = !many) }
             else -> {
