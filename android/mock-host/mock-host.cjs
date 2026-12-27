@@ -1,7 +1,7 @@
 // A pretend PC for the Android app (Dec 26, 2026): the mobile gateway of docs/mobile-protocol.md with made-up chats, and ways to
 // misbehave. Pairing and proof are the PC's real server/auth.js, on a folder of its own in the temp directory.
 //   node mock-host.cjs [--port 7899] [--speed 1]     the contract on --port, the control on the port after it, both on 127.0.0.1
-// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key | /stats | /reset
+// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key|steer | /stats | /reset
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth } = require('../../server/auth.js');
@@ -49,6 +49,7 @@ async function run(c, m) { // one answer, streamed
   const words = ('Here is the answer to "' + m.text.slice(0, 60) + '". It comes **word by word**, as it does from the PC, and it ends with `done`.\n\n```js\nconsole.log("done");\n```').split(/(?<= )/);
   l.phase = 'writing';
   for (const w of words) { if (me.stopped) break; l.text += w; live(c.key, l); await wait(60 * slow); }
+  for (const x of me.into || []) push(c.key, { id: id('u'), at: Date.now(), type: 'user', text: x.text, files: [], clientId: x.clientId });
   if (l.text) push(c.key, { id: id('a'), at: Date.now(), type: 'assistant', text: l.text });
   if (me.stopped) push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: 'Stopped' });
   running.delete(c.key); live(c.key, null); touch(c, { state: 'idle', updatedAt: Date.now(), unread: ![...conns].some((x) => x.open === c.key) });
@@ -56,6 +57,7 @@ async function run(c, m) { // one answer, streamed
 }
 function start(c, m) {
   if (!running.has(c.key)) { run(c, m); return { status: 'sent', key: c.key }; }
+  if (take('steer')) { (running.get(c.key).into ||= []).push(m); return { status: 'sent-in', key: c.key }; } // Claude reads it in this answer; until then nothing says so
   (queues[c.key] ||= []).push({ id: id('q'), text: m.text, at: Date.now(), by: 'phone', m }); queueEv(c.key); return { status: 'queued', key: c.key };
 }
 const filesOf = (a) => (a.attachments || []).map((x) => { const u = uploads.get(typeof x === 'string' ? x : x?.id); if (!u) throw new No('not-found', 'The upload is gone'); return { id: x.id || x, name: u.name, mime: u.mime, size: u.bytes.length, kind: u.mime.startsWith('image/') ? 'image' : 'other' }; });

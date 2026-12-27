@@ -181,7 +181,7 @@ private fun lines(open: OpenChat, mine: List<Outgoing>, echoes: List<Echo>, acco
         else out += Line("i:" + item.id, item::class.java.name) { ItemView(item, actions) }
         i++
     }
-    for (e in echoes) out += Line("e:" + e.message.clientId, "user") { UserBubble(e.message.text, e.at) { Names(e.message.files) } }
+    for (e in echoes) if (open.queue.none { it.text.trim() == e.message.text.trim() }) out += Line("e:" + e.message.clientId, "user") { UserBubble(e.message.text, e.at) { Names(e.message.files) } }
     answer("live", Merge.liveText(open))
     open.live?.let { l ->
         out += Line("live", "live") { LiveEntry(l, accounts.find { it.id == l.accountId }, actions) }

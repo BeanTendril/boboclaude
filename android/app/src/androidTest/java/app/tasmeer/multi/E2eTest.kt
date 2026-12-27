@@ -203,6 +203,16 @@ class E2eTest {
         tag("message").performTextReplacement("")
     }
 
+    @Test fun e1_sentIntoTheRunningReply() {
+        fresh(); open("A quiet chat"); ctl("/next?do=slow"); send("First")
+        until("it runs") { repo.open.value?.live != null }
+        ctl("/next?do=steer"); send("Into it"); until("it has left") { repo.outbox.value.isEmpty() }; ui.waitForIdle()
+        assertTrue("still running", repo.open.value?.live != null); assertEquals(0, mine("Into it"))
+        ui.onNodeWithText("Into it").assertExists() // not read yet, and still to be seen
+        until("the end", 40_000) { repo.open.value?.live == null && mine("Into it") == 1 }; ui.waitForIdle()
+        ui.onNodeWithText("Into it").assertExists() // once: two would throw
+    }
+
     @Test fun e2_allowFromThePhone() {
         fresh(); open("Clean up the build folder"); see("rm -r build/old")
         tag("allow").performClick(); see("Allowed from the phone")

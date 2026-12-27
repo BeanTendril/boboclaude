@@ -39,7 +39,7 @@ import kotlinx.serialization.json.putJsonArray
 /** Said once at the bottom of the screen. */
 enum class Notice { NoPreview, Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc }
 
-/** Sent, and not yet in the chat the PC shows: keeps the bubble on the screen for that moment. */
+/** Sent, and not yet in the chat the PC shows: keeps the bubble on the screen until then. A message sent into a running reply is read only after its step. */
 data class Echo(val key: String, val message: Outgoing, val known: Set<String>, val at: Long)
 
 /** What stands in a message box. [rev] grows only when the text comes from somewhere else than the keyboard. */
@@ -288,7 +288,7 @@ class Repo(private val context: Context) {
         val users = o.items.filterIsInstance<UserItem>()
         val old = System.currentTimeMillis() - 60_000
         _echoes.update { l ->
-            l.filterNot { e -> e.at < old || (e.key == o.key && users.any { it.clientId == e.message.clientId || (it.clientId == null && it.id !in e.known && it.text.trim() == e.message.text.trim()) }) }
+            l.filterNot { e -> (e.at < old && !(e.key == o.key && o.live != null)) || (e.key == o.key && users.any { it.clientId == e.message.clientId || (it.clientId == null && it.id !in e.known && it.text.trim() == e.message.text.trim()) }) }
         }
     }
 
@@ -418,6 +418,7 @@ class Repo(private val context: Context) {
             val v = ask("unqueue") { put("key", key); put("id", q.id) } as? JsonObject
             if ((v?.get("removed") as? JsonPrimitive)?.contentOrNull == "true") {
                 mine(key) { it.copy(queue = it.queue.filter { x -> x.id != q.id }) }
+                _echoes.update { l -> l.filterNot { it.key == key && it.message.text.trim() == q.text.trim() } }
                 giveBack(key, q.text)
             } else _notices.emit(Notice.KeptOnPc)
         }
@@ -461,7 +462,7 @@ class Repo(private val context: Context) {
     private fun arrived(o: Outgoing, r: SendResult) {
         val key = r.key ?: o.key
         val known = _open.value?.items.orEmpty().filterIsInstance<UserItem>().mapTo(HashSet()) { it.id }
-        if (r.status == "sent") _echoes.update { it + Echo(key, o, if (o.new != null) emptySet() else known, System.currentTimeMillis()) }
+        if (r.status != "queued") _echoes.update { it + Echo(key, o, if (o.new != null) emptySet() else known, System.currentTimeMillis()) }
         o.files.forEach { File(it.path).delete() }
         if (_open.value?.key == o.shownIn && o.new != null) { _open.value = OpenChat(key, loaded = false); scope.launch { load(key) } }
         settle()
