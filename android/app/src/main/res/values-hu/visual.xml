@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charts, pictures, files and pages (ui/visual, ui/artifacts, preview). -->
+<resources>
+    <string name="full_screen">Teljes képernyő</string>
+    <string name="zoom_in">Nagyobb</string>
+    <string name="zoom_out">Kisebb</string>
+    <string name="visual_not_drawn">Ez a rajz itt nem jeleníthető meg</string>
+    <string name="kind_bar">Oszlopdiagram</string>
+    <string name="kind_line">Vonaldiagram</string>
+    <string name="kind_area">Területdiagram</string>
+    <string name="kind_scatter">Pontdiagram</string>
+    <string name="kind_pie">Kördiagram</string>
+    <string name="kind_flow">Folyamatábra</string>
+    <string name="flow_step">%1$s, utána: %2$s</string>
+    <string name="nothing_matches">Ezekkel a szűrőkkel nincs találat</string>
+    <string name="series_n">%1$d. adatsor</string>
+    <string name="filter_all">Mind</string>
+    <string name="show_all">Mindent mutat</string>
+    <string name="value_before">Előző érték</string>
+    <string name="value_next">Következő érték</string>
+    <string name="the_value">az érték</string>
+    <string name="ask_about">Kérdezz erről</string>
+    <string name="ask_default">Mi áll emögött: {series}, {x} ({y})?</string>
+    <string name="show_values">Értékek listája</string>
+    <string name="show_drawing">Vissza a rajzhoz</string>
+    <string name="picture_named">Kép: %1$s</string>
+    <string name="file_coming">%1$s / %2$s</string>
+    <string name="file_cancel">Letöltés megszakítása</string>
+    <string name="file_loading">Betöltés...</string>
+    <string name="file_open_with">Megnyitás másik alkalmazással</string>
+    <string name="file_save">Mentés</string>
+    <string name="file_saved">Elmentve</string>
+    <string name="file_no_app">Ezen a telefonon nincs erre alkalmas alkalmazás</string>
+    <string name="file_not_shown">Ez a fájl itt nem jeleníthető meg.</string>
+    <string name="file_installer">Ez a fájl alkalmazást telepít, ezért innen nem nyílik meg. Ha kell, mentsd el.</string>
+    <string name="file_cut">Csak az eleje látszik. Az egészhez nyisd meg egy másik alkalmazással.</string>
+    <string name="page_note">Egy oldal a chatedből. Nem éri el az internetet, sem ezt az alkalmazást.</string>
+    <string name="page_no_wall">Ez a telefon nem tudja elzárni az oldalt az internettől, ezért itt nem jelenik meg.</string>
+    <string name="artifacts_chat">Fájlok ebből a chatből</string>
+    <string name="artifacts_refresh">Betöltés újra</string>
+    <string name="artifacts_none">Még egyik chat sem mutatott fájlt.</string>
+    <string name="artifacts_loading">Fájlok keresése a chatekben...</string>
+    <string name="artifact_chat">A chathez: %1$s</string>
+    <string name="notice_file_too_big">Ez a fájl nagyobb 50 MB-nál</string>
+    <plurals name="more_values">
+        <item quantity="one">és még %1$d érték</item>
+        <item quantity="other">és még %1$d érték</item>
+    </plurals>
+    <plurals name="others">
+        <item quantity="one">%1$d további</item>
+        <item quantity="other">%1$d további</item>
+    </plurals>
+</resources>

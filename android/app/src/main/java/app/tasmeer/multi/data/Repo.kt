@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import app.tasmeer.multi.BuildConfig
 import app.tasmeer.multi.core.*
+import app.tasmeer.multi.preview.Downloads
+import app.tasmeer.multi.preview.FileCache
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -37,7 +39,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Said once at the bottom of the screen. */
-enum class Notice { NoPreview, Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc }
+enum class Notice { NoPreview, Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc, FileTooBig }
 
 /** Sent, and not yet in the chat the PC shows: keeps the bubble on the screen until then. A message sent into a running reply is read only after its step. */
 data class Echo(val key: String, val message: Outgoing, val known: Set<String>, val at: Long)
@@ -174,7 +176,7 @@ class Repo(private val context: Context) {
     private fun clear() {
         _chats.value = null; _found.value = null; _accounts.value = emptyList(); _folders.value = emptyList(); _open.value = null
         _echoes.value = emptyList(); _moreChats.value = false
-        File(context.cacheDir, "files").deleteRecursively()
+        downloads.stop(); cache.clear()
     }
 
     /** null when it worked; else the word of the contract (wrong, expired, locked, busy, bad) or a [Problem]'s name. */
@@ -535,15 +537,23 @@ class Repo(private val context: Context) {
     /** Throws [CallError] or [NoAnswer]. */
     suspend fun artifacts(key: String?): List<Artifact> = withContext(thread) { Wire.decodeFromJsonElement<ArtifactsReply>(ask("artifacts") { key?.let { put("key", it) } }).artifacts }
 
-    /** One file of a chat, in the app's cache. Throws [CallError] or [NoAnswer]. */
-    suspend fun file(key: String, ref: FileRef): File = withContext(thread) {
-        // both ids come from the PC, so neither becomes part of a path as it is
-        val to = File(context.cacheDir, "files/" + UUID.nameUUIDFromBytes("$key\n${ref.id}\n${ref.size}".toByteArray()))
-        if (to.isFile) return@withContext to
-        val t = Wire.decodeFromJsonElement<FileTicket>(ask("file-ticket") { put("key", key); put("fileId", ref.id) })
-        net.download(_pc.value?.address ?: throw NoAnswer(), t.path, to)
+    private val cache = FileCache(File(context.cacheDir, "files"))
+    val downloads = Downloads(scope) { key, ref, progress ->
+        val pc = _pc.value ?: throw NoAnswer(); val to = cache.at(key, ref)
+        try {
+            if (ref.size > Net.MAX_FILE) throw CallError("too-big", "")
+            val t = Wire.decodeFromJsonElement<FileTicket>(ask("file-ticket") { put("key", key); put("fileId", ref.id) })
+            net.download(pc.address, t.path, to, progress)
+            cache.trim(to)
+        } catch (e: NoAnswer) { if (!to.isFile) throw e } // the copy from before, while the PC is away
+        finally { if (_pc.value?.device != pc.device) cache.clear() } // forgotten or removed meanwhile: what came last goes too
         to
     }
+
+    /** One file of a chat, in the app's cache. Throws [CallError] or [NoAnswer]. */
+    suspend fun file(key: String, ref: FileRef): File = withContext(thread) { cache.at(key, ref).takeIf { cache.fresh(it) } ?: downloads.get(key, ref) }
+
+    fun cancelFile(ref: FileRef) { scope.launch { downloads.cancel(ref.id) } }
 
     companion object {
         /** the draft of the chat that does not exist yet */

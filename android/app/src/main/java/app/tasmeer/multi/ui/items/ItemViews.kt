@@ -33,6 +33,8 @@ import app.tasmeer.multi.ui.visual.FileRefs
 import app.tasmeer.multi.ui.visual.FilesEntry
 import app.tasmeer.multi.ui.visual.VisualEntry
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
 /** What an entry may do. The entries get only this: none of them knows the network or the storage. */
@@ -41,12 +43,16 @@ interface ItemActions {
     fun answer(askId: String, allow: Boolean, answers: JsonObject? = null, message: String? = null)
     /** Loads one file of this chat into the app's cache. Throws CallError or NoAnswer. */
     suspend fun file(ref: FileRef): File
+    /** The files on their way: a file's id -> how many bytes are here. */
+    val loading: StateFlow<Map<String, Long>> get() = NOTHING_LOADS
+    fun cancel(ref: FileRef) {}
     /** The person tapped a file. */
     fun open(ref: FileRef)
     /** Puts words into the message box. Nothing is ever sent by an entry. */
     fun suggest(text: String)
     fun stop()
 }
+private val NOTHING_LOADS = MutableStateFlow(emptyMap<String, Long>())
 
 /**
  * The one place that says how each kind of entry looks. `when` is the registry: a new [Item] type does not compile until it has

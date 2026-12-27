@@ -59,7 +59,6 @@ import app.tasmeer.multi.core.Chat
 import app.tasmeer.multi.core.LinkState
 import app.tasmeer.multi.core.Outgoing
 import app.tasmeer.multi.data.Repo
-import app.tasmeer.multi.ui.artifacts.ARTIFACTS_READY
 
 @Composable
 fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSettings: () -> Unit, onArtifacts: () -> Unit) = Column(Modifier.fillMaxSize()) {
@@ -77,7 +76,7 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
         Spacer(Modifier.width(16.dp))
         Image(painterResource(R.drawable.brand), null, Modifier.size(26.dp))
         Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 12.dp).semantics { heading() }, color = tm.fg, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (ARTIFACTS_READY) IconAction(Icons.file, R.string.artifacts, onClick = onArtifacts)
+        IconAction(Icons.file, R.string.artifacts, Modifier.testTag("artifacts-all"), onClick = onArtifacts)
         if (accounts.isNotEmpty()) {
             val words = stringResource(R.string.accounts)
             // the account that answered last: most likely the one that answers next

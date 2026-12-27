@@ -97,16 +97,19 @@ class Net {
         }
     }
 
-    suspend fun download(address: String, path: String, to: File) = answering {
+    /** [progress] is told how many bytes are here. What was cancelled or broke off leaves nothing behind. */
+    suspend fun download(address: String, path: String, to: File, progress: (Long) -> Unit) = answering {
         ask(Request.Builder().url(address + ours(path)).build()) { r ->
             if (r.code != 200) throw CallError(if (r.code == 404) "not-found" else "failed", "HTTP ${r.code}")
-            to.parentFile?.mkdirs()
+            fun <T> disk(f: () -> T): T = try { f() } catch (_: IOException) { throw CallError("failed", "") } // a full phone is not a PC that is away
             val part = File(to.path + ".part")
-            part.outputStream().use { out ->
-                val from = r.body.byteStream(); val buf = ByteArray(64 * 1024); var n = 0L
-                while (true) { val k = from.read(buf); if (k < 0) break; n += k; if (n > MAX_FILE) { part.delete(); throw CallError("too-big", "") }; out.write(buf, 0, k) }
-            }
-            if (!part.renameTo(to)) throw CallError("failed", "")
+            try {
+                disk { to.parentFile?.mkdirs(); part.outputStream() }.use { out ->
+                    val from = r.body.byteStream(); val buf = ByteArray(64 * 1024); var n = 0L
+                    while (true) { val k = from.read(buf); if (k < 0) break; n += k; if (n > MAX_FILE) throw CallError("too-big", ""); disk { out.write(buf, 0, k) }; progress(n) }
+                }
+                if (!part.renameTo(to)) throw CallError("failed", "")
+            } finally { part.delete() }
         }
     }
 

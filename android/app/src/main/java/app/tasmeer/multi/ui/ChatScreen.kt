@@ -75,7 +75,7 @@ private class MarkdownCache {
 }
 
 @Composable
-fun ChatScreen(repo: Repo, onBack: () -> Unit) {
+fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onBack: () -> Unit) {
     val opened by repo.open.collectAsStateWithLifecycle()
     val chats by repo.chats.collectAsStateWithLifecycle()
     val outbox by repo.outbox.collectAsStateWithLifecycle()
@@ -96,10 +96,12 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
         object : ItemActions {
             override fun answer(askId: String, allow: Boolean, answers: JsonObject?, message: String?) { repo.answer(key, askId, allow, answers, message) }
             override suspend fun file(ref: FileRef) = repo.file(key, ref)
+            override val loading = repo.downloads.now
+            override fun cancel(ref: FileRef) { repo.cancelFile(ref) }
             override fun open(ref: FileRef) {
                 scope.launch {
-                    try { if (!Preview.show(context, ref, repo.file(key, ref))) repo.say(Notice.NoPreview) }
-                    catch (e: CancellationException) { throw e } catch (_: NoAnswer) { repo.say(Notice.Offline) } catch (_: Exception) { repo.say(Notice.Failed) }
+                    try { if (!Preview.show(context, ref, repo.file(key, ref), key)) repo.say(Notice.NoPreview) }
+                    catch (e: CancellationException) { throw e } catch (_: NoAnswer) { repo.say(Notice.Offline) } catch (e: CallError) { repo.say(if (e.code == "too-big") Notice.FileTooBig else Notice.Failed) } catch (_: Exception) { repo.say(Notice.Failed) }
                 }
             }
             override fun suggest(text: String) { repo.giveBack(key, text) }
@@ -112,7 +114,8 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
             IconAction(Icons.back, R.string.back, Modifier.testTag("back"), onClick = onBack)
             if (chat != null) { ProjectBadge(chat.folder); Spacer(Modifier.width(10.dp)) }
             val title = chat?.title?.ifEmpty { null } ?: mine.firstOrNull { it.new != null }?.text ?: stringResource(R.string.untitled)
-            Text(title, Modifier.weight(1f).padding(end = 16.dp).semantics { heading() }, color = tm.fg, style = Type.row.copy(fontWeight = FontWeight.W600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, Modifier.weight(1f).semantics { heading() }, color = tm.fg, style = Type.row.copy(fontWeight = FontWeight.W600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconAction(Icons.file, R.string.artifacts_chat, Modifier.testTag("artifacts-chat"), enabled = chat != null) { onArtifacts(key) }
         }
         LinkStrip(link, repo::retry)
 
