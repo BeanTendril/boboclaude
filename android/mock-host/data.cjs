@@ -17,6 +17,7 @@ module.exports = function data(now = Date.now()) {
   const chats = [
     chat('claude:all', 'Every kind of entry in one chat', 'shop-api', 3 * 60e3, { pinned: true }),
     chat('claude:long', 'Three failing tests, one helper each', 'shop-api', 40 * 60e3, { unread: true }),
+    chat('claude:visuals', 'Everything that can be drawn', 'maps', 50 * 60e3),
     chat('claude:md', 'Release notes with a table and code', 'maps', 2 * HOUR),
     chat('claude:ask', 'Clean up the build folder', 'ops', 5 * HOUR, { state: 'waiting', accountId: 'acc-work' }),
     chat('claude:empty', 'A quiet chat', 'ops', 7 * HOUR),
@@ -57,5 +58,5 @@ module.exports = function data(now = Date.now()) {
     'claude:ask': { runId: 'r-ask', phase: 'waiting', accountId: 'acc-work', account: 'work@example.com', startedAt: t(300), text: '', steps: [], ask: { id: 'ask-1', kind: 'permission', tool: 'Bash', detail: 'rm -r build/old' } },
   };
   const background = { 'claude:all': [{ id: 'bg1', type: 'shell', title: 'npm run watch', state: 'running', startedAt: t(12) }] };
-  return { accounts, folders, chats, items, live, background, md };
+  return require('./visuals.cjs')({ accounts, folders, chats, items, live, background, md }, t);
 };

@@ -3,38 +3,43 @@
 const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs');
 const { adb, APP } = require('./outside.cjs');
 const apk = (p) => path.join(__dirname, '..', 'app', 'build', 'outputs', 'apk', p);
-const shots = process.argv.includes('--shots'); const only = process.argv.slice(2).filter((a) => a !== '--shots');
-const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'androidTest', 'java', 'app', 'tasmeer', 'multi', 'E2eTest.kt'), 'utf8');
-const all = [...src.matchAll(/@Test fun (\w+)/g)].map((m) => m[1]).sort(); const tests = only.length ? all.filter((t) => only.some((o) => t.startsWith(o))) : all;
+const PC = Number(process.env.TM_MOCK_PORT || 7899); // another one when two run at once
+const shots = process.argv.find((a) => /^--shots(=|$)/.test(a)); const only = process.argv.slice(2).filter((a) => a !== shots); // --shots=dark,large: only these looks
+const src = path.join(__dirname, '..', 'app', 'src', 'androidTest', 'java', 'app', 'tasmeer', 'multi');
+const has = (l) => l.filter((c) => fs.existsSync(path.join(src, c + '.kt')));
+const home = new Map(); for (const c of has(['E2eTest', 'ActivityUiTest', 'VisualUiTest', 'PreviewTest'])) for (const m of fs.readFileSync(path.join(src, c + '.kt'), 'utf8').matchAll(/@Test fun (\w+)/g)) home.set(m[1], c); // which class a test is in
+const all = [...home.keys()].sort(); const tests = only.length ? all.filter((t) => only.some((o) => t.startsWith(o))) : all;
 // --shots: afterwards every main screen in each look, into mock-host/shots/ (git ignores it)
-function takeShots() {
-  const to = path.join(__dirname, 'shots'); fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to); const sh = (...a) => adb('shell', ...a); const from = `/sdcard/Android/data/${APP}/files/shots`;
+function takeShots() { // -> how many looks failed
+  let bad = 0; const to = path.join(__dirname, 'shots'); const some = shots.split('=')[1]?.split(','); if (!some) fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true }); const sh = (...a) => adb('shell', ...a); const from = `/sdcard/Android/data/${APP}/files/shots`;
   const look = ({ night = 'no', font = '1.0', lang = 'en' }) => { sh('cmd', 'uimode', 'night', night); sh('settings', 'put', 'system', 'font_scale', font); sh('cmd', 'locale', 'set-app-locales', APP, '--locales', lang); };
   try {
     for (const [name, l] of Object.entries({ light: {}, dark: { night: 'yes' }, large: { night: 'yes', font: '2.0' }, hungarian: { lang: 'hu' }, landscape: { night: 'yes' } })) {
-      look(l); const out = sh('am', 'instrument', '-w', '-e', 'class', `${APP}.ShotsTest`, '-e', 'look', name, `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
-      if (!/OK \(/.test(out)) console.log(`shots ${name}: ${out.slice(0, 600)}`);
+      if (some && !some.includes(name)) continue;
+      look(l); const out = sh('am', 'instrument', '-w', '-e', 'class', has(['ShotsTest', 'ActivityShotsTest', 'VisualShotsTest']).map((c) => `${APP}.${c}`).join(','), '-e', 'look', name, `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
+      if (!/OK \(/.test(out)) bad++, console.log(`shots ${name}: ${out.slice(0, 600)}`);
     }
     adb('pull', from + '/.', to); console.log(`${fs.readdirSync(to).length} pictures in ${to}`);
   } finally { look({}); }
+  return bad;
 }
-const host = spawn(process.execPath, [path.join(__dirname, 'mock-host.cjs')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+const host = spawn(process.execPath, [path.join(__dirname, 'mock-host.cjs'), '--port', String(PC)], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
 host.stdout.once('data', () => {
   let bad = 0;
   try {
     adb('install', '-r', '-t', apk('debug/app-debug.apk')); adb('install', '-r', '-t', apk('androidTest/debug/app-debug-androidTest.apk'));
-    for (const p of ['7899', '7900']) adb('reverse', 'tcp:' + p, 'tcp:' + p);
+    for (const n of [0, 1]) adb('reverse', 'tcp:' + (7899 + n), 'tcp:' + (PC + n)); // the phone always finds it at 7899
     if (!only.length || only.includes('a2')) adb('shell', 'pm', 'clear', APP);
     // all in one run, but the app is killed after k1
     const groups = []; for (const t of tests) { if (!groups.length || t.startsWith('k2')) groups.push([]); groups.at(-1).push(t); }
     for (const g of groups) {
       adb('shell', 'am', 'force-stop', APP);
-      const out = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'class', g.map((t) => `${APP}.E2eTest#${t}`).join(','), `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
+      const out = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'class', g.map((t) => `${APP}.${home.get(t)}#${t}`).join(','), `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
       const seen = new Map(); const ran = new Set(); /* only what reported its own end counts */ let name = '';
       for (const block of out.split('INSTRUMENTATION_STATUS_CODE:')) { if (/^ 0\s/.test(block) && name) ran.add(name); const n = /test=(\w+)/.exec(block); if (n) name = n[1]; const st = /stack=([\s\S]*?)\nINSTRUMENTATION/.exec(block); if (st) seen.set(name, st[1].split('\n').slice(0, 3).join('\n   ')); }
       for (const t of g) { const why = seen.get(t) || (ran.has(t) ? '' : 'it did not run: not in the test APK, or the run broke off'); if (why) bad++; console.log((why ? 'FAIL ' : 'ok   ') + t + (why ? '\n   ' + why : '')); }
     }
-    if (shots) takeShots();
+    if (shots) bad += takeShots();
   } catch (e) { bad++; console.error(e.message); }
   host.kill(); console.log(bad ? `${bad} failed` : `all ${tests.length} passed`); process.exitCode = bad ? 1 : 0;
 });
