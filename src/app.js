@@ -2510,17 +2510,18 @@ applyTheme(); applySpeaker(); applySide();
 // history steps into 'tm-back'). The desktop app never gets any of it (M.where is the server's).
 const phoneMQ = matchMedia('(max-width: 600px)');
 // The top bar (Dec 27, 2026): in the desktop window the header spans the whole window, with menu, sidebar, back and forward.
-const trail = []; let trailAt = -1;
+const trail = []; let trailAt = -1; let stepped = 0;
 function noteTrail(key) {
-  if (key && key !== 'new' && trail[trailAt] !== key) { trail.splice(trailAt + 1); trail.push(key); trailAt = trail.length - 1; }
+  // just after a step the opens are its own, and can arrive late
+  if (Date.now() - stepped > 1000 && key && key !== 'new' && trail[trailAt] !== key) { trail.splice(trailAt + 1); trail.push(key); trailAt = trail.length - 1; }
   $('#nav-back').disabled = trailAt <= 0; $('#nav-fwd').disabled = trailAt >= trail.length - 1;
 }
-function stepTrail(d) { if (!trail[trailAt + d]) return; trailAt += d; select(trail[trailAt]); noteTrail(trail[trailAt]); }
+function stepTrail(d) { if (!trail[trailAt + d]) return; trailAt += d; stepped = Date.now(); select(trail[trailAt]); noteTrail(trail[trailAt]); }
 $('#nav-back').addEventListener('click', () => stepTrail(-1));
 $('#nav-fwd').addEventListener('click', () => stepTrail(1));
 document.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.documentElement.classList.contains('winbar')) { e.preventDefault(); stepTrail(e.key === 'ArrowLeft' ? -1 : 1); } });
 $('#win-menu').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
-if (M.frameless) { document.documentElement.classList.add('winbar'); document.body.prepend($('#top')); }
+if (M.frameless) { document.documentElement.classList.add('winbar'); document.body.prepend($('#top')); $('#top .crumbs').after($('#chat-more')); } // the chat's menu sits right after its name
 
 function isPhone() { return M.where === 'server' && phoneMQ.matches; }
 if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
