@@ -3,6 +3,14 @@
 Written Nov 24, 2026. Every visual choice traces back to this page, with its number and its reason.
 A change that cannot point to a line here is a default; decide it and add it here, or remove it.
 
+## The Claude look (Dec 27, 2026)
+
+The user asked for the window to look as the Claude app does. This replaces the near-black and near-white surfaces and the white send button where the pages below still describe them.
+
+- Surfaces are warm: dark `--bg` #262624, sidebar #1f1e1d, raised #30302e; light `--bg` #faf9f5, sidebar #f5f4ed. The accent on the send button is Claude's clay (#d97757 dark, #b3552f light).
+- In a reply each step and each stretch of thinking is its own closed row; opening it shows all the app has of it. Thinking is not slanted.
+- Kept: the seat tokens, the engine marks, the app's own name and icons. Nothing of Anthropic's fonts or logo is copied in.
+
 ## Bottom line
 
 - **What it is:** one quiet window over your Claude Code, Codex and Gemini chats, where any of your

@@ -102,7 +102,7 @@ ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 function createWindow() {
   win = new BrowserWindow({
     ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Tasmeer Multi', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#070709' : '#fcfcfb', autoHideMenuBar: true, // DESIGN.md --bg
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5', autoHideMenuBar: true, // DESIGN.md --bg
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },
   });
   win.setMenu(null);

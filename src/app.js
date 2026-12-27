@@ -561,24 +561,17 @@ function renderTools(p) {
   d.addEventListener('toggle', () => {
     if (!d.open || d.querySelector('.tool-list')) return;
     const box = el('div', 'tool-list');
-    for (const x of list) {
-      if (x.thinking) { box.append(thoughtNode(x.text)); continue; }
-      const r = el('div', 'tool'); const sp = el('span', null, midClip(x.detail)); sp.title = x.detail || ''; r.append(el('b', null, niceTool(x.name)), sp); box.append(r);
-    }
+    for (const x of list) box.append(stepRow(x));
     d.append(box);
   });
   return d;
 }
-// One stretch of thinking: plain words, muted; a long one shows its first lines until you ask for all.
-function thoughtNode(text) {
-  const t = String(text || '').trim(); const n = el('div', 'thought'); n.append(el('div', 'thought-text', t));
-  if (t.length > 420 || (t.match(/\n/g) || []).length > 4) {
-    n.classList.add('clamped');
-    const more = el('button', 'thought-more', 'Show all'); more.type = 'button';
-    more.onclick = () => { const c = n.classList.toggle('clamped'); more.textContent = c ? 'Show all' : 'Show less'; };
-    n.append(more);
-  }
-  return n;
+// One step or one stretch of thinking: its own row, closed; open it to read all of it (Dec 27, 2026, as the Claude app does).
+function stepRow(x) {
+  const r = el('details', 'tool' + (x.thinking ? ' thought' : '')); const s = el('summary'); const words = String((x.thinking ? x.text : x.detail) || '').trim();
+  s.append(iconEl('chevronRight', 12), el('b', null, x.thinking ? 'Thought' : niceTool(x.name)), el('span', null, midClip(words.replace(/\s+/g, ' '), 110)));
+  r.append(s, el('div', 'tool-full', words));
+  return r;
 }
 // ---------- chats talking to each other ----------
 // A message from another chat starts with the app's header line; it reads as "From <that chat>".
