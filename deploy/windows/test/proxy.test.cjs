@@ -33,7 +33,8 @@ function standIn() { // says what reached it
   srv.on('upgrade', (q, sock) => {
     sock.on('error', () => {}); const accept = crypto.createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-    sock.on('data', (f) => { const len = f[1] & 127; const mask = f.subarray(2, 6); const words = Buffer.from(f.subarray(6, 6 + len).map((b, i) => b ^ mask[i % 4])); const out = Buffer.from(JSON.stringify({ got: String(words), xff: q.headers['x-forwarded-for'] })); sock.write(Buffer.concat([Buffer.from([0x81, out.length]), out])); });
+    let f = Buffer.alloc(0); // one message of 126 to 65535 bytes: its length stands in two bytes, then the mask
+    sock.on('data', (d) => { f = Buffer.concat([f, d]); const len = f.length < 8 ? Infinity : f.readUInt16BE(2); if (f.length < 8 + len) return; const words = String(Buffer.from(f.subarray(8, 8 + len).map((b, i) => b ^ f[4 + (i % 4)]))); const out = Buffer.from(JSON.stringify({ got: words.length, end: words.slice(-5), xff: q.headers['x-forwarded-for'] })); sock.write(Buffer.concat([Buffer.from([0x81, out.length]), out])); });
   });
   srv.on('connection', (s) => { socks.add(s); s.on('close', () => socks.delete(s)); });
   const stop = () => new Promise((r) => { srv.close(r); socks.forEach((s) => s.destroy()); }); // an upgraded socket is not among the server's own connections
@@ -75,10 +76,10 @@ test('the Caddyfile in a real Caddy', { skip: !process.env.CADDY && 'set CADDY t
     assert.deepEqual(app.seen.slice(before), [], 'nothing of it reached the app');
     await assert.rejects(raw('GET /m/health HTTP/1.1', { sni: 'other.example.com' }), 'another name in the handshake has no certificate');
   });
-  await t.test('a WebSocket passes, both ways', async () => {
-    const mask = crypto.randomBytes(4); const say = Buffer.from('hello'); const frame = Buffer.concat([Buffer.from([0x81, 0x80 | say.length]), mask, Buffer.from(say.map((c, i) => c ^ mask[i % 4]))]); let sent = false;
+  await t.test('a WebSocket passes, both ways, also a message above the limit of the rest', async () => {
+    const mask = crypto.randomBytes(4); const say = Buffer.from('x'.repeat(60000) + 'hello'); const frame = Buffer.concat([Buffer.from([0x81, 0x80 | 126, say.length >> 8, say.length & 255]), mask, Buffer.from(say.map((c, i) => c ^ mask[i % 4]))]); let sent = false;
     const r = await raw('GET /m/ws HTTP/1.1', { headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), 'X-Forwarded-For': '203.0.113.7' }, talk: (s, b, ok) => { if (!sent && b.includes('\r\n\r\n')) { sent = true; s.write(frame); } if (b.includes('"got"')) { s.destroy(); ok({ status: Number(b.split(' ')[1]), body: b }); } } });
-    assert.equal(r.status, 101); assert.match(r.body, /"got":"hello","xff":"127\.0\.0\.1"/);
+    assert.equal(r.status, 101); assert.match(r.body, /"got":60005,"end":"hello","xff":"127\.0\.0\.1"/);
   });
   await t.test('size limits: 25 MiB for an upload, 16 KB for the rest', async () => {
     const up = await raw(`POST /m/upload/${TICKET} HTTP/1.1`, { body: Buffer.alloc(25 * 1024 * 1024) }); assert.equal(up.status, 200); assert.match(up.body, /"bytes":26214400/);

@@ -60,12 +60,12 @@ tasmeer.example.com {
 	}
 
 	handle /m/* {
-		# The app takes files up to 25 MiB; everything else it takes is a few KB
+		# The app takes files up to 25 MiB; everything else it takes is a few KB, but the socket, which has the app's own limits
 		@upload path /m/upload/*
 		request_body @upload {
 			max_size 26MiB
 		}
-		@small not path /m/upload/*
+		@small not path /m/upload/* /m/ws
 		request_body @small {
 			max_size 16KB
 		}

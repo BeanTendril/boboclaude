@@ -49,7 +49,7 @@ function Invoke-Cli { $a = $args; Invoke-WithAppEnv { & $cli @a }; $script:code 
 function Wait-Gateway([bool]$Up, [int]$Seconds, $Process) {
   for ($end = [DateTime]::UtcNow.AddSeconds($Seconds); [DateTime]::UtcNow -lt $end; Start-Sleep -Milliseconds 300) {
     if ((Test-Gateway $gatewayPort) -eq $Up) { return $true }
-    if ($Process -and $Process.HasExited -and $Process.ExitCode -ne 0) { return $false }
+    if ($Process -and $Process.HasExited) { return $false }
   }
   $false
 }

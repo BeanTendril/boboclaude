@@ -17,16 +17,39 @@ Set-ExecutionPolicy -Scope Process Bypass -Force    # csak erre az ablakra szól
 
 Bármelyik módosító szkript végére írhatod, hogy `-WhatIf`: akkor csak megmutatja, mit tenne.
 
-## 1. Az új alkalmazás telepítése
+## 1. Előbb nézd meg: van-e saját nyilvános címed (CGNAT)
 
-A mostani telepített változat még nem ismeri a telefont. Az új build az `npm run dist` után a `dist\win-unpacked` mappában van.
+A szolgáltatók gyakran több előfizetőt tesznek egy cím mögé. Ilyenkor a port továbbítása hiába van jól beállítva.
+
+1. Nézd meg a router oldalán a WAN (internet) IPv4-címet.
+2. Nézd meg a nyilvános címedet, például a <https://api.ipify.org> oldalon.
+
+| A router WAN-címe | Mit jelent |
+|---|---|
+| ugyanaz, mint a nyilvános | rendben, jöhet a 2. lépés |
+| `100.64.0.0` - `100.127.255.255` | CGNAT |
+| `10.x.x.x`, `172.16.x.x` - `172.31.x.x`, `192.168.x.x` | van előtte még egy router (például a szolgáltató modeme: azon is továbbíts, vagy kérd bridge módba), vagy CGNAT |
+| más nyilvános cím | CGNAT, vagy VPN van bekapcsolva |
+
+A végső próba mindig a mobilnet (8. lépés). CGNAT esetén a lehetőségek a lap végén vannak.
+
+## 2. Név és állandó cím
+
+- **Név.** Saját domainnél vegyél fel egy `A` rekordot a nyilvános címedre, rövid (300 mp) TTL-lel. Ha a címed időnként változik, kell dinamikus DNS is: sok router tudja, vagy használj egy DDNS-szolgáltatót (például DuckDNS), és az ott kapott nevet.
+- **`AAAA` (IPv6) rekord csak akkor legyen**, ha az IPv6-ot is beállítod. A rossz `AAAA` miatt a telefon nem talál ide.
+- **A név nyilvános lesz:** minden tanúsítvány neve bekerül egy bárki által olvasható naplóba. Ne legyen benne semmi személyes.
+- **A PC címe a routerben legyen állandó:** a DHCP-beállításoknál foglalj (reservation) egy címet a PC-nek, például `192.168.1.50`.
+
+## 3. Az új alkalmazás telepítése
+
+A mostani telepített változat még nem ismeri a telefont. Az új build a projekt mappájában az `npm install`, majd az `npm run dist` után a `dist\win-unpacked` mappában lesz.
 
 1. Várd meg, amíg a futó válaszok elkészülnek, és zárd be a Tasmeer Multit. A szkript nem zárja be: ha nyitva van, szól és megáll.
 2. `.\install-app.ps1 -Build C:\a\tasmeer-multi\mappaja\dist\win-unpacked`
 
 A régi változat megmarad mellette (`Tasmeer Multi.old-<dátum>`). Vissza: `.\install-app.ps1 -Undo`. Az adataidhoz (`%APPDATA%\Tasmeer Multi`) egyik sem nyúl. A szkript csak olyan buildet enged fel, amely ismeri a Claude-fiók zárolását.
 
-## 2. A telefonos mód bekapcsolása
+## 4. A telefonos mód bekapcsolása
 
 ```powershell
 .\tasmeer-host.ps1 on -PublicHost tasmeer.example.com
@@ -38,29 +61,6 @@ Ebben a módban az ablak bezárása nem állítja le az alkalmazást. Leállíta
 
 - **Induljon magától bejelentkezéskor:** `.\tasmeer-host.ps1 signin-on`, vissza: `signin-off`. Újraindítás (például Windows-frissítés) után addig nem érhető el, amíg be nem jelentkezel.
 - **Alvó PC-t nem ér el a telefon.** Gépház > Rendszer > Energiaellátás: hálózatról az alvás legyen „Soha”.
-
-## 3. Előbb nézd meg: van-e saját nyilvános címed (CGNAT)
-
-A szolgáltatók gyakran több előfizetőt tesznek egy cím mögé. Ilyenkor a port továbbítása hiába van jól beállítva.
-
-1. Nézd meg a router oldalán a WAN (internet) IPv4-címet.
-2. Nézd meg a nyilvános címedet, például a <https://api.ipify.org> oldalon.
-
-| A router WAN-címe | Mit jelent |
-|---|---|
-| ugyanaz, mint a nyilvános | rendben, jöhet a 4. lépés |
-| `100.64.0.0` - `100.127.255.255` | CGNAT |
-| `10.x.x.x`, `172.16.x.x` - `172.31.x.x`, `192.168.x.x` | van előtte még egy router (például a szolgáltató modeme: azon is továbbíts, vagy kérd bridge módba), vagy CGNAT |
-| más nyilvános cím | CGNAT, vagy VPN van bekapcsolva |
-
-A végső próba mindig a mobilnet (8. lépés). CGNAT esetén a lehetőségek a lap végén vannak.
-
-## 4. Név és állandó cím
-
-- **Név.** Saját domainnél vegyél fel egy `A` rekordot a nyilvános címedre, rövid (300 mp) TTL-lel. Ha a címed időnként változik, kell dinamikus DNS is: sok router tudja, vagy használj egy DDNS-szolgáltatót (például DuckDNS), és az ott kapott nevet.
-- **`AAAA` (IPv6) rekord csak akkor legyen**, ha az IPv6-ot is beállítod. A rossz `AAAA` miatt a telefon nem talál ide.
-- **A név nyilvános lesz:** minden tanúsítvány neve bekerül egy bárki által olvasható naplóba. Ne legyen benne semmi személyes.
-- **A PC címe a routerben legyen állandó:** a DHCP-beállításoknál foglalj (reservation) egy címet a PC-nek, például `192.168.1.50`.
 
 ## 5. Caddy: a kapu a PC-n
 
@@ -92,17 +92,19 @@ icacls $data /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(C
 
 Az utolsó sor vége `Valid configuration` legyen. Ha a rendszergazdai ablak másik felhasználóé, a `$env:TEMP` helyett írd ki a letöltés mappáját.
 
-**Induljon a Windowsszal** (rendszergazdai ablak), korlátozott fiókkal, bejelentkezés nélkül is:
+**Induljon a Windowsszal** (rendszergazdai ablak), korlátozott fiókkal, bejelentkezés nélkül is. Itt még csak létrejön, elindítani a 7. lépésben kell:
 
 ```powershell
 $null = New-Service -Name caddy -DisplayName 'Caddy (Tasmeer Multi)' -StartupType Automatic -BinaryPathName "`"$exe`" run --config `"$conf`""
 Get-CimInstance Win32_Service -Filter "Name='caddy'" | Invoke-CimMethod -MethodName Change -Arguments @{ StartName = 'NT AUTHORITY\LocalService'; StartPassword = '' }
 ```
 
-A `ReturnValue` legyen `0`. Ha más, ne indítsd el. Ha jó: `Start-Service caddy`
+A `ReturnValue` legyen `0`. Ha más, ne indítsd el.
 
 - A `Caddyfile` módosítása után: `Restart-Service caddy`.
 - Naplók: `C:\ProgramData\Caddy\logs`. A fájlok egyszer használható jegyei és a fejlécek nem kerülnek bele, a látogatók IP-címe igen.
+
+## 6. Tűzfal és router
 
 **Windows tűzfal** (rendszergazdai ablak). Csak a Caddy, csak a 443, csak privát hálózaton:
 
@@ -113,14 +115,14 @@ Get-NetConnectionProfile    # a NetworkCategory az otthoni halozaton Private leg
 
 Ha `Public`, a Gépház > Hálózat és internet alatt állítsd az otthoni hálózatot „Privát hálózat”-ra.
 
-## 6. A router
-
-Továbbítsd (port forwarding) a **külső 443-as TCP portot** a PC állandó címére, a 443-asra.
+**Router.** Továbbítsd (port forwarding) a **külső 443-as TCP portot** a PC állandó címére, a 443-asra.
 
 - **A 80-as nem kell:** a minta a tanúsítványt is a 443-ason kéri. Csak akkor kellene, ha a `Caddyfile`-ból kiveszed a `disable_http_challenge` sort.
 - **Soha ne továbbítsd a 7879-et**, és ne tedd a PC-t DMZ-be. Távoli asztalt (3389) se nyiss ki.
 
-## 7. Ellenőrzés a PC-ről
+## 7. Indítás és ellenőrzés a PC-ről
+
+Rendszergazdai ablakban: `Start-Service caddy`. Csak most, mert a tanúsítványhoz a névnek és a 443-as portnak már működnie kell. Várj egy percet, aztán a sima ablakban:
 
 ```powershell
 .\check.ps1
@@ -173,7 +175,7 @@ A `C:\Program Files\Caddy` és a `C:\ProgramData\Caddy` mappa ezután törölhet
 | **Magánhálózat, például Tailscale** | Az alkalmazása kell a PC-re és a telefonra is. Nincs nyitott port, idegen el sem éri. Caddy és router nem kell | csak te; a szolgáltató az eszközeid nevét és kapcsolatait látja | a `gép.hálózat.ts.net` névre, a PC-n végződik; a név nyilvános naplóba kerül |
 | **Alagút (tunnel), például Cloudflare** | Kifelé menő kapcsolat, nyitott port nem kell | **a szolgáltató is**: nála végződik a HTTPS, onnan olvasható a chat | a szolgáltatóé |
 
-Tailscale-lel a `gép.hálózat.ts.net` nevet add meg a 2. lépésben, majd: `tailscale serve --bg 7879`, vissza: `tailscale serve reset` (ez minden serve-beállítást töröl). Az alagutat és a Tailscale-t ezzel az alkalmazással még nem próbáltuk ki.
+Tailscale-lel a `gép.hálózat.ts.net` nevet add meg a 4. lépésben (a 2., 5. és 6. lépés kimarad), majd: `tailscale serve --bg 7879`, vissza: `tailscale serve reset` (ez minden serve-beállítást töröl). Az alagutat és a Tailscale-t ezzel az alkalmazással még nem próbáltuk ki.
 
 ## Ha nem megy
 
@@ -183,7 +185,7 @@ Haladj belülről kifelé: `.\check.ps1`, és az első `BAD` sort javítsd.
 |---|---|
 | `start`: „is open already” | az alkalmazás a bekapcsolás előtt indult: zárd be, aztán `start` |
 | `start`: „did not start” | az ok: `%APPDATA%\Tasmeer Multi\mobile-host.log`. Gyakran foglalt a port: `on -Port 7880`, és a `Caddyfile`-ban is írd át |
-| nincs tanúsítvány | a név rossz címre mutat, vagy a 443 nem ér ide; az ok: `C:\ProgramData\Caddy\logs\caddy.log`. Előbb javíts, ne indítgasd újra: a kiállító korlátozza a próbálkozásokat |
+| nincs tanúsítvány | a név rossz címre mutat, vagy a 443 nem ér ide; az ok: `C:\ProgramData\Caddy\logs\caddy.log`. Előbb javítsd ki, utána egyszer `Restart-Service caddy`. Ne indítgasd sokszor: a kiállító korlátozza a próbálkozásokat |
 | a Caddy nem indul | más program ül a 443-ason: `Get-NetTCPConnection -LocalPort 443 -State Listen` |
 | 502 | a Caddy jó, az alkalmazás nem fut: `start` |
 | 400 a `/m/health` címen | más név van a `Caddyfile`-ban, mint az `on -PublicHost` parancsban |
