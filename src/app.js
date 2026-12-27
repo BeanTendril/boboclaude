@@ -254,34 +254,52 @@ function renderSide() {
     return bar;
   }));
   const q = query.toLowerCase();
-  const match = (s) => (!s.worker || !!q) && inFilter(s) && (!q || /* a project's workers are in its panel; a search finds them */ titleOf(s).toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q));
+  const match = (s) => (!s.worker || !!s.parent || !!q) && inFilter(s) && (!q || /* a project's workers are in its panel; a search finds them */ titleOf(s).toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q));
   const list = sessions.filter(match);
   const byKey = new Map(list.map((s) => [s.key, s]));
   const placed = new Set();
 
+  // Dec 27, 2026: a chat another chat started (a worker, a helper) is a sub-chat: under its parent, folded until asked for.
+  // One you pinned or filed, or that waits for you, stays where it is, and a search shows everything flat.
+  const kids = new Map(); const mine = new Set([...org.pinOrder, ...org.folders.flatMap((f) => f.order)]);
+  if (!q) for (const s of list) if (s.parent && s.parent !== s.key && byKey.has(s.parent) && !byKey.get(s.parent).parent && !mine.has(s.key) && (s.worker || !(s.asking || s.limited || (s.project && s.project.waits)))) { if (!kids.has(s.parent)) kids.set(s.parent, []); kids.get(s.parent).push(s); placed.add(s.key); }
+  for (const s of list) if (s.worker && !q && !placed.has(s.key)) placed.add(s.key); // a worker with no parent row stays in its project's panel
+  const addRow = (s, where) => {
+    add(rowFor(s, where));
+    const sub = kids.get(s.key); if (!sub) return;
+    const id = '__sub_' + s.key; const open = !!collapsed[id] || sub.some((k) => cur && k.key === cur.key); const busy = sub.filter((k) => k.active || k.running).length; const done = sub.filter((k) => k.done).length;
+    add(kept(id, JSON.stringify([open, sub.length, busy, done]), () => {
+      const b = el('button', 'sub-toggle' + (open ? ' open' : '')); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
+      b.append(iconEl('chevronRight', 12), el('span', null, `${sub.length} sub-chat${sub.length === 1 ? '' : 's'}` + (busy ? `, ${busy} working` : '') + (done ? `, ${done} done` : '')));
+      b.onclick = () => { collapsed[id] = !collapsed[id]; M.setCollapsed(collapsed); renderSide(); };
+      return b;
+    }));
+    if (open) for (const k of sub.sort((a, b) => b.updated - a.updated)) { const n = rowFor(k, 'project'); n.classList.add('sub'); add(n); }
+  };
+
   // Needs you (Dec 18, 2026): chats waiting for an answer (a question, a permission or a plan open) and chats a usage limit
   // stopped, on top with counts. They are listed here and nowhere else until they are answered.
   const waitsOn = (s) => !!(s.asking || (s.project && s.project.waits)); // a question of its own, or a task of its project (Dec 24, 2026)
-  const needs = filter === 'archived' ? [] : list.filter((s) => waitsOn(s) || s.limited).sort((a, b) => (waitsOn(b) ? 1 : 0) - (waitsOn(a) ? 1 : 0) || b.updated - a.updated);
+  const needs = filter === 'archived' ? [] : list.filter((s) => !s.worker && (waitsOn(s) || s.limited)).sort((a, b) => (waitsOn(b) ? 1 : 0) - (waitsOn(a) ? 1 : 0) || b.updated - a.updated);
   if (needs.length) {
     const nAsk = needs.filter(waitsOn).length; const nLim = needs.length - nAsk;
     const sub = [nAsk ? `${nAsk} waiting for your answer` : '', nLim ? `${nLim} stopped by a usage limit` : ''].filter(Boolean).join(', ');
     add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub }));
-    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { add(rowFor(s, 'needs')); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
+    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
     for (const s of needs) placed.add(s.key);
   }
   // Pinned (in your order)
   const pinned = org.pinOrder.map((k) => byKey.get(k)).filter((s) => s && !placed.has(s.key));
   if (pinned.length) {
     add(headFor('__pinned', 'Pinned', pinned.length, { icon: 'pin', dropTo: 'pinned', title: 'Drag chats here to pin them' }));
-    if (!collapsed.__pinned) for (const s of pinned) add(rowFor(s, 'pinned'));
+    if (!collapsed.__pinned) for (const s of pinned) addRow(s, 'pinned');
     for (const s of pinned) placed.add(s.key);
   }
   // Your folders (in your order)
   for (const f of org.folders) {
     const items = f.order.map((k) => byKey.get(k)).filter(Boolean).filter((s) => !placed.has(s.key));
     add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
-    if (!collapsed['__f_' + f.id]) for (const s of items) add(rowFor(s, f.id));
+    if (!collapsed['__f_' + f.id]) for (const s of items) addRow(s, f.id);
     for (const s of items) placed.add(s.key);
   }
   // Everything else: one flat list (no project groups), newest first or in your own order.
@@ -294,7 +312,7 @@ function renderSide() {
     }));
   }
   const limit = flatLimit || (q || filter === 'star' ? 1e9 : 80);
-  for (const s of rest.slice(0, limit)) add(rowFor(s, 'project'));
+  for (const s of rest.slice(0, limit)) addRow(s, 'project');
   if (rest.length > limit) add(kept('more', rest.length + '|' + limit, () => { const m = el('button', 'more-in', `Show ${rest.length - limit} more`); m.type = 'button'; m.onclick = () => { flatLimit = limit + 200; renderSide(); }; return m; }));
   if (!list.length) { const msg = sessions.length ? (filter === 'star' ? 'No starred chats yet. Right-click a chat to star it.' : filter === 'archived' ? 'Nothing archived.' : 'No chats match.') : 'Reading your chats...'; add(kept('empty', msg, () => el('div', 'side-empty', msg))); }
   $('#side').classList.toggle('searching', msgSearchOn()); // Dec 18, 2026: the list gets the room while you search

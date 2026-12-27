@@ -13,6 +13,7 @@ const byok = require('../byok'); // key accounts: the person's own API key, any 
 const autoswitch = require('../autoswitch'); // a chat moves to another account of its kind near a limit (Dec 6, 2026)
 const resets = require('../resets'); // limit resets an account holds, seen and used from here (Dec 8, 2026)
 const history = require('../history');
+const { startedBy } = require('../group');
 const { createCodexList } = require('../codexlist'); // the chats ChatGPT shows, from Codex itself (Dec 26, 2026)
 const { createPacked } = require('../packed'); // chats Codex has packed (.jsonl.zst), Dec 26, 2026
 const branchLib = require('../branch'); // Dec 21, 2026, round 2: the branch of a Claude chat that Claude Code continues
@@ -182,6 +183,16 @@ function pushOrg() { send('org', { meta: prefs.meta, folders: prefs.folders, pin
   autoSwitch: { on: prefs.autoSwitch !== false, rules: prefs.autoSwitchRules || {}, range: autoswitch.RANGE, defaults: autoswitch.ruleOf({}, '') } }); }
 let wasActive = new Set(); let lastPushed = '';
 function markRead(key) { if (prefs.unread && prefs.unread[key]) { delete prefs.unread[key]; savePrefs(); pushSessions(); } }
+// Chats started before the list knew about sub-chats: asked of their file once, and remembered.
+function parentOf(s) {
+  const known = prefs.meta[s.key]?.parent; if (known !== undefined) return known;
+  if (!s.file || !['claude', 'codex'].includes(s.engine)) return '';
+  let head = '';
+  try { const fd = fs.openSync(s.file, 'r'); try { const b = Buffer.alloc(65536); head = b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)); } finally { fs.closeSync(fd); } } catch { return ''; }
+  const p = startedBy(head);
+  if (p || head.length > 8000) metaOf(s.key).parent = p; // a file that has only begun is asked again
+  return p;
+}
 function pushSessions() {
   // "Done" marker: a chat that was working and has now gone quiet, and that you have not opened since.
   if (!prefs.unread) prefs.unread = {};
@@ -195,11 +206,11 @@ function pushSessions() {
     // "Needs you" (Dec 18, 2026): what it waits for (a question, a permission, a plan) and whether a usage limit stopped it; wt: its own worktree
     const askKind = askLive ? (askLive.kind === 'question' ? 'question' : askLive.kind === 'plan' ? 'plan' : 'permission') : '';
     const limited = !!(prefs.limited && prefs.limited[s.key]) && !runs.has(s.key); const cont = limited ? sched.contView(s.key) : null; const wtree = wt.info(s.cwd); // "Continue at reset": cont (Dec 18, 2026)
-    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
+    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(parentOf(s) ? { parent: parentOf(s) } : {}), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
   });
   wasActive = nowActive;
   if (changed) savePrefs();
-  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker]));
+  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
   if (sig !== lastPushed) { lastPushed = sig; send('sessions', out); }
   const n = out.filter((s) => s.done && !s.worker).length; const q = out.filter((s) => (s.asking && !s.worker) || (s.project && s.project.waits)).length;
   if (host) host.attention({ waiting: q, done: n });
@@ -2480,6 +2491,8 @@ async function startChatTool(entry, args) {
   const st = startRun('new:' + newId(), head + '\n\n' + prompt, { newChat, from: { key: me, title: fromTitle }, hop: entry.hop + 1, reportBack, message: prompt.slice(0, 300), stay: !!args.account }); // a named account is kept
   if (st.error) return { error: st.error };
   const key = await new Promise((res) => { st.entry.waiters.push(res); setTimeout(() => res(null), 25000); });
+  // Dec 27, 2026: the list shows it under the chat that started it
+  if (key) { metaOf(key).parent = me; savePrefs(); pushSessions(); }
   const name = newChat.title || 'a new chat';
   return { text: `Started ${key ? `"${name}" (${key})` : name} in ${cwd}, answered by ${label(st.entry ? st.entry.acct : acct)}. It is working now${reportBack ? '; its final reply comes back to this chat as a new message after it finishes (after this turn ends)' : ''}.` };
 }

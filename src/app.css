@@ -111,6 +111,12 @@ kbd { font: 500 10.5px var(--mono); color: var(--fg-3); }
 /* something typed or attached in that chat and not sent: one step brighter and heavier than the time it replaces */
 .draft-mark { font-size: 11px; font-weight: 600; color: var(--fg-2); letter-spacing: .01em; }
 .chat .star { color: var(--fg-2); }
+/* sub-chats: what another chat started, under it (Dec 27, 2026) */
+.sub-toggle { display: flex; align-items: center; gap: 5px; flex: none; min-height: 24px; margin-left: 14px; padding: 0 6px; border: 0; border-radius: var(--r-row); background: transparent; color: var(--fg-3); font: var(--t-meta) var(--sans); text-align: left; cursor: pointer; }
+.sub-toggle:hover { background: var(--hover); color: var(--fg); }
+.sub-toggle.open .ic { transform: rotate(90deg); }
+html.phone .sub-toggle { min-height: 44px; }
+.chat.sub { margin-left: 22px; width: calc(100% - 22px); }
 .chat .arch { color: var(--warn); }
 .chat.dragging { opacity: .4; }
 /* where a dragged chat lands: a blue line above or below the row under the pointer */

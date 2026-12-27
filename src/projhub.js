@@ -56,7 +56,7 @@ function createProjHub(d) {
   // What the chat list needs to know about a chat: that it leads a project (with its counts), or that it is a worker (then it shows in the panel, not in the list).
   function facts(key) {
     const p = store.byLead(key); if (p) { const c = rules.counts(p); return { project: { id: p.id, name: p.name, words: rules.words(c), waits: c.waiting, working: c.working, review: c.review } }; }
-    const w = store.byWorker(key); return w && d.leadHere(w.project.leadKey) ? { worker: { pid: w.project.id, tid: w.task.id, title: w.task.title } } : {}; // (without its lead chat there is no panel to find it in: then it is a chat like any other)
+    const w = store.byWorker(key); return w && d.leadHere(w.project.leadKey) ? { parent: w.project.leadKey, worker: { pid: w.project.id, tid: w.task.id, title: w.task.title } } : {}; // (without its lead chat there is no panel to find it in: then it is a chat like any other)
   }
   // card: the question it waits with is an open card in its chat. app: the note is the app's own ("You stopped it."), and is over when it works again.
   const patch = (p, t, x) => { const r = store.patchTask(p.id, t.id, x.state ? { card: false, ...(x.state === 'working' && t.app ? { note: '', app: false } : {}), ...x } : x); push(); return r; };
@@ -231,7 +231,7 @@ function createProjHub(d) {
     const again = !!now.say && !end.stopped && !end.error; // words that waited for a place while the user wrote in its chat: they go now
     said.delete(t.id); step.delete(t.id); quiet.delete(t.id); const after = patch(p, t, { state: again ? 'queued' : r.state, first: again, app: !!r.note, note: r.note || (own ? now.note : clip(plain(reply), 500) || now.note), steps: rules.settled(now.steps, r.state), question: again ? '' : question, last: clip(reply, 3000) }); if (again) { setTimeout(pump, 0); return; }
     if (r.state === 'waiting' && !end.stopped) notify(p, after, 'waits for you: ' + clip(question || after.note, 180)); // one that is finished is the lead's to tell you
-    if (!end.stopped) tellLead(p, after, reply); setTimeout(pump, 0);
+    if (!end.stopped && !end.limit) tellLead(p, after, reply); setTimeout(pump, 0); // a usage limit is nothing the lead can act on: the list shows it (Dec 27, 2026)
   }
 
   // ---------- in the cloud ----------

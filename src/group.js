@@ -33,4 +33,9 @@ function groupItems(items) {
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { groupItems, tsOf };
+// The chat that started this one, from the head of its history file (Dec 27, 2026): the header must open a message.
+function startedBy(head) {
+  const m = /"(?:content|text|message)":"\[Tasmeer Multi: message from the chat [^\n]{0,400}?\(((?:claude|codex|mixed):[A-Za-z0-9-]+)\), which started this chat/.exec(String(head || ''));
+  return m ? m[1] : '';
+}
+if (typeof module !== 'undefined') module.exports = { groupItems, tsOf, startedBy };
