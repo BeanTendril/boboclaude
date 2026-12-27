@@ -914,6 +914,7 @@ A Dot shows there too when a Codex account on the server is signed in with ChatG
 - [Run your own server](docs/server.md): install, Tailscale, pairing, accounts, folders, updates, backups.
 - A terminal for each chat works on the phone too, but only when you turn it on at the server (`tasmeer-multi-server terminal on`): see "A terminal for each chat".
 - [A free server on Oracle Cloud](docs/oracle-free-tier.md).
+- [Reach the Windows app itself from the Android app](docs/android-host.md) (in Hungarian): host mode, Caddy, router, pairing.
 
 ## Requirements
 
