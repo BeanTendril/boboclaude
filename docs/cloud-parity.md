@@ -192,7 +192,7 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | E5 | Loading | A sign that it is reading | Yes | there: words | there: words | none | not seen: needs access |
 | E6 | Read a chat without a connection | The last messages you had open, marked as old | Yes, with a change: encrypted on the phone, only chats you opened, gone when the PC is forgotten | missing: chats are never kept (`data/Disk.kt`) | - | A M | not seen: needs access |
 | E7 | Find a word inside this chat | A small search line, with next and last | Yes | missing | missing: Ctrl+F goes to the search over all chats (`src/app.js`) | A M, D M | N |
-| E8 | Connect the phone with a picture code | Point the camera at the PC's screen | Yes: no address to type | missing: address, code and six digits (`ui/PairScreen.kt`) | missing: the PC shows words and numbers (`server/mobile-cli.js`) | A S, D S | R |
+| E8 | Connect the phone with a picture code | Point the camera at the PC's screen | Yes: no address to type | missing: address, code and six digits (`ui/PairScreen.kt`) | missing for this app (`server/mobile-cli.js`); the web phone's setup already draws one (`server/cli.js`) | A S, D S | R |
 | E9 | Lock the app | Finger or face after a while | Yes: the phone can start work on your PC | partly: phones can be listed and removed, the app itself has no lock (`ui/SettingsScreen.kt`) | - | A S | R |
 
 ### Accessibility
@@ -204,4 +204,83 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | X3 | Bigger text | Everything grows and nothing is cut off | Yes | there: follows the phone's text size; the biggest sizes were not checked | missing: no zoom and no text size (`src/main.js` takes the menu away, and its keys with it) | D S | N |
 | X4 | Less motion | Things change without moving | Yes | not checked: no code of its own for it | there (`src/app.css`) | A S | not seen in the desktop or phone app: needs access; ours |
 | X5 | More contrast | Lines and texts get stronger with the system's setting | Yes | missing (`ui/Theme.kt`) | partly: normal contrast is measured (`tools/contrast.cjs`), the system's setting is not followed | A S, D S | N |
+
+## 2. Out of scope
+
+- Running or managing chats in the cloud: starting them there, their list, moving a chat there or back, and merging what they made.
+- Cloud environments: their setup scripts, secrets, network rules and saved disks.
+- What needs the cloud's own servers: links that share a chat or a page with others, comments from others, pages on the web that update
+  themselves, scheduled work that runs while your PC is off, and sign-in for teams and companies.
+- Merging by itself (T11): PRODUCT.md, rule 4.
+
+## 3. What to build, in order
+
+The first ten of each list are the ones that matter most. *Planned* is in the next work package. *New* is in none yet.
+"API 1" means that [the contract](mobile-protocol.md) already carries it; "new call" or "new field" means that the contract and the PC
+side come first.
+
+### Android
+
+1. **Tell me when it is done or needs me** (H1 to H6; new; the way it travels is not decided). Done when: with the app closed and the phone
+   locked, a finished chat and a waiting question each give one message within a minute; a press opens that chat; the words of the answer show
+   on a locked phone only if you allowed it; each kind can be turned off; nothing comes while you look at that chat. *To decide first:* a
+   connection the app keeps open itself (no outside service, uses some battery) or a push service (saves battery, but a company in
+   between learns that something happened). The second needs the user's own yes.
+2. **Answer questions and plans on the phone** (Q1, Q2, Q6; planned, `ui/activity/`; API 1). Done when: every kind of question can be answered with
+   its choices or your own words, a plan can be agreed to or sent back with a sentence, a no can carry a reason, and an answer given on the PC
+   closes the card on the phone.
+3. **See all of what you allow** (Q4, Q5, Q10; new; the PC side first, desktop item 1). Done when: the card shows the whole command, or the old and
+   new lines of the edit; if something is still too long, it says how much is missing; and a button that just came takes no press for a moment.
+4. **See what it does and what came out** (S2, S3, T1, T2, G1; planned, `ui/activity/`; API 1). Done when: the line says what it does and for how long,
+   a failed step can be seen without opening it, a build or a test says passed or failed, and its last lines are one press away.
+5. **Pictures, pages, charts and files open in the app** (F1, F2, F3, F5; planned, `ui/visual/` and `preview/`; API 1). Done when: a picture opens big, a page
+   runs shut in with no network, a point in a chart can put a question in the box, and what cannot be shown says so and can be saved.
+6. **What changed in the files** (T3; new; new read-only call). Done when: a chat shows its files with counts, a file shows its old and new
+   lines with numbers, a very long one says that it is cut, and nothing can be changed from there. Comments on lines (T4) come after.
+7. **Answer from the list, and filter by state** (L3, L4; new; new field for the question). Done when: a waiting chat shows its question, a short one
+   can be answered there, a long command opens the chat instead, and one press shows only what waits, works or is done.
+8. **All that was made, in one place** (F6; planned, `ui/artifacts/`; API 1). Done when: the list shows files and visuals of all chats, newest first, and each
+   opens and leads back to its chat.
+9. **Read or stop one helper** (G2, G3; new; new calls). Done when: a row opens its steps and result, and Stop on it ends that one only while the
+   answer goes on.
+10. **Rename, pin, archive** (L6; new; new calls). Done when: a long press opens the menu, the change is on the PC at once, and archive can be taken back.
+11. **Commands, skills and project files in the box** (B4, B5; new; new calls). Done when: / lists what the PC has, @ finds files inside this chat's folder
+    only, and no full path reaches the phone.
+12. **How full the chat's memory is, with one press to make room** (M3, M5; new; new field). Done when: a number shows from 80%, and the press asks once.
+13. **What is left to do** (S5; new; new field; after desktop item 6).
+14. **Small ones, any time**: small pictures on attachments and a camera button (B3), pair by picture code (E8), lock the app (E9), worktree
+    switch for a new chat (C2), change the mode of a chat to ask or edit (Q12), "waits for the limit until 15:00" (M6).
+15. **Read the last chats without a connection** (E6). Last, because it puts chats on the phone's disk: it needs its own look at safety.
+
+### Desktop
+
+1. **See all of what you allow** (Q4, Q5, Q10). Today a command is cut after 200 characters without a word, and an edit shows only its path. It matters
+   in the Edit and Ask modes; the full mode asks nothing. Done when: the whole command can be read, an edit shows its old and new lines, anything
+   shortened says so, the phone gets the same, and a key pressed in the moment the card appears does not answer it.
+2. **What each step gave back** (T2). The hub already gets it for the phone. Done when: a failed step is marked without opening it, a build or a test
+   says passed or failed, the end of the output opens under the step, and it is the same after a restart.
+3. **Go on after a crash or a restart** (G9). Done when: a chat whose reply was cut off says so and has one button to go on; nothing starts by itself;
+   and it never says so about a chat that ended well.
+4. **Look at it in the window** (F3, F4, F5, F6). Done when: a page, a PDF, a chart and a diagram open beside the chat with no network and no way to the
+   PC, the original program is one press away, and a list shows all that a chat has made.
+5. **@ for a project file** (B4). Done when: typing @ lists files of the chat's folder within a moment, also in a big project, and the message carries the
+   file's exact place.
+6. **What is left to do** (S5). Done when: a chat that keeps a list shows done, now and next in one quiet place, it follows the work, and no list means no box.
+7. **Read or stop one helper** (G2, G3). Done when: a helper opens its own steps and result, and Stop on it leaves the answer and the others running.
+8. **Two more ways to work: plan first, and let a checker decide** (Q8, Q9). Done when: both can be chosen for a chat, the model you picked stays, a plan you agree to
+   goes on in the mode you had, and a model that cannot do it says so.
+9. **Find a word in this chat** (E7). Done when: a key opens it, next and last work, and it also finds what is not loaded yet.
+10. **What is done, what waits, and answer from the list** (L3, L4). Done when: one press shows a single state with its number, and a short question can be
+    answered in its row.
+11. **Bigger text and more contrast** (X3, X5). Done when: Ctrl with plus, minus and 0 works, nothing is cut off at 200%, and the system's contrast setting is followed.
+12. **Easier to read code** (T6, T7, F8). Done when: the usual languages have colours in both themes, unchanged lines open, and a file's name in an answer
+    can be opened. Colours need a small library or our own few rules: decide then.
+13. **Allow this for the rest of the chat** (Q7). Done when: the rule is shown in words, it ends with the chat, and it can be taken back.
+14. **Reviews and pull requests** (T9, T12, T13). Done when: findings are a list with "repair this", checks show their numbers, and a merged chat can be put
+    away by itself if you turned that on.
+15. **A second folder for a chat** (B10), **the project's instructions** (M8), **the answer's first words in the notification** (H3), **next chat by key** (L10).
+16. **Two chats side by side** (L11). Last: it is the biggest one, and the window holds one open chat in many places.
+
+**Left out because they add little:** more or less detail (S8), suggestions and recaps that use up a limit (B8, S6), the parts of the chat's memory (M4),
+managing tools and add-ons (M9), an editor (F9), links that fill in a new chat (C7), changing single lines of a plan (Q3), the choice of a start branch (C3).
 
