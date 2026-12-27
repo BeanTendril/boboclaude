@@ -30,10 +30,9 @@ host.stdout.once('data', () => {
     for (const g of groups) {
       adb('shell', 'am', 'force-stop', APP);
       const out = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'class', g.map((t) => `${APP}.E2eTest#${t}`).join(','), `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
-      const seen = new Map(); let name = '';
-      for (const block of out.split('INSTRUMENTATION_STATUS_CODE:')) { const n = /test=(\w+)/.exec(block); if (n) name = n[1]; const st = /stack=([\s\S]*?)\nINSTRUMENTATION/.exec(block); if (st) seen.set(name, st[1].split('\n').slice(0, 3).join('\n   ')); }
-      const ended = /OK \(|Tests run:/.test(out);
-      for (const t of g) { const why = seen.get(t) || (ended ? '' : 'the run broke off: ' + out.slice(-400)); if (why) bad++; console.log((why ? 'FAIL ' : 'ok   ') + t + (why ? '\n   ' + why : '')); }
+      const seen = new Map(); const ran = new Set(); /* only what reported its own end counts */ let name = '';
+      for (const block of out.split('INSTRUMENTATION_STATUS_CODE:')) { if (/^ 0\s/.test(block) && name) ran.add(name); const n = /test=(\w+)/.exec(block); if (n) name = n[1]; const st = /stack=([\s\S]*?)\nINSTRUMENTATION/.exec(block); if (st) seen.set(name, st[1].split('\n').slice(0, 3).join('\n   ')); }
+      for (const t of g) { const why = seen.get(t) || (ran.has(t) ? '' : 'it did not run: not in the test APK, or the run broke off'); if (why) bad++; console.log((why ? 'FAIL ' : 'ok   ') + t + (why ? '\n   ' + why : '')); }
     }
     if (shots) takeShots();
   } catch (e) { bad++; console.error(e.message); }

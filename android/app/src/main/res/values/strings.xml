@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Tasmeer Multi</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
     <string name="cancel">Cancel</string>
     <string name="copy">Copy</string>
     <string name="settings">Settings</string>
@@ -150,6 +151,7 @@
     <string name="visual_plain">Drawing</string>
     <string name="switch_line">Went on from %1$s to %2$s</string>
     <string name="switch_limit">the limit was reached</string>
+    <string name="switch_preferred">your PC prefers this account</string>
     <string name="switch_low">little of the limit was left</string>
     <string name="unknown_item">This entry needs a newer version of the app</string>
     <string name="code">Code</string>

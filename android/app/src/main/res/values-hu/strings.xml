@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Vissza</string>
+    <string name="close">Bezárás</string>
     <string name="cancel">Mégse</string>
     <string name="copy">Másolás</string>
     <string name="settings">Beállítások</string>
@@ -149,6 +150,7 @@
     <string name="visual_plain">Ábra</string>
     <string name="switch_line">Folytatás: %1$s helyett %2$s</string>
     <string name="switch_limit">elfogyott a keret</string>
+    <string name="switch_preferred">a géped ezt a fiókot részesíti előnyben</string>
     <string name="switch_low">kevés maradt a keretből</string>
     <string name="unknown_item">Ehhez a bejegyzéshez újabb alkalmazás kell</string>
     <string name="code">Kód</string>

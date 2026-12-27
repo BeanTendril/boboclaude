@@ -8,7 +8,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,6 +30,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.launch
+import app.tasmeer.multi.data.Repo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -124,7 +128,7 @@ class E2eTest {
 
     @Test fun b2_everyKindOfEntry() {
         fresh(); open("Every kind of entry in one chat")
-        for (text in listOf("Fix the flaky upload test", "test/upload.test.js", s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.from_chat, "Lint the repo"), s(R.string.switch_line, "work@example.com", "main@example.com"),
+        for (text in listOf("Fix the flaky upload test", "test/upload.test.js", s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.from_chat, "Lint the repo"), s(R.string.switch_line, "work@example.com", "main@example.com"), s(R.string.switch_preferred),
             "200 times in a row", "report.txt", s(R.string.file_missing), "Test time", "Summary of the chat", "The network of the PC", s(R.string.unknown_item), s(R.string.background_work)))
             tag("messages").performScrollToNode(hasText(text, substring = true))
     }
@@ -224,10 +228,36 @@ class E2eTest {
         until("the model changed") { repo.open.value?.chat?.model == "haiku" }
         ui.onNodeWithText("work@example.com").performScrollTo().performClick()
         until("the account changed") { repo.open.value?.chat?.accountId == "acc-work" }
+        ui.onNodeWithContentDescription(s(R.string.close)).performClick() // not only Back: a hidden keyboard may swallow that
+        until("the sheet is gone") { ui.onAllNodesWithContentDescription(s(R.string.close)).fetchSemanticsNodes().isEmpty() }
     }
 
-    @Test fun f1_newChatWithItsKeyLost() {
-        fresh(); ctl("/next?do=lose-key"); tag("new-chat").performClick(); ui.onNodeWithText("maps").performClick(); send("A new thing")
+    @Test fun e4_anotherAccountIsLocked() {
+        fresh(); open("A quiet chat"); val was = repo.open.value!!.chat!!.accountId; val said = java.util.Collections.synchronizedList(ArrayList<String>())
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { repo.said.collect { said += it } }
+        ctl("/next?do=locked"); tag("who").performClick(); ui.onNodeWithText("work@example.com").performScrollTo().performClick()
+        until("the PC's sentence") { said.singleOrNull()?.contains("main@example.com") == true }; job.cancel()
+        assertEquals(was, repo.open.value?.chat?.accountId)
+    }
+
+    @Test fun f2_newChatOnALockedAccount() {
+        fresh(); ctl("/next?do=locked"); tag("new-chat").performClick()
+        ui.onNodeWithText("maps").performClick(); send("On the wrong account"); see("main@example.com runs Claude")
+        assertEquals("On the wrong account", repo.outbox.value.single().text); assertEquals(emptyList<String>(), runs())
+        ui.onNodeWithText(s(R.string.take_back)).performClick()
+        until("the text is back") { repo.outbox.value.isEmpty() && repo.drafts.value[Repo.NEW]?.text == "On the wrong account" }
+        repo.typed(Repo.NEW, "")
+    }
+
+    @Test fun d4_wordsOfAFileMessageAreRefused() {
+        fresh(); open("A quiet chat"); ctl("/next?do=words"); send("Attached file"); see("Write it in your own words")
+        ui.onNodeWithText(s(R.string.take_back)).performClick()
+        until("the text is back in the box") { repo.outbox.value.isEmpty() && repo.drafts.value["claude:empty"]?.text == "Attached file" }
+        assertEquals(emptyList<String>(), runs()); tag("message").performTextReplacement("")
+    }
+
+    @Test fun f1_newChatLosesItsAnswer() {
+        fresh(); ctl("/next?do=lose"); tag("new-chat").performClick(); ui.onNodeWithText("maps").performClick(); send("A new thing")
         finished("claude:")
         assertEquals(listOf("A new thing"), runs()); assertEquals("maps", repo.open.value?.chat?.folder); assertEquals(1, mine("A new thing"))
     }

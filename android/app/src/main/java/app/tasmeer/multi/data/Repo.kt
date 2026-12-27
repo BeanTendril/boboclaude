@@ -84,6 +84,9 @@ class Repo(private val context: Context) {
     val echoes: StateFlow<List<Echo>> = _echoes
     private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 4)
     val notices: SharedFlow<Notice> = _notices
+    private val _said = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** what the PC itself said to the person, in its own words */
+    val said: SharedFlow<String> = _said
 
     private val box = Outbox({ disk.outbox = it }, disk.outbox)
     val outbox: StateFlow<List<Outgoing>> = box.all
@@ -298,7 +301,10 @@ class Repo(private val context: Context) {
 
     /** Something the person asked for; when it does not work, they are told. */
     private fun act(f: suspend () -> Unit) = scope.launch {
-        try { f() } catch (_: NoAnswer) { _notices.emit(Notice.Offline) } catch (_: CallError) { _notices.emit(Notice.Failed) } catch (_: IllegalArgumentException) { _notices.emit(Notice.Failed) }
+        try { f() } catch (_: NoAnswer) { _notices.emit(Notice.Offline) }
+        // the PC's sentence says what to do instead, such as which account is the locked one
+        catch (e: CallError) { val why = e.message.orEmpty(); if (e.code == "not-allowed" && why.isNotBlank()) _said.emit(why) else _notices.emit(Notice.Failed) }
+        catch (_: IllegalArgumentException) { _notices.emit(Notice.Failed) }
     }
 
     fun openChat(key: String) {

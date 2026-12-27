@@ -1,7 +1,7 @@
 // A pretend PC for the Android app (Dec 26, 2026): the mobile gateway of docs/mobile-protocol.md with made-up chats, and ways to
 // misbehave. Pairing and proof are the PC's real server/auth.js, on a folder of its own in the temp directory.
 //   node mock-host.cjs [--port 7899] [--speed 1]     the contract on --port, the control on the port after it, both on 127.0.0.1
-// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|lose-key|steer | /stats | /reset
+// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|steer|locked|words | /stats | /reset
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth } = require('../../server/auth.js');
@@ -75,22 +75,14 @@ const api = {
   send: (a) => once(a, () => { const c = chatOf(a.key); return start(c, { clientId: a.clientId, text: a.text, files: filesOf(a) }); }),
   'chat-new': (a) => once(a, () => {
     const f = db.folders.find((x) => x.id === a.folderId); const acc = db.accounts.find((x) => x.id === a.accountId); if (!f || !acc) throw new No('bad-request', 'Folder or account');
-    const files = filesOf(a); const from = id('new:'); const to = 'claude:' + id('');
-    const c = { key: from, title: a.text.slice(0, 60), folder: f.name, engine: 'claude', accountId: acc.id, model: a.model || 'opus', effort: a.effort || 'high', mode: a.mode || 'edit', updatedAt: Date.now(), unread: false, pinned: false, state: 'working' };
-    db.chats.unshift(c); start(c, { clientId: a.clientId, text: a.text, files }); const lost = take('lose-key');
-    setTimeout(() => { // the real key comes a little later
-      for (const o of [db.items, db.live, db.background, queues]) if (o[from]) { o[to] = o[from]; delete o[from]; }
-      if (running.has(from)) { running.set(to, running.get(from)); running.delete(from); }
-      c.key = to; alias.set(from, to); for (const p of conns) if (p.open === from) p.open = to;
-      if (lost) { for (const p of conns) p.ws.terminate(); } else ev('chat-key', { from, to });
-      ev('chats', { upsert: [c], removed: [from] });
-    }, 1500 / SPEED);
-    return { status: 'sent', key: from };
+    const files = filesOf(a); const c = { key: 'claude:' + id(''), title: a.text.slice(0, 60), folder: f.name, engine: 'claude', accountId: acc.id, model: a.model || 'opus', effort: a.effort || 'high', mode: a.mode || 'edit', updatedAt: Date.now(), unread: false, pinned: false, state: 'working' };
+    db.chats.unshift(c); start(c, { clientId: a.clientId, text: a.text, files }); // the real key at once; `chat-key` is never sent in API 1
+    return { status: 'sent', key: c.key };
   }),
   stop: (a) => { const c = chatOf(a.key); const r = running.get(c.key); if (r) { r.stopped = true; r.answered?.(); } delete db.background[c.key]; if (!r) { live(c.key, null); touch(c, { state: 'idle' }); } return {}; },
   unqueue: (a) => { const q = queues[real(a.key)] || []; const i = q.findIndex((x) => x.id === a.id); if (i >= 0) q.splice(i, 1); queueEv(real(a.key)); return { removed: i >= 0 }; },
   answer: (a) => { const c = chatOf(a.key); const l = db.live[c.key]; if (!l?.ask || l.ask.id !== a.askId) return { ok: false }; const r = running.get(c.key); if (r) r.answered(); else { live(c.key, null); touch(c, { state: 'idle' }); push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: a.decision === 'allow' ? 'Allowed from the phone' : 'Not allowed' }); } return { ok: true }; },
-  'set-chat': (a) => { const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
+  'set-chat': (a) => { locked(); const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
   'usage-refresh': () => { for (const x of db.accounts) if (x.signedIn) x.checkedAt = Date.now(); ev('accounts', { accounts: db.accounts }); return {}; },
   artifacts: () => ({ artifacts: [] }),
   'file-ticket': (a) => { const all = itemsOf(chatOf(a.key).key).flatMap((i) => [...(i.files || []), ...(i.file ? [i.file] : [])]); const f = all.find((x) => x.id === a.fileId && !x.missing); if (!f) throw new No('not-found', 'No such file'); const t = id('f'); tickets.set(t, { file: f }); return { path: '/m/file/' + t, name: f.name, mime: f.mime, size: f.size }; },
@@ -98,10 +90,12 @@ const api = {
   devices: (a, p) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === p.device })) }),
   'device-remove': (a) => ({ removed: auth.remove(a.id) }),
 };
+const locked = () => { if (take('locked')) throw new No('not-allowed', 'Only the account main@example.com runs Claude on this PC now.'); };
 async function once(a, go) { // the same clientId: the same answer, and nothing starts
   if (!/^[0-9a-f-]{36}$/i.test(a.clientId || '')) throw new No('bad-request', 'clientId');
   if (sends.has(a.clientId)) return sends.get(a.clientId);
   if (take('uncertain')) { const r = { status: 'uncertain', key: a.key }; sends.set(a.clientId, r); return r; }
+  locked(); if (take('words')) throw new No('bad-request', 'This is a message with a file from the PC. Write it in your own words.');
   if (take('refuse')) { const r = { status: 'refused', key: a.key, reason: 'The account is not signed in' }; sends.set(a.clientId, r); return r; }
   const r = go(); sends.set(a.clientId, r);
   if (take('lose-long')) { for (const c of conns) c.ws.terminate(); offline = true; return new Promise(() => {}); } // until /offline?on=0

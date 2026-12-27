@@ -191,7 +191,7 @@ data class SwitchItem(
     override val at: Long = 0,
     val from: String = "",
     val to: String = "",
-    /** limit, low */
+    /** limit, low, preferred */
     val why: String = "",
     /** resent, carried, waiting, no */
     val resumed: String = "",

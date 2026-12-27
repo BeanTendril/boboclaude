@@ -45,6 +45,7 @@ fun Root(repo: Repo) {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
+    LaunchedEffect(repo) { repo.said.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
     val pc by repo.pc.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(tm.bg)) {
         val p = pc

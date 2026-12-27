@@ -64,7 +64,7 @@ fun ItemView(item: Item, actions: ItemActions) {
         is VisualItem -> VisualEntry(item, actions)
         is SwitchItem -> Line(
             stringResource(R.string.switch_line, item.from, item.to) +
-                when (item.why) { "limit" -> ": " + stringResource(R.string.switch_limit); "low" -> ": " + stringResource(R.string.switch_low); else -> "" },
+                when (item.why) { "limit" -> ": " + stringResource(R.string.switch_limit); "low" -> ": " + stringResource(R.string.switch_low); "preferred" -> ": " + stringResource(R.string.switch_preferred); else -> "" },
         )
         is NoteItem -> Line(item.text)
         is ErrorItem -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -41,6 +41,7 @@ module.exports = function data(now = Date.now()) {
       { id: 't:s3', at: t(24), type: 'step', kind: 'edit', name: 'Edit', detail: 'test/upload.test.js', state: 'ok', endedAt: t(24) },
       { id: 't:s4', at: t(23), type: 'step', kind: 'test', name: 'Bash', detail: 'node --test test/upload.test.js', state: 'interrupted' },
       { id: 'a4', at: t(20), type: 'switch', from: 'work@example.com', to: 'main@example.com', why: 'limit', resumed: 'carried' },
+      { id: 'a4b', at: t(19.5), type: 'switch', from: 'main@example.com', to: 'home@example.com', why: 'preferred', resumed: 'no' },
       { id: 'a5', at: t(18), type: 'assistant', text: 'The test passes now, 200 times in a row.' },
       { id: 'a6', at: t(17), type: 'files', files: [img, { id: 'file-txt', name: 'report.txt', mime: 'text/plain', size: 2048, kind: 'text' }, { id: 'file-gone', name: 'old.pdf', mime: 'application/pdf', size: 1, kind: 'pdf', missing: true }], caption: 'What changed' },
       { id: 'a7', at: t(16), type: 'visual', visual: { tmviz: 1, title: 'Test time', summary: 'Seconds per run, before and after', chart: { type: 'bar', x: { label: 'Run', type: 'category' }, y: { label: 'Seconds', unit: 's' }, series: [{ name: 'upload', points: [{ x: 'before', y: 4.1 }, { x: 'after', y: 1.2 }] }] } }, file: { id: 'file-viz', name: 'time.tmviz.json', mime: 'application/json', size: 400, kind: 'visual' }, summary: 'Seconds per run, before and after' },

@@ -1,6 +1,7 @@
 package app.tasmeer.multi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -32,7 +34,10 @@ import app.tasmeer.multi.data.Repo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tm.raise, contentColor = tm.fg) {
+    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tm.raise, contentColor = tm.fg, dragHandle = {
+        // a way out that is always there: a tall sheet leaves nothing beside it to tap, and a keyboard that has just gone may swallow Back (seen Dec 27, 2026, Android 16)
+        Box(Modifier.fillMaxWidth()) { BottomSheetDefaults.DragHandle(Modifier.align(Alignment.Center)); IconAction(Icons.close, R.string.close, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), onClick = onClose) }
+    }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), content = content)
     }
 
