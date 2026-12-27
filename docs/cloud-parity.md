@@ -245,8 +245,8 @@ side come first. Android is built first, so work on the PC side that both need i
 9. **Read or stop one helper** (G2, G3; new; new calls and the PC side). Done when: a row opens its steps and result, and Stop on it ends that one only while the
    answer goes on.
 10. **Rename, pin, archive** (L6; new; new calls). Done when: a long press opens the menu, the change is on the PC at once, and archive can be taken back.
-11. **Commands, skills and project files in the box** (B4, B5; new; new calls). Done when: / lists what the PC has, @ finds files inside this chat's folder
-    only, and no full path reaches the phone.
+11. **Commands and skills in the box** (B5; new; new call). Done when: / lists what the PC has, and no full path reaches the phone. Left out: @ for the project's
+    files (B4), as the PC's owner wants no file browsing from the internet (decided Dec 27, 2026).
 12. **How full the chat's memory is, with one press to make room** (M3, M5; new; new field). Done when: a number shows from 80%, and the press asks once.
 13. **What is left to do** (S5; new; new field; the PC side reads the list the chat keeps). Done when: done, now and next show in one quiet place, and no list means no box.
 14. **Projects and scheduled work** (G7, G8; new; new calls). Done when: a project shows which worker waits, works or is ready, a question to you can be answered there,

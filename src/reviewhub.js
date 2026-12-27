@@ -53,19 +53,19 @@ function createReviewHub(d) {
     try { return await d.exactLast(key, cwd, ts); } catch { return null; }
   }
   const nobody = { ok: false, state: 'no-folder', message: 'This chat has no folder on this computer.' };
-  d.handle('changes', async (_e, key, which) => {
+  async function changesOf(key, which) { // for the window, and for the phone (Dec 27, 2026)
     key = norm(key); const cwd = key && cwdOf(key); if (!cwd) return nobody;
     which = ['uncommitted', 'branch', 'last'].includes(which) ? which : 'uncommitted';
     const exact = which === 'last' ? await exactOf(key, cwd) : null; // the saved copy from before the last message (src/checkpointhub.js), Dec 18, 2026
-    const r = await C.view(cwd, which, { base: baseOf(cwd), files: which === 'last' ? await editedFiles(key) : null, exact });
-    if (r.ok) { countKnown(key, r); }
-    return r;
-  });
-  d.handle('changes-file', async (_e, key, which, rel, oldPath) => {
+    return C.view(cwd, which, { base: baseOf(cwd), files: which === 'last' ? await editedFiles(key) : null, exact });
+  }
+  d.handle('changes', async (_e, key, which) => { const r = await changesOf(key, which); if (r.ok) countKnown(norm(key), r); return r; });
+  const changedFile = async (key, which, rel, oldPath) => {
     key = norm(key); const cwd = key && cwdOf(key); if (!cwd) return nobody;
     const exact = which === 'last' ? await exactOf(key, cwd) : null;
     return C.fileView(cwd, which === 'branch' ? 'branch' : exact ? 'last' : 'uncommitted', rel, { base: baseOf(cwd), oldPath, exact });
-  });
+  };
+  d.handle('changes-file', (_e, key, which, rel, oldPath) => changedFile(key, which, rel, oldPath));
   // the header badge: files changed now, for the open chat; sent only when it changed
   const counts = new Map(); let counting = false;
   function countKnown(key, r) { // a full reading is also a fresh count (the uncommitted view lists exactly what the badge counts)
@@ -233,7 +233,7 @@ function createReviewHub(d) {
   d.handle('pr-watch-dismiss', (_e, key) => { key = norm(key); const rec = key && watchOf(key); if (rec && !rec.on) { setWatch(key, null); return true; } return false; });
 
   return {
-    wrapSend,
+    wrapSend, changesOf, changedFile,
     // the window just opened this chat: everything it shows about it
     stopCounting, onRunEnd(key) { if (follow && follow.key === key) follow.again = true; }, // its reply ended: the lines it changed show at the next look
     onOpen(key) { if (!norm(key)) return; pushReview(key); pushWatch(key); counts.delete(key); refreshCount(key); }, // counts.delete: a phone that just connected has not heard the number yet

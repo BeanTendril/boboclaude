@@ -61,6 +61,14 @@ jobs:
           test/mobile-gateway-guard.test.cjs
           test/mobile-gateway-cli.test.cjs
           test/mobile-gateway-attached.test.cjs
+          test/mobile-gateway-asks.test.cjs
+          test/mobile-gateway-changes.test.cjs
+          test/mobile-gateway-helper.test.cjs
+          test/mobile-gateway-organise.test.cjs
+          test/mobile-gateway-memory.test.cjs
+          test/mobile-gateway-todo.test.cjs
+          test/mobile-gateway-commands.test.cjs
+          test/mobile-gateway-notify.test.cjs
           test/server-rpc.test.cjs
           test/server-signin.test.cjs
           test/server-folders.test.cjs

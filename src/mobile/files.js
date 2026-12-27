@@ -84,7 +84,7 @@ function create({ secret: key0, dataDir = '' }) {
     const name = nameOf(p); const mime = MIME[path.extname(name).slice(1).toLowerCase()] || 'application/octet-stream'; const f = real(p, opts);
     return { id: idOf(key, p), name, mime, size: f ? f.size : 0, kind: kindOf(name, mime), ...(f ? {} : { missing: true }) };
   }
-  return { idOf, refOf,
+  return { idOf, refOf, read: (p, max) => readText(p, max, opts), // a file's words, by the same rules as for sending it
     resolve(key, fileId, raw) {
       const p = pathsOf(raw).find((x) => idOf(key, x) === fileId); const f = p === undefined ? null : real(p, opts);
       return f && f.size <= MAX_BYTES ? { path: f.path, ref: refOf(key, p) } : null;
