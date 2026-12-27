@@ -3,10 +3,12 @@
 Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC side (`c7aeda5`). Steps, cards and background work came after it on the same day: the rows marked **new**, the unit tests, the mock tests
 (old and new ones), the real PC side, R8 and the pictures were run on that newer code. The rows "by hand" were not run again, except the build.
 
+The to-do box, the memory line and the clock on the live line came later that day: unit, mock, R8, pictures and the real PC side were run again. The real PC side steps do not look at those three.
+
 **No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400.
 
-- **Unit**: `gradlew testDebugUnitTest`, 63 tests on the PC, no Android.
-- **Mock**: `mock-host/e2e.cjs`, 49 tests (22 of them `m...`, new) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
+- **Unit**: `gradlew testDebugUnitTest`, 64 tests on the PC, no Android.
+- **Mock**: `mock-host/e2e.cjs`, 51 tests (24 of them `m...`) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
 - **Real PC side**: `mock-host/gateway.cjs`, 20 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
 - **By hand**: a command or a look, no test that stays.
 
