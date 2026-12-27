@@ -5,7 +5,7 @@ Tasmeer Multi. It steers the last work on our Android app and then the desktop.
 It says what a thing does for the person. It is not a drawing of the Claude app: our look is [DESIGN.md](../DESIGN.md), our rules are
 [PRODUCT.md](PRODUCT.md), and no text, icon, picture or layout of the Claude app belongs in our work.
 
-**What was compared.** Desktop: this repository at `6a129e9`. Android: the local branch `tm/android-app-base-connection-951969` at `20e18ab`.
+**What was compared.** Desktop: this repository at `6a129e9`. Android: the local branch `tm/android-app-base-connection-951969` at `b22bb37`.
 Both were read as code on Dec 27, 2026. Neither was run for this list.
 
 ## How to read the tables
