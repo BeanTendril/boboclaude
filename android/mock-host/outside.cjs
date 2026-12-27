@@ -8,7 +8,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const screen = () => { try { adb('shell', 'uiautomator', 'dump', '/sdcard/w.xml'); return adb('shell', 'cat', '/sdcard/w.xml'); } catch { return ''; } };
 async function see(words, ms = 20e3) { // -> the middle of what shows these words
   const end = Date.now() + ms; let x = '';
-  while (Date.now() < end) { x = screen(); for (const n of x.match(/<node .*?bounds="[^"]*"/g) || []) { const t = [/ text=("|')(.*?)\1/, / content-desc=("|')(.*?)\1/].map((r) => (r.exec(n) || [])[2] || ''); if (t.some((s) => s.includes(words))) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n).slice(1).map(Number); return [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1]; } } await wait(300); }
+  while (Date.now() < end) { x = screen(); for (const n of x.match(/<node .*?bounds="[^"]*"/g) || []) { const t = [/ text=("|')(.*?)\1/, / content-desc=("|')(.*?)\1/].map((r) => (r.exec(n) || [])[2] || ''); if (t.some((s) => (words instanceof RegExp ? words.test(s) : s.includes(words)))) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n).slice(1).map(Number); return [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1]; } } await wait(300); }
   throw new Error(`never saw "${words}"`);
 }
 const tap = async (words) => { const [x, y] = await see(words); adb('shell', 'input', 'tap', String(x), String(y)); await wait(400); };

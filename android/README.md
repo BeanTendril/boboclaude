@@ -65,6 +65,12 @@ Good to know:
 - `answers` of an `Ask` is an object from the question's text to the picked label, or to a list of labels. `QuestionItem.answers` is an object from the question's text to the answer's text; it is kept as raw JSON, so another shape breaks nothing.
 - Colours, type and parts come from `tm`, `Type`, `Icons` and `Parts.kt`. Texts go into `values` and `values-hu`; lint stops the build when one is missing.
 - A preview in a process of its own gets its own `App` object. `App.repo` is made on first use: do not touch it there.
+- What the PC puts in: `docs/mobile-protocol.md`, section 4, and for visuals `docs/visuals.md` with its examples in `test/fixtures/tmviz/`. `item.visual` is the checked copy: titles
+  and labels are always there, a time is milliseconds since 1970 in UTC. A file with `missing: true` cannot be opened; its name and summary still are to be shown.
+- A step's `state` is `running`, `ok`, `error`, `interrupted` or `unknown`; `unknown` means nobody can tell, so do not draw it as done. A question's is `open`, `answered`, `skipped` or `unknown`.
+- `AskEntry` for a question only says "Answer this on your PC" today. The way back is there already: `actions.answer(ask.id, true, answers)`.
+- Who owns what: steps, plans, questions, the live line, asks and background work are `ui/activity/`; visuals and files are `ui/visual/`, the artifact list `ui/artifacts/`, an opened file `preview/`.
+  The two parts share only `ItemViews.kt`, the texts and the mock's data; neither needs a change in `core/` or `data/`.
 - `mock-host/data.cjs` has a chat with one of each kind of entry, "Every kind of entry in one chat". Add your cases there.
 
 ## Try it without a PC
@@ -74,18 +80,21 @@ Good to know:
 ```
 cd mock-host
 npm ci
-powershell -ExecutionPolicy Bypass -File emulator.ps1 start       the virtual device "tasmeer-test", without a window
-node e2e.cjs                                                      all tests on it, about two minutes; needs gradlew assembleDebug assembleDebugAndroidTest first
+powershell -ExecutionPolicy Bypass -File emulator.ps1 start       the virtual device "tasmeer-test2" on port 5586, without a window
+node e2e.cjs                                                      all tests on it, about two minutes; it empties the app there; needs gradlew assembleDebug assembleDebugAndroidTest first
 node e2e.cjs a2 c3 k1 k2                                          only some; a2 pairs an empty app
 node e2e.cjs a2 --shots                                           pictures of every main screen into mock-host/shots/
 powershell -ExecutionPolicy Bypass -File emulator.ps1 stop
 ```
 
-The virtual device is made once: `android sdk install system-images/android-36/default/x86_64`, then `avdmanager create avd -n tasmeer-test -k "system-images;android-36;default;x86_64" -d pixel_7`.
+`emulator.ps1 start` makes the virtual device the first time, from the system image `system-images/android-36/default/x86_64` of the Android SDK. The scripts install and empty the app, so they
+stop when anything but `tasmeer-test2` answers on that port. Do not use Gradle's `connectedDebugAndroidTest`: it runs on every connected device, a real phone too, and removes the app from it at the end.
 
 The release is shrunk by R8, which the tests above do not see: `gradlew assembleDebug -Ptm.minify`, then `node smoke.cjs` drives such a build from outside.
 
-Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched.
+Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched. It takes about four minutes.
 
-By hand: `node mock-host.cjs`, `adb -s emulator-5584 reverse tcp:7899 tcp:7899`, the address `http://127.0.0.1:7899` in the debug app, and a code from `curl -X POST http://127.0.0.1:7900/pair`;
+What was checked how, and what was not: [TESTED.md](TESTED.md).
+
+By hand: `node mock-host.cjs`, `adb -s emulator-5586 reverse tcp:7899 tcp:7899`, the address `http://127.0.0.1:7899` in the debug app, and a code from `curl -X POST http://127.0.0.1:7900/pair`;
 `/confirm` confirms it. The other switches are at the top of `mock-host.cjs`.
