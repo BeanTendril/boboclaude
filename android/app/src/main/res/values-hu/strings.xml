@@ -37,7 +37,7 @@
     <string name="pair_locked">Túl sok hibás kód. Várj 15 percet, aztán próbáld újra.</string>
     <string name="pair_busy">Más telefonok várnak megerősítésre. Előbb azokat erősítsd meg vagy töröld a gépeden.</string>
     <string name="pair_failed">A géped ezt nem fogadta el. Próbáld újra egy új kóddal.</string>
-    <string name="pair_unreachable">A géped ezen a címen nem érhető el. Be van kapcsolva, és fut a Tasmeer Multi?</string>
+    <string name="pair_unreachable">A géped ezen a címen nem érhető el. Be van kapcsolva, és fut a Bobo Claude?</string>
     <string name="pair_was_removed">Ezt a telefont törölték a gépeden. A folytatáshoz párosítsd újra.</string>
     <string name="pair_key_no_good">A géped már nem ismeri ennek a telefonnak a kulcsát. A folytatáshoz párosítsd újra.</string>
     <string name="pair_not_confirmed">A számot senki nem erősítette meg időben a gépen. Párosítsd újra egy új kóddal.</string>

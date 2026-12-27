@@ -830,3 +830,7 @@ on Dec 23. The picture he posted (a lead chat at the left, one task at the right
 - A chat row no longer shows its project and worktree under the title (one line, as in the
   reference); both are in the row's tooltip and in the header's breadcrumb, and search still matches
   the folder.
+
+## The phone app in the window's colours (Dec 27, 2026)
+
+The Android app is named Bobo Claude and wears the window's neutral dark (bg #191919, message box #303030, bubble #2a2a2a, selected #383838, accent #d97757) and warm light (bg #faf9f5, accent #b3552f). Selected text is blue. A chat is one line: name, state, who answers. Only "Needs you" stands on clay. The message box is one row with "+"; the folder and the model sit under it.

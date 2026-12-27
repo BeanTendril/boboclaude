@@ -63,12 +63,12 @@ import app.tasmeer.multi.core.OutFile
 import app.tasmeer.multi.data.Draft
 import app.tasmeer.multi.data.Repo
 
-/** The message box: what is attached, the words, who answers, and under it what is left of that account's limits. */
+/** The message box, laid out as in the window on the PC: one row to write in, under it the folder and who answers, then the limits. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Composer(
     repo: Repo, key: String, accounts: List<Account>, accountId: String, model: String, effort: String, mode: String?, working: Boolean, hint: Int,
-    ready: Boolean = true, onAccount: (String) -> Unit, onModel: (String) -> Unit, onEffort: (String) -> Unit, onMode: (String) -> Unit = {}, onSend: (String, List<OutFile>) -> Unit,
+    ready: Boolean = true, folder: String = "", onAccount: (String) -> Unit, onModel: (String) -> Unit, onEffort: (String) -> Unit, onMode: (String) -> Unit = {}, onSend: (String, List<OutFile>) -> Unit,
 ) {
     val drafts by repo.drafts.collectAsStateWithLifecycle()
     val copying by repo.copying.collectAsStateWithLifecycle()
@@ -87,7 +87,7 @@ fun Composer(
         Modifier.fillMaxWidth().windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val shape = RoundedCornerShape(20.dp)
+        val shape = RoundedCornerShape(24.dp)
         Column(Modifier.widthIn(max = 736.dp).fillMaxWidth().clip(shape).background(tm.raise).border(1.dp, tm.line2, shape)) {
             if (draft.files.isNotEmpty() || copying) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 draft.files.forEach { f ->
@@ -101,24 +101,13 @@ fun Composer(
                 if (copying) Text(stringResource(R.string.attach_reading), color = tm.fg3, style = Type.meta)
             }
             val words = stringResource(hint)
+            Row(Modifier.padding(horizontal = 2.dp, vertical = 2.dp), verticalAlignment = Alignment.Bottom) {
+            IconAction(Icons.plus, R.string.attach) { attaching = true }
             BasicTextField(
-                field, Modifier.fillMaxWidth().testTag("message").semantics { contentDescription = words }, textStyle = Type.body.copy(color = tm.fg), cursorBrush = SolidColor(tm.fg),
+                field, Modifier.weight(1f).testTag("message").semantics { contentDescription = words }, textStyle = Type.body.copy(color = tm.fg), cursorBrush = SolidColor(tm.fg),
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                decorator = { inner -> Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)) { if (field.text.isEmpty()) Text(words, color = tm.fg3, style = Type.body); inner() } },
+                decorator = { inner -> Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) { if (field.text.isEmpty()) Text(words, color = tm.fg3, style = Type.body); inner() } },
             )
-            Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Icons.clip, R.string.attach) { attaching = true }
-                val name = listOf(modelName(account, model), if (effort.isEmpty()) "" else effortName(effort)).filter { it.isNotEmpty() }
-                val who = stringResource(R.string.who_answers, (listOf(account?.label.orEmpty()) + name).joinToString(", "))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Row(
-                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = accounts.isNotEmpty(), role = Role.Button) { picking = true }.testTag("who").semantics(mergeDescendants = true) { contentDescription = who }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SeatToken(account, 20.dp)
-                    Text(name.firstOrNull() ?: account?.label.orEmpty(), Modifier.weight(1f, fill = false), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W500), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (name.size > 1) Text(name[1], color = tm.fg3, style = Type.control, maxLines = 1)
-                    Icon(Icons.down, null, Modifier.size(14.dp), tint = tm.fg3)
-                } }
                 if (working) IconAction(Icons.stop, R.string.stop, Modifier.testTag("stop"), tint = tm.fg) { repo.stop(key) }
                 val send = stringResource(R.string.send)
                 Box(
@@ -127,9 +116,23 @@ fun Composer(
                 ) { Box(Modifier.size(36.dp).background(if (sendable) tm.invert else tm.sel, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.send, null, Modifier.size(18.dp), tint = if (sendable) tm.onInvert else tm.fg3) } }
             }
         }
+        Row(Modifier.widthIn(max = 736.dp).fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(folder, Modifier.weight(1f), color = tm.fg3, style = Type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val name = listOf(modelName(account, model), if (effort.isEmpty()) "" else effortName(effort)).filter { it.isNotEmpty() }
+            val who = stringResource(R.string.who_answers, (listOf(account?.label.orEmpty()) + name).joinToString(", "))
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = accounts.isNotEmpty(), role = Role.Button) { picking = true }.testTag("who").semantics(mergeDescendants = true) { contentDescription = who }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SeatToken(account, 20.dp)
+                Text(name.firstOrNull() ?: account?.label.orEmpty(), Modifier.widthIn(max = 160.dp), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W500), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (name.size > 1) Text(name[1], color = tm.fg3, style = Type.control, maxLines = 1)
+                Icon(Icons.down, null, Modifier.size(14.dp), tint = tm.fg3)
+            }
+        }
         // on a low screen (a phone on its side, or the keyboard up) the words of the chat need the room more
         val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
-        if (!low && !WindowInsets.isImeVisible && account != null) FlowRow(Modifier.padding(top = 8.dp).testTag("limits"), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (!low && !WindowInsets.isImeVisible && account != null) FlowRow(Modifier.testTag("limits"), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             account.limits.filter { it.id == "5h" || it.id == "week" }.forEach { LimitLine(it) }
         }
     }

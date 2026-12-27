@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasmeer.multi.R
+import androidx.compose.ui.graphics.Color
+import app.tasmeer.multi.core.Account
 import app.tasmeer.multi.core.Chat
 import app.tasmeer.multi.core.LinkState
 import app.tasmeer.multi.core.Outgoing
@@ -105,7 +107,7 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
             query.isNotBlank() -> {
                 val l = found
                 if (l == null) word(if (link is LinkState.Online) R.string.chats_loading else R.string.link_off) else if (l.isEmpty()) word(R.string.search_none)
-                else rows("f", l, unsent, onOpen)
+                else rows("f", l, unsent, accounts, onOpen)
             }
             else -> {
                 items(unsent[""].orEmpty(), key = { it.shownIn }) { o -> UnsentRow(o) { onOpen(o.shownIn) } }
@@ -114,10 +116,17 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
                 else {
                     val waiting = all.filter { it.state == "waiting" }
                     val pinned = all.filter { it.pinned && it.state != "waiting" }
-                    if (waiting.isNotEmpty()) { item("t-w") { SectionTitle(stringResource(R.string.needs_you), waiting.size) }; rows("w", waiting, unsent, onOpen) }
-                    if (pinned.isNotEmpty()) { item("t-p") { SectionTitle(stringResource(R.string.pinned), pinned.size) }; rows("p", pinned, unsent, onOpen) }
+                    if (waiting.isNotEmpty()) {
+                        // only what waits for the person stands on clay (Dec 27, 2026)
+                        item("t-w") { Box(Modifier.needs(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))) { SectionTitle(stringResource(R.string.needs_you)) } }
+                        items(waiting, key = { "w" + it.key }) { c ->
+                            val end = if (c === waiting.last()) 16.dp else 0.dp
+                            Box(Modifier.needs(RoundedCornerShape(bottomStart = end, bottomEnd = end))) { ChatRow(c, unsent.containsKey(c.key), accounts.find { it.id == c.accountId }) { onOpen(c.key) } }
+                        }
+                    }
+                    if (pinned.isNotEmpty()) { item("t-p") { SectionTitle(stringResource(R.string.pinned)) }; rows("p", pinned, unsent, accounts, onOpen) }
                     item("t-c") { SectionTitle(stringResource(R.string.chats)) }
-                    rows("c", all.filter { !it.pinned && it.state != "waiting" }, unsent, onOpen)
+                    rows("c", all.filter { !it.pinned && it.state != "waiting" }, unsent, accounts, onOpen)
                 }
             }
         }
@@ -126,8 +135,10 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
 }
 
 private fun LazyListScope.word(text: Int) = item { Text(stringResource(text), Modifier.fillMaxWidth().padding(32.dp), color = tm.fg3, style = Type.control, textAlign = TextAlign.Center) }
-private fun LazyListScope.rows(part: String, l: List<Chat>, unsent: Map<String, List<Outgoing>>, onOpen: (String) -> Unit) =
-    items(l, key = { part + it.key }) { c -> ChatRow(c, unsent.containsKey(c.key)) { onOpen(c.key) } }
+private fun LazyListScope.rows(part: String, l: List<Chat>, unsent: Map<String, List<Outgoing>>, accounts: List<Account>, onOpen: (String) -> Unit) =
+    items(l, key = { part + it.key }) { c -> ChatRow(c, unsent.containsKey(c.key), accounts.find { it.id == c.accountId }) { onOpen(c.key) } }
+
+private fun Modifier.needs(shape: RoundedCornerShape) = fillMaxWidth().padding(horizontal = 6.dp).clip(shape).background(Color(0x29d97757))
 
 @Composable
 private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modifier) {
@@ -146,26 +157,24 @@ private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun ChatRow(c: Chat, unsent: Boolean, onClick: () -> Unit) {
+private fun ChatRow(c: Chat, unsent: Boolean, account: Account?, onClick: () -> Unit) {
     val news = c.unread || c.state != "idle"
     val state = when (c.state) { "working" -> R.string.state_working; "waiting" -> R.string.state_waiting; "queued" -> R.string.state_queued; "background" -> R.string.state_background; else -> null }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProjectBadge(c.folder)
-            Text(c.folder, Modifier.weight(1f), color = tm.fg3, style = Type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (unsent) Text(stringResource(R.string.not_sent), color = tm.warn, style = Type.meta)
-            if (c.state == "working" || c.state == "background") WorkingBars()
-            if (state != null) Text(stringResource(state), color = if (c.state == "waiting") tm.warn else tm.fg2, style = Type.meta)
-            else {
-                val unread = stringResource(R.string.unread)
-                if (c.unread) Box(Modifier.semantics { contentDescription = unread }) { Dot(tm.done) }
-                Text(ago(c.updatedAt), color = tm.fg3, style = Type.meta)
-            }
-        }
+    // one line, as in the window on the PC: the name, what it is doing, who answers (Dec 27, 2026)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            c.title.ifEmpty { stringResource(R.string.untitled) }, Modifier.padding(top = 4.dp), color = if (news) tm.fg else tm.fg.copy(alpha = 0.78f),
+            c.title.ifEmpty { stringResource(R.string.untitled) }, Modifier.weight(1f), color = if (news) tm.fg else tm.fg.copy(alpha = 0.82f),
             style = Type.row.copy(fontWeight = if (news) FontWeight.W500 else FontWeight.W400), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        if (unsent) Text(stringResource(R.string.not_sent), color = tm.warn, style = Type.meta)
+        if (c.state == "working" || c.state == "background") WorkingBars()
+        if (state != null) Text(stringResource(state), color = if (c.state == "waiting") tm.warn else tm.fg2, style = Type.meta)
+        else {
+            val unread = stringResource(R.string.unread)
+            if (c.unread) Box(Modifier.semantics { contentDescription = unread }) { Dot(tm.done) }
+            Text(ago(c.updatedAt), color = tm.fg3, style = Type.meta)
+        }
+        if (account != null) SeatToken(account, 18.dp)
     }
 }
 

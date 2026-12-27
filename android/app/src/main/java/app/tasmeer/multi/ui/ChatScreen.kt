@@ -169,7 +169,7 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onBack: () -> Uni
             val fit = accounts.filter { chat?.engine != "claude" || it.engine == "claude" } // a Claude Code chat only goes on with Claude
             Composer(
                 repo, key, fit, chat?.accountId.orEmpty(), chat?.model.orEmpty(), chat?.effort.orEmpty(), mode = null,
-                working = open?.live != null || chat?.state == "working", hint = R.string.message_hint,
+                working = open?.live != null || chat?.state == "working", hint = R.string.message_hint, folder = chat?.folder.orEmpty(),
                 onAccount = { repo.setChat(key, accountId = it) }, onModel = { repo.setChat(key, model = it) }, onEffort = { repo.setChat(key, effort = it) },
                 onSend = { text, files -> repo.send(key, text, files) },
             )
