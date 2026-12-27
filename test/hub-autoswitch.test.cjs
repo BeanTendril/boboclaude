@@ -28,7 +28,7 @@ const ROOMY = {
 
 // a third Claude login, for the cases that pick between two targets (Dec 7: the account switcher's "move the chat to")
 const C3 = { id: 'c-three', engine: 'claude', name: 'Claude three' };
-function inChild(body, { usage = {}, prefs = {}, env: extra = {}, more = [] } = {}) {
+function inChild(body, { usage = {}, prefs = {}, env: extra = {}, more = [], preferred = null } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-hubauto-'));
   const home = path.join(tmp, 'home'); const data = path.join(tmp, 'data'); const shims = path.join(tmp, 'bin'); const mark = path.join(tmp, 'real-cli-started');
   fs.cpSync(path.join(__dirname, 'fixtures', 'home'), home, { recursive: true });
@@ -44,6 +44,7 @@ function inChild(body, { usage = {}, prefs = {}, env: extra = {}, more = [] } = 
   }
   for (const a of more.filter((x) => x.byok)) { fs.mkdirSync(path.join(data, 'accounts', a.engine, a.id), { recursive: true }); fs.writeFileSync(path.join(data, 'accounts', a.engine, a.id, 'byok-key'), 'sk-test-made-up-0123456789'); }
   fs.writeFileSync(path.join(data, 'prefs.json'), JSON.stringify({ accounts: [...ACCOUNTS, ...more], usage: { ...ROOMY, ...usage }, ...prefs }));
+  if (preferred) fs.writeFileSync(path.join(data, 'claude-preference.json'), JSON.stringify(preferred));
   const argvFile = path.join(tmp, 'argv.jsonl');
   const script = `
     const fs = require('fs'); const path = require('path'); const http = require('http');
@@ -132,6 +133,38 @@ test('3% left stays where it is', () => {
   assert.equal(got.moved, null);
 });
 
+test('an available preferred Claude account takes the next turn before its deadline', () => {
+  const got = inChild(sendAndWait('hello there') + 'return state();',
+    { preferred: { accountId: 'c-two', until: new Date(NOW + H).toISOString() } });
+  assert.deepEqual(got.runs, ['claude:c-two']);
+  assert.equal(got.moved?.why, 'preferred');
+});
+
+test('an exhausted or expired preferred Claude account leaves the healthy account in use', () => {
+  for (const [until, usage] of [
+    [NOW + H, { 'c-two': use(win('5-hour', 100), win('Weekly', 30)) }],
+    [NOW - H, {}],
+  ]) {
+    const got = inChild(sendAndWait('hello there') + 'return state();',
+      { usage, preferred: { accountId: 'c-two', until: new Date(until).toISOString() } });
+    assert.deepEqual(got.runs, ['claude:main']);
+    assert.equal(got.moved, null);
+  }
+});
+
+test('an exclusive Claude route queues work when that profile is exhausted even with another profile available', () => {
+  const got = inChild(`
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });
+    await hub.handlers.send(null, 'new', 'wait for the only account');
+    await until(() => ev('queue').some((d) => d.items.length), 5000, 'the waiting message');
+    await settled();
+    return { runs: runs(), queued: ev('queue').some((d) => d.items.length) };`, {
+    usage: { 'c-two': use(win('5-hour', 100), win('Weekly', 30)) },
+    preferred: { accountId: 'c-two', only: true },
+  });
+  assert.deepEqual(got, { runs: [], queued: true });
+});
+
 test('when no other account has room, the chat stays', () => {
   const got = inChild(sendAndWait('hello there') + 'return state();', { usage: { 'main-claude': use(win('5-hour', 99)), 'c-two': use(win('5-hour', 20), win('Weekly', 99, 70)) } });
   assert.deepEqual(got.runs, ['claude:main']);
@@ -206,6 +239,28 @@ test('a reply that runs out while its agent still works: the agent is never stop
   assert.equal(got.stopped, false);
   assert.equal(got.chatAccount, 'c-two');
   assert.equal(got.moved.carry, true);
+});
+
+test('the Claude 5-hour stop switches profiles and resumes the same session after work has started', () => {
+  const got = inChild(`
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });
+    await hub.handlers.send(null, 'new', '[LIMITSTEP] original task');
+    await until(ended, 15000, 'the reply to end');
+    await settled();
+    const projects = path.join(require('os').homedir(), '.claude', 'projects');
+    const previous = fs.readdirSync(projects).flatMap((dir) =>
+      fs.readdirSync(path.join(projects, dir)).filter((file) => file.endsWith('.jsonl'))
+        .map((file) => path.join(projects, dir, file)))
+      .find((file) => fs.readFileSync(file, 'utf8').includes('5-hour limit · resets 2am'));
+    return { ...state(), carryText: userOf((l) => l.moved && l.moved.carry),
+      firstSession: previous && path.basename(previous, '.jsonl'),
+      resumedSession: argvs()[1]?.argv.find((arg, i, args) => args[i - 1] === '--resume') };`,
+  { env: { TM_FAKE_LIMIT_FOR: 'main', TM_FAKE_FIVE_HOUR_STOP: '1' } });
+  assert.deepEqual(got.runs, ['claude:main', 'claude:c-two']);
+  assert.ok(got.firstSession);
+  assert.equal(got.resumedSession, got.firstSession);
+  assert.match(got.carryText, /carry on from where you stopped/i);
+  assert.deepEqual(got.errors, []);
 });
 
 test('at 2% left while the chat still has an agent working: the message goes into that run at once, nothing waits and nothing stops; the move comes once it is free', () => {

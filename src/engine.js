@@ -16,6 +16,7 @@ const notesLib = require('./notes'); // the shared notes every run is given (Dec
 const resets = require('./resets'); // limit resets: what each service says an account holds (Dec 8, 2026)
 const modelLists = require('./models'); // each Claude login's models, from Claude Code itself (Dec 22, 2026)
 const { resultOf } = require('./mobile/items'); // how a step ended, for the phone (Dec 27, 2026)
+const { planLimit } = require('./autoswitch');
 // A key account whose model is not the maker's own (OpenRouter, a compatible service): Claude or OpenAI effort levels
 // mean nothing there, and a thinking setting it does not know could fail the request.
 const foreignModel = (acct) => !!(acct.byok && acct.byok.provider !== 'anthropic' && acct.byok.provider !== 'openai');
@@ -486,7 +487,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
       // turn that ended, a step stopped for it (Read it now: error_during_execution) or a turn that failed. The run waits
       // for that turn; with no sign of one for TURN_GAP_MS it hands the message back (quietEnd).
       const stopText = limitText; limitText = null;
-      const turnError = m.is_error ? (m.result || stopText || m.subtype) : stopText; // a limit stop is an error, flagged or not
+      const turnError = planLimit(stopText) ? stopText : m.is_error ? (m.result || stopText || m.subtype) : stopText;
       if (sentHere.length && !stopping) {
         readingNow = false; lastEnd = { error: turnError || null, cost: m.total_cost_usd };
         emit({ kind: 'turn-end' });
@@ -695,7 +696,7 @@ function lastLines(s) {
   return s.split(/\r?\n/).filter((l) => l.trim() && !/^Reading additional input/.test(l)).slice(-4).join('\n');
 }
 function looksLikeLimit(msg) { // "spend limit": the org's monthly extra-usage cap (Dec 7, 2026, missed until then)
-  return /usage limit|rate limit|limit reached|out of (credits|usage)|quota|too many requests|429|hit your limit|spend limit/i.test(msg || '');
+  return planLimit(msg) || /rate limit|quota|too many requests|429/i.test(msg || '');
 }
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };

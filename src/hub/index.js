@@ -1775,8 +1775,30 @@ const renamed = new Map(); // a new chat's temporary key -> its real key, once C
 // account its chats move to; handler "auto-switch" below). Without one: 2% and 2%, to the account with the most room.
 const autoSwitchOn = () => prefs.autoSwitch !== false;
 const ruleFor = (acct) => autoswitch.ruleOf(prefs.autoSwitchRules, acct && acct.id);
-const roomiest = (from, exclude) => autoswitch.pickAccount({ from, accounts: prefs.accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: (a) => engine.isSignedIn(root(), a),
-  exclude: exclude || [], rules: prefs.autoSwitchRules || {}, prefer: ruleFor(from).to });
+// A local preference can prioritize a Claude login or temporarily keep all new Claude work on it.
+function claudeAccountPolicy(acct) {
+  if (acct?.engine !== 'claude') return null;
+  try {
+    const preference = JSON.parse(fs.readFileSync(path.join(root(), 'claude-preference.json'), 'utf8'));
+    if (typeof preference.accountId !== 'string' || (preference.until && !(Date.parse(preference.until) > Date.now()))) return null;
+    return preference;
+  } catch {
+    return null;
+  }
+}
+const preferredClaude = (acct) => autoSwitchOn() && !acct.byok ? claudeAccountPolicy(acct)?.accountId || '' : '';
+function lockedClaudeAccount(policy) {
+  const acct = getAcct(policy.accountId);
+  if (!acct || acct.engine !== 'claude' || acct.byok || !engine.isSignedIn(root(), acct)) return null;
+  const u = (prefs.usage || {})[acct.id];
+  return u?.extra !== 'not on a subscription' && autoswitch.roomOf(u) > 0 && !autoswitch.lowWindow(u, Date.now(), ruleFor(acct)) ? acct : null;
+}
+function roomiest(from, exclude) {
+  const policy = claudeAccountPolicy(from);
+  const accounts = policy?.only ? prefs.accounts.filter((a) => a.id === policy.accountId) : prefs.accounts;
+  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: (a) => engine.isSignedIn(root(), a),
+    exclude: exclude || [], rules: prefs.autoSwitchRules || {}, prefer: policy?.accountId || ruleFor(from).to });
+}
 // Where a run on `acct` should go instead before it starts: { to, low } or null.
 function moveBeforeRun(acct, exclude) {
   if (!autoSwitchOn() || !acct || acct.byok || !mixed.ENGINES.includes(acct.engine)) return null;
@@ -1843,7 +1865,6 @@ function startRun(key, prompt, opts = {}) {
   prompt = String(prompt || '').trim();
   if (!prompt) return { error: 'Nothing to send.' };
   if (runs.has(key)) return { error: 'busy' };
-  if (prefs.limited && prefs.limited[key]) { delete prefs.limited[key]; savePrefs(); } // a new message ends "stopped by a limit" (Dec 18, 2026)
   let s = null; let p; let mx = null;
   const fresh = key === 'new' || key.startsWith('new:');
   if (key === 'new') p = { ...prefs.draft };
@@ -1853,6 +1874,15 @@ function startRun(key, prompt, opts = {}) {
   else if (isMixed(key)) { mx = mixedOf(key); if (!mx) return { error: 'That chat is not in the list any more.' }; p = chatPrefs(key, 'mixed'); }
   else { s = sessions.find((x) => x.key === key); if (!s) return { error: 'That chat is not in the list any more.' }; if (s.engine === 'dot') return startDotRun(key, s, prompt, opts); p = chatPrefs(key, s.engine); }
   let acct = getAcct(p.accountId); if (!acct) return { error: 'No account is set for this chat.' };
+  const policy = claudeAccountPolicy(acct);
+  const locked = policy?.only ? lockedClaudeAccount(policy) : null;
+  if (policy?.only && !locked) {
+    if (opts.id || opts.contAgain) return { error: 'busy' };
+    if (fresh) return { error: 'The only enabled Claude account is waiting for its usage reset.' };
+    const q = enqueue(key, { ...opts, prompt, note: 'Waiting for the only enabled Claude account to have usage available.' });
+    return q.error ? { error: q.error } : { queued: true };
+  }
+  if (prefs.limited && prefs.limited[key]) { delete prefs.limited[key]; savePrefs(); }
   // Near a limit (Dec 6, 2026): the chat moves to the account of its kind with the most room before this message goes.
   // Not while the chat's live process can take the message (its agents still work between turns): it goes into that run
   // at once, nothing waits and no agent is stopped (Tasmeer: "i dont want it to hold and stop ... its agents mid way");
@@ -1866,7 +1896,17 @@ function startRun(key, prompt, opts = {}) {
   const liveNow = procs.get(mx && sidNow && acct.engine === 'claude' ? 'claude:' + sidNow : key);
   const takesNow = !!(liveNow && P.of(liveNow) && liveNow.canTake && liveNow.canTake());
   const agentsNow = takesNow ? P.helpersOf(key) : 0;
-  const mv = opts.stay ? null : moveBeforeRun(acct, opts.tried);
+  const mv = opts.stay || locked ? null : moveBeforeRun(acct, opts.tried);
+  const preferred = !opts.stay && !agentsNow && !mv ? preferredClaude(acct) : '';
+  const pick = preferred && preferred !== acct.id && !locked ? roomiest(acct, opts.tried) : null;
+  const target = locked || (pick?.account.id === preferred ? pick.account : null);
+  if (target && target.id !== acct.id) {
+    moved = { from: label(acct), to: label(target), why: 'preferred' };
+    usageLog(`preferred Claude profile: chat ${key} moves to ${label(target)} (${target.id})`);
+    moveChatTo(key, p, acct, target, { draft: !!opts.fromDraft });
+    acct = target;
+    forceNew = takesNow && !agentsNow;
+  }
   if (mv && agentsNow > 0 && mv.low.left > 0) usageLog(`auto-switch: ${label(acct)} (${acct.id}) has ${mv.low.left}% left, but chat ${key} still has agents working in its live run: the message goes into it, the move waits`);
   else if (mv) {
     moved = { from: label(acct), to: label(mv.to), why: 'low', window: mv.low.label, left: mv.low.left, resetsAt: mv.low.resetsAt || 0, resent: false };
@@ -2184,6 +2224,10 @@ function finishRun(entry, ev) {
       }
       if (!prefs.limited) prefs.limited = {};
       prefs.limited[key] = sched.limitedRecord(entry, { noRoom: !after && !pickedOther }); savePrefs(); limitHit = true; // "Needs you": stopped by a usage limit; Telegram and push say so (Dec 18, 2026)
+      const restriction = claudeAccountPolicy(acct);
+      if (restriction?.only && !after && !pickedOther && autoswitch.planLimit(ev.error)) {
+        Object.assign(prefs.limited[key], { account: restriction.accountId, cont: true });
+      }
       if (after) live.moved = after.moved;
       else if (!pickedOther) { // nowhere with room (or switched off): the old button, for an account this message has not tried
         const tried = [...(entry.tried || []), acct.id];
@@ -2441,6 +2485,11 @@ function planHelper(entry, args) {
   if (eng !== 'codex' && eng !== 'claude') return { error: 'A helper can be GPT (Codex) or Claude.' };
   let acct = args.account ? named : getAcct(prefs.lastAccount[eng]) || prefs.accounts.find((a) => a.engine === eng);
   if (!acct || acct.engine !== eng) return { error: `No ${eng === 'codex' ? 'Codex (GPT)' : 'Claude'} account${args.account ? ' "' + args.account + '"' : ''}. The accounts are: ${prefs.accounts.map((a) => label(a) + ' (' + (ENGINE_LABEL[a.engine] || a.engine) + ')').join(', ')}.` };
+  const restriction = claudeAccountPolicy(acct);
+  if (restriction?.only) {
+    acct = lockedClaudeAccount(restriction);
+    if (!acct) return { error: 'The only enabled Claude account is waiting for its usage reset.' };
+  }
   if (!args.account) { const mv = moveBeforeRun(acct); if (mv) acct = mv.to; } // none named: near a limit, the one of its kind with room (Dec 6, 2026)
   if (!engine.isSignedIn(root(), acct)) return { error: `${label(acct)} is not signed in.` };
   const parentMode = (entry.p && entry.p.mode) || 'edit';
@@ -2529,6 +2578,8 @@ function pumpQueue() {
       continue;
     }
     if (busyElsewhere(s)) continue; // the Claude app or a terminal is writing to it: wait until it is quiet
+    const policy = claudeAccountPolicy(getAcct(chatPrefs(key, s.engine).accountId));
+    if (policy?.only && !lockedClaudeAccount(policy)) continue;
     const it = q.shift(); if (!q.length) delete prefs.queue[key];
     savePrefs(); pushQueue(key);
     const st = startRun(key, it.prompt, it);
@@ -3014,6 +3065,7 @@ function startProjects() {
     keyOf: (entry) => (/^new(:|$)/.test(entry.key) ? new Promise((ok) => { entry.waiters.push(ok); setTimeout(() => ok(null), 25000); }) : Promise.resolve(entry.key)),
     lead: (key) => { const s = key && sessions.find((x) => x.key === key); if (!s) return null; const p = chatPrefs(key, s.engine); const acct = getAcct(p.accountId); return acct ? { acct, mode: p.mode, model: p.model, effort: effortFor(p, acct) } : null; },
     account: (ref) => getAcct(ref) || findAccount(ref), label, envFor: (acct) => engine.envFor(root(), acct),
+    claudeRoute: (acct) => { const p = claudeAccountPolicy(acct); return p?.only ? { account: lockedClaudeAccount(p) } : null; },
     // the account of the same kind with the most of its plan left (the one asked for when nothing is known, or switching is off)
     roomy: (from) => { if (!autoSwitchOn() || !from || from.byok) return from; const room = (a) => autoswitch.roomOf((prefs.usage || {})[a.id]); let best = from; for (const a of prefs.accounts) if (a.engine === from.engine && !a.byok && engine.isSignedIn(root(), a) && room(a) != null && (room(best) == null || room(a) > room(best))) best = a; return best; },
     isRepo: (f) => { const r = repos.get(f); if (r && Date.now() - r.at < 30000) return r.is; const is = !!wt.draftState(f).repo; repos.set(f, { is, at: Date.now() }); return is; },
