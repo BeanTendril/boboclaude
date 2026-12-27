@@ -45,10 +45,25 @@ Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scr
 | Device removed on the PC; Forget this PC | mock (z1, z2); removal also real PC side | the phone is out at once, everything of the PC is deleted from it |
 | Light, dark, 200% text, Hungarian, landscape | 50 pictures; the changed screens looked at today, all of them on Dec 26 | no cut or overlapping text seen |
 
+## HTTPS and WSS (Dec 27, 2026)
+
+`node gateway.cjs --https` ([README.md](README.md)): debug app on a virtual device, HTTPS and WSS, the shipped Caddyfile in Caddy 2.11.9, the real gateway and hub, a fake Claude Code. **27 of 27 steps passed**:
+
+- everything of the run without `--https` (21 steps, also passed): pairing with the six digits, list, chat, sending, permission allowed and refused, stop, a message into a running answer, a file from the phone, a visual, a file down to the phone, new chat, limits, account lock, removed device;
+- the proxy gone in the middle of an answer and back: the answer came, the waiting message went out once;
+- the PC app ended behind a running proxy (502) and started again;
+- refused with the certificate sentence, and no request got through: unknown authority, expired, another name, wrong host name;
+- the release build refuses the authority the debug build accepts.
+
+Found and repaired (`NetTest`): a 502 was told as "something else answers", a handshake cut off as "the certificate is not valid", and a file could wait a minute on a dead kept connection.
+
+The gateway's own tests crash Node's file watching when the Temp path is a short one (`NAME~1`); with the long path 111 of 116 pass and 5 are skipped.
+
 ## Not checked
 
 - **A real phone**, and any Android version but 16. The app says it runs from Android 9 (API 28) on.
-- **A working connection over HTTPS and WSS.** Every connection that worked was plain HTTP to 127.0.0.1 in the debug app. HTTPS was only seen refusing.
+- A certificate from a public authority: the HTTPS run uses a throwaway one, on one PC, over `adb reverse`. No router, no real domain, no certificate renewal.
+- Over HTTPS: live text word by word (the fake Claude Code answers at once), the packaged PC app in host mode, and `tasmeer-host.ps1` start, stop and status.
 - Mobile data, a change from Wi-Fi to mobile data, and the battery's sleep.
 - Android's photo picker (the file picker was used), and files near the 25 MB limit.
 - TalkBack was not listened to; labels are set, and the tests find the buttons by them.
