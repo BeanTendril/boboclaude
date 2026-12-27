@@ -89,3 +89,22 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | S7 | The chat was summarized to make room | A line at the place where it happened | Yes: explains why it forgot something | there: a note in the chat | there (`src/history.js`) | none | R |
 | S8 | More or less detail | A choice: folded steps, with thinking, everything | Partly: folds you open do the same; one switch for "open all" is enough | missing | missing (`src/app.js`) | A S, D S | D |
 
+### Steps, diffs, build and test results
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| T1 | Steps folded into one line | How long and how many; open it for the list | Yes | there, simple; planned to grow (`ui/activity/`) | there (`src/app.js`, `renderTools`) | none | D |
+| T2 | What a step gave back | The end of the output, and a clear mark when it failed; for a build or a test, passed or failed | Yes: without it you must take its word that the tests passed | there, simple: state, exit code, last 2000 characters; planned to grow | missing: a step shows its name and target only (`src/app.js`, `renderTools`); the result reaches the hub for the phone (`src/engine.js`, `tool-done`) | D M | D |
+| T3 | What the chat changed in the files | Files with counts of new and removed lines, then the lines | Yes: the main thing to check before you say yes | missing; needs a new read-only call | there (`src/ui/changes.js`, `src/changes.js`) | A L | D, R |
+| T4 | A comment on a line | A small box at the line; all comments go with one message | Yes | missing | there (`src/ui/changes.js`) | A M | D, W |
+| T5 | Compare with a branch of your choice | A branch menu over the changes | Yes, sometimes | missing | partly: not saved yet, this branch, last reply; no choice of branch (`src/app.html`, `src/changes.js`) | D S | W |
+| T6 | Colours for code | Words of the language in their own colours, in changes and in answers | Yes: code is read faster | missing (`ui/Markdown.kt`) | missing (`src/markdown.js`, `src/ui/changes.js`) | A M, D M | V |
+| T7 | Open the lines that did not change | A folded stretch with its number of lines | Yes | missing | missing: the place is named, the lines cannot be opened (`src/ui/changes.js`) | D S | V |
+| T8 | Commit, push and open a pull request | Buttons in the changes, a title to check first | Yes on the desktop. On the phone with a change: the contract forbids it, and it leaves the PC, so it would need its own yes | missing on purpose | there (`src/reviewhub.js`, `src/gh.js`) | none | D, W |
+| T9 | The checks of the pull request | How many run, passed, failed | Yes | missing | partly: a watch tells the chat what failed; no counts in the changes (`src/prwatch.js`, `src/gh.js`) | A S, D S | D, V |
+| T10 | It repairs failed checks by itself | A switch, and a line that it is watching | Yes: you turn it on and can stop it | missing | there (`src/prwatch.js`) | A S | D |
+| T11 | Merge by itself when all is green | A switch | No: rule 4 of PRODUCT.md, the app never merges | - | - | none | D |
+| T12 | Put the chat away when its pull request is merged | It moves to the archive | With a change: off until you turn it on, with an undo | - | missing: the watch only stops (`src/prwatch.js`) | D S | D |
+| T13 | A code review as a list | Findings by file; go through them, repair one or all | Yes: easier than a long answer | missing | missing: findings come as text (`src/review.js` holds your own comments) | A M, D M | D |
+| T14 | Go back to an earlier message, or start a second chat from it | The chat turns back, and the files too if you want | Yes | missing; needs new calls | there (`src/rewind.js`, `src/checkpoints.js`, `src/fork.js`) | A M | R, W |
+
