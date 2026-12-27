@@ -1,0 +1,7 @@
+{
+  "name": "tasmeer-multi-mock-host",
+  "private": true,
+  "description": "A pretend PC for testing the Android app: speaks docs/mobile-protocol.md, with made-up chats",
+  "scripts": { "start": "node mock-host.cjs", "test": "node e2e.cjs" },
+  "dependencies": { "ws": "8.23.0" }
+}

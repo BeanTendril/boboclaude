@@ -1,0 +1,90 @@
+package app.tasmeer.multi.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tasmeer.multi.R
+import app.tasmeer.multi.data.Notice
+import app.tasmeer.multi.data.Repo
+import app.tasmeer.multi.ui.artifacts.ArtifactsScreen
+
+enum class Screen { List, Chat, New, Settings, Artifacts }
+
+private val ease = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+/** Which screen is shown. The chat's key is kept as well, so a killed app comes back to the same chat. */
+@Composable
+fun Root(repo: Repo) {
+    val context = LocalContext.current
+    LaunchedEffect(repo) {
+        repo.notices.collect { n ->
+            val text = when (n) {
+                Notice.NoPreview -> R.string.notice_no_preview; Notice.Offline -> R.string.notice_offline; Notice.Failed -> R.string.notice_failed
+                Notice.AlreadyAnswered -> R.string.notice_answered; Notice.TooBig -> R.string.notice_too_big; Notice.TooMany -> R.string.notice_too_many
+                Notice.Unreadable -> R.string.notice_unreadable; Notice.KeptOnPc -> R.string.notice_kept
+            }
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(repo) { repo.said.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
+    val pc by repo.pc.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(tm.bg)) {
+        val p = pc
+        if (p == null || p.device.isEmpty() || p.digits != null) { PairScreen(repo, p); return@Box }
+
+        var screen by rememberSaveable { mutableStateOf(Screen.List) }
+        var key by rememberSaveable { mutableStateOf<String?>(null) }
+        val open by repo.open.collectAsStateWithLifecycle()
+        // the screens may be new while the process is not (the app was swiped away): a chat nobody sees must not count as read on the PC
+        LaunchedEffect(Unit) { if (screen == Screen.Chat) key?.let(repo::openChat) else repo.closeChat() }
+        fun show(k: String) { key = k; repo.openChat(k); screen = Screen.Chat }
+        fun back() { if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
+        LaunchedEffect(open?.key) {
+            when (val k = open?.key) {
+                null -> {}
+                "" -> back()
+                Repo.NEW -> { repo.closeChat(); screen = Screen.New }
+                else -> key = k // a new chat gets its real key once it is sent
+            }
+        }
+        BackHandler(screen != Screen.List) { back() }
+
+        AnimatedContent(
+            screen,
+            transitionSpec = {
+                if (targetState != Screen.List) (slideInHorizontally(tween(320, easing = ease)) { it }) togetherWith (slideOutHorizontally(tween(320, easing = ease)) { -it / 4 } + fadeOut(tween(320), 0.5f))
+                else (slideInHorizontally(tween(320, easing = ease)) { -it / 4 } + fadeIn(tween(320), 0.5f)) togetherWith slideOutHorizontally(tween(320, easing = ease)) { it }
+            },
+            label = "screen",
+        ) { s ->
+            Box(Modifier.fillMaxSize().background(tm.bg)) {
+                when (s) {
+                    Screen.List -> ChatListScreen(repo, ::show, onNew = { screen = Screen.New }, onSettings = { screen = Screen.Settings }, onArtifacts = { screen = Screen.Artifacts })
+                    Screen.Chat -> ChatScreen(repo, ::back)
+                    Screen.New -> NewChatScreen(repo, onBack = ::back, onSent = ::show)
+                    Screen.Settings -> SettingsScreen(repo, ::back)
+                    Screen.Artifacts -> ArtifactsScreen(repo::artifacts, ::show, ::back)
+                }
+            }
+        }
+    }
+}
