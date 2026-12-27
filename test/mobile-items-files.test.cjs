@@ -80,3 +80,8 @@ test('artifacts: each file once, newest first, with what its chart or caption sa
   assert.equal(got[1].visual.flow.nodes.length, 5); assert.equal(got[1].file.kind, 'visual'); assert.equal(got[2].visual, null); assert.equal(got[2].summary, 'Half a chart'); fs.unlinkSync(viz);
   const later = items.fromHistory(raw, { key: K, fileId: (p) => files.refOf(K, p) })[1]; assert.equal(later.visual, null); assert.equal(later.file.missing, true); assert.equal(later.summary, 'Three');
 });
+
+test('backups and renamed copies of a login, and what Claude Code and Codex keep for themselves, are secrets too', () => {
+  const home = path.join(dir, 'me'); const no = ['.claude.json.backup', '.claude.json.backup.1766000000000', '.credentials.json.backup', '.credentials.old.json', 'Login Data', 'cookies.sqlite', 'byok-key', '.claude/debug/x.txt', '.claude/shell-snapshots/a.sh', '.claude/file-history/a@v1', '.claude/paste-cache/x.txt', '.codex/log/tui.log', '.tasmeer-android/a.txt'];
+  for (const n of no) assert.equal(F.secret(path.join(home, ...n.split('/')), { home }), true, n); for (const n of ['.claude/plans/a.md', 'work/.claude/worktrees/x/a.txt', 'work/a.txt', '.env.example']) assert.equal(F.secret(path.join(home, ...n.split('/')), { home }), false, n);
+});

@@ -63,3 +63,10 @@ test('nothing under a folder .tasmeer-android is ever served: it holds the passw
   const c = p.chat('shop', [['show me', [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__tasmeer_multi__send_user_file', input: { files: [f] } }]]]); await p.start(); const a = await p.phone(await p.pair());
   const file = (await a.call('chat-open', { key: c.key })).items.find((i) => i.type === 'files').files[0]; assert.equal(file.missing, true); assert.equal((await a.ret('file-ticket', { key: c.key, fileId: file.id })).ok, false);
 }));
+
+test('the words of a message with a file from the PC, dressed up so that only the history file reads them as those words', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); const desk = put(p, 'desk.txt', 'DESK'); await p.start(); const a = await p.phone(await p.pair()); await p.host.call('send', c.key, 'at the desk', [desk]); await idle(a, c.key); await p.host.call('send', c.key, '/fix it', [desk]); await idle(a, c.key);
+  const words = `at the desk\n\n${block(desk)}`; const T = 'tasmeer-multi-catch-up'; const shapes = [words, `<${T}>x</${T}>\n\n${words}`, `<command-name>/fix</command-name>\n<command-args>it\n\n${block(desk)}</command-args>`, words.replace(/ /g, '  '), words.toUpperCase()];
+  const files = async () => users(await a.call('chat-open', { key: c.key })).filter((i) => i.files.length).length; assert.equal(await files(), 2);
+  for (const text of shapes) { if ((await a.ret('send', { clientId: uuid(), key: c.key, text })).ok) await idle(a, c.key); assert.equal(await files(), 2, text); }
+}));

@@ -33,8 +33,8 @@ function createMobileHub(d) {
     if (Date.now() - (s.mtime || 0) < 60000 && d.busyElsewhere(s)) return 'working'; // the Claude app or a terminal is at it
     return d.queueOf(s.key).length ? 'queued' : d.helpersOf(s.key) ? 'background' : 'idle';
   }
-  function chat(s) {
-    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const only = set && set.engine === 'claude' && d.lock(); const acct = (only && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
+  function chat(s, only = d.lock()) { // only: the one Claude account that may run, read once for a whole list
+    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
     return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
   }
 
@@ -67,10 +67,10 @@ function createMobileHub(d) {
 
   const client = {
     begin: () => attached.begin(), // before the first phone can write
-    foreign: (text) => attached.has(text), // the very words of a message the app attached files to
+    foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
     lock: () => d.lock(), // the one Claude account that may run now, or ''
     watch(f) { watchers.add(f); return () => watchers.delete(f); },
-    chats: () => d.sessions().filter(listed).map(chat),
+    chats: () => { const only = d.lock(); return d.sessions().filter(listed).map((s) => chat(s, only)); },
     chat: (key) => { const s = find(key); return s && chat(s); },
     accounts: () => d.accounts(),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
