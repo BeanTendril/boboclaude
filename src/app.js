@@ -116,9 +116,8 @@ function chatFacts(s, where) {
   const tip = [
     titleOf(s),
     `${ENGINE_NAME[s.engine] || s.engine} chat in ${p.name}${p.tree ? ' (worktree ' + p.tree + ')' : ''}`,
-    s.cwd,
     s.agents > 0 ? `${s.agents} helper agent${s.agents === 1 ? '' : 's'} working in the background.` : '',
-    working ? 'Working right now.' : done ? 'Finished while you were away.' : 'Last message ' + when(s.updated) + '.',
+    working ? 'Working right now.' : s.waiting ? 'Waiting for something in the background.' : done ? 'Finished while you were away.' : 'Last message ' + when(s.updated) + '.',
     draft ? 'Unsent message saved here.' : '',
     s.wt ? (s.wt.gone ? `Its worktree folder was removed. Branch ${s.wt.branch} is kept.` : `Own worktree on branch ${s.wt.branch}.`) : '', // Dec 18, 2026
     s.asking ? 'Waiting for your answer.' : s.limited ? 'Stopped by a usage limit.' : '',
@@ -126,12 +125,13 @@ function chatFacts(s, where) {
     'Right-click: pin, star, rename, folders, delete. Drag to move.',
   ].filter(Boolean).join('\n');
   const fresh = done && freshDone[s.key] && performance.now() - freshDone[s.key] < 1700 ? freshDone[s.key] : 0; // the done dot's one-time spring
-  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames === false, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
+  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames !== true, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
   return { mt, working, done, draft, tip, sig };
 }
 function chatRow(s, where, facts = chatFacts(s, where)) {
   const { mt, working, done, draft } = facts;
-  const noNames = org.folderNames === false; // Dec 21, 2026, round 2: Settings > Folder names off: no project line; the status or time sits at the right of the title
+  const noNames = org.folderNames !== true; // a row is the chat's name; the folder line only when asked for in Settings (Dec 27, 2026)
+  // Dec 21, 2026, round 2: Settings > Folder names off: no project line; the status or time sits at the right of the title
   const b = el('button', 'chat' + (cur && s.key === cur.key ? ' on' : '') + (working ? ' working' : '') + (done ? ' done' : '') + (noNames ? ' no-names' : ''));
   b.type = 'button'; b.draggable = !isPhone(); b.dataset.key = s.key; b.dataset.where = where;
   // Dec 21, 2026: the clean layout. A card of up to three lines: 1 = project badge, project name and, at the right, the status or the
@@ -140,7 +140,6 @@ function chatRow(s, where, facts = chatFacts(s, where)) {
   const pj = project(s.cwd);
   const line1 = el('span', 'c1'); const line2 = el('span', 'c2'); const line3 = el('span', 'c3');
   line2.append(el('span', 'emark ' + s.engine), el('span', 'tt', titleOf(s)));
-  if (s.wt) { const tg = el('span', 'wt-tag' + (s.wt.gone ? ' gone' : '')); tg.append(window.SideUI.iconEl('branch', 12), el('span', 'wt-name', s.wt.branch)); tg.title = s.wt.gone ? `Its worktree folder was removed. Branch ${s.wt.branch} is kept.` : `Own worktree, branch ${s.wt.branch}`; line3.append(tg); } // a chat in its own worktree: its branch (Dec 18, 2026)
   const right = el('span', 'right');
   if (where === 'needs') right.append(el('span', 'need-why', !s.asking && !s.limited ? 'Task' : s.asking ? ({ question: 'Question', plan: 'Plan', permission: 'Permission' }[s.askKind] || 'Question') : 'Limit')); // what it waits for (Dec 18, 2026)
   if (s.agents > 0) { const ag = el('span', 'ag-mark'); ag.append(el('i', 'ag-pulse'), el('span', null, `${s.agents} agent${s.agents === 1 ? '' : 's'}`)); line3.append(ag); } // helper agents working in the background
@@ -149,6 +148,7 @@ function chatRow(s, where, facts = chatFacts(s, where)) {
   if (isStarred(s)) { const st = el('span', 'star'); st.append(iconEl('starFill', 12)); right.append(st); }
   if (s.asking) { const q = el('span', 'ask-dot', '?'); q.title = 'Waiting for your answer'; right.append(q); }
   else if (working) { const eq = el('span', 'eq'); for (const o of [-200, -500, -800]) eq.append(inPhase(el('i'), 900, o)); right.append(eq); }
+  else if (s.waiting) { const w = el('span', 'wait-mark'); w.append(iconEl('clock', 13)); w.title = 'Waiting for something in the background'; right.append(w); } // Dec 27, 2026: a watcher, a command left running
   else { if (done) right.append(doneDot(s.key), el('span', 'done-word', 'Done')); right.append(draft ? el('span', 'draft-mark', 'Draft') : el('span', 'when', ago(s.updated))); } // the card says "Done" beside its dot (Dec 21, 2026); the compact list keeps the dot and the time
   // Dec 21, 2026, round 2: with Folder names off the card is the title line (title, status or time, engine logo) and, only when there is one, the branch / helpers line
   if (noNames) { line2.append(right, line2.querySelector('.emark')); b.append(line2); } // DOM order: title, status or time, logo
@@ -190,6 +190,8 @@ function groupHead(id, name, count, opts = {}) {
   head.type = 'button';
   head.append(iconEl('chevronDown', 12, 'chev')); // 12 px, at the right of the count (the clean layout, Dec 21, 2026)
   if (opts.icon) head.append(iconEl(opts.icon, 14));
+  if (opts.mono) head.append(window.TMMonogram.el(name, 16));
+  if (opts.cls) head.classList.add(opts.cls);
   head.append(el('span', 'gname', name), el('span', 'count', String(count)));
   head.title = opts.title || name; head.dataset.group = id; // data-group: the palette finds a folder's heading by it
   head.onclick = () => { collapsed[id] = !collapsed[id]; M.setCollapsed(collapsed); renderSide(); };
@@ -243,7 +245,7 @@ function renderSide() {
   newDraftMark();
   const box = $('#chats'); const keep = box.scrollTop; sideNext = new Set(); const nodes = [];
   const add = (n) => { nodes.push(n); return n; };
-  const rowFor = (s, where) => { const f = chatFacts(s, where); return kept('r:' + s.key, f.sig, () => chatRow(s, where, f)); };
+  const rowFor = (s, where) => { const f = chatFacts(s, where); return kept('r:' + s.key, f.sig + (query ? '?' : ''), () => chatRow(s, where, f)); };
   const headFor = (id, name, count, opts) => kept('h:' + id, JSON.stringify([id, name, count, !!collapsed[id], opts.icon || '', opts.title || '', !!opts.menu]), () => groupHead(id, name, count, opts));
   // the drop targets a dragged chat needs, shown only while dragging (stays at the top as the list scrolls)
   add(kept('bar', '', () => {
@@ -254,39 +256,63 @@ function renderSide() {
     return bar;
   }));
   const q = query.toLowerCase();
-  const match = (s) => (!s.worker || !!q) && inFilter(s) && (!q || /* a project's workers are in its panel; a search finds them */ titleOf(s).toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q));
+  const match = (s) => (!s.worker || !!s.parent || !!q) && inFilter(s) && (!q || /* a project's workers are in its panel; a search finds them */ titleOf(s).toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q));
   const list = sessions.filter(match);
   const byKey = new Map(list.map((s) => [s.key, s]));
   const placed = new Set();
 
+  // Dec 27, 2026: a chat another chat started (a worker, a helper) is a sub-chat: under its parent, folded until asked for.
+  // One you pinned or filed, or that waits for you, stays where it is, and a search shows everything flat.
+  const kids = new Map(); const mine = new Set([...org.pinOrder, ...org.folders.flatMap((f) => f.order)]);
+  if (!q) for (const s of list) if (s.parent && s.parent !== s.key && byKey.has(s.parent) && !byKey.get(s.parent).parent && !mine.has(s.key) && (s.worker || !(s.asking || s.limited || (s.project && s.project.waits)))) { if (!kids.has(s.parent)) kids.set(s.parent, []); kids.get(s.parent).push(s); placed.add(s.key); }
+  for (const s of list) if (s.worker && !q && !placed.has(s.key)) placed.add(s.key); // a worker with no parent row stays in its project's panel
+  const addRow = (s, where) => {
+    add(rowFor(s, where));
+    const sub = kids.get(s.key); if (!sub) return;
+    const id = '__sub_' + s.key; const open = !!collapsed[id] || sub.some((k) => cur && k.key === cur.key); const busy = sub.filter((k) => k.active || k.running).length; const done = sub.filter((k) => k.done).length;
+    add(kept(id, JSON.stringify([open, sub.length, busy, done]), () => {
+      const b = el('button', 'sub-toggle' + (open ? ' open' : '')); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
+      b.append(iconEl('chevronRight', 12), el('span', null, `${sub.length} sub-chat${sub.length === 1 ? '' : 's'}` + (busy ? `, ${busy} working` : '') + (done ? `, ${done} done` : '')));
+      b.onclick = () => { collapsed[id] = !collapsed[id]; M.setCollapsed(collapsed); renderSide(); };
+      return b;
+    }));
+    if (open) for (const k of sub.sort((a, b) => b.updated - a.updated)) { const n = rowFor(k, 'project'); n.classList.add('sub'); add(n); }
+  };
+
   // Needs you (Dec 18, 2026): chats waiting for an answer (a question, a permission or a plan open) and chats a usage limit
   // stopped, on top with counts. They are listed here and nowhere else until they are answered.
   const waitsOn = (s) => !!(s.asking || (s.project && s.project.waits)); // a question of its own, or a task of its project (Dec 24, 2026)
-  const needs = filter === 'archived' ? [] : list.filter((s) => waitsOn(s) || s.limited).sort((a, b) => (waitsOn(b) ? 1 : 0) - (waitsOn(a) ? 1 : 0) || b.updated - a.updated);
+  const needs = filter === 'archived' ? [] : list.filter((s) => !s.worker && (waitsOn(s) || s.limited)).sort((a, b) => (waitsOn(b) ? 1 : 0) - (waitsOn(a) ? 1 : 0) || b.updated - a.updated);
   if (needs.length) {
+    const from = nodes.length;
     const nAsk = needs.filter(waitsOn).length; const nLim = needs.length - nAsk;
     const sub = [nAsk ? `${nAsk} waiting for your answer` : '', nLim ? `${nLim} stopped by a usage limit` : ''].filter(Boolean).join(', ');
-    add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub }));
-    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { add(rowFor(s, 'needs')); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
+    add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub, cls: 'sect' }));
+    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
     for (const s of needs) placed.add(s.key);
+    // Dec 27, 2026: one clay box holds the whole section, instead of a tint on each row
+    const inside = nodes.splice(from); const wrap = kept('needs-box', '', () => el('div', 'needs-box'));
+    inside.forEach((n, i) => { if (wrap.children[i] !== n) wrap.insertBefore(n, wrap.children[i] || null); });
+    while (wrap.children.length > inside.length) wrap.lastElementChild.remove();
+    add(wrap);
   }
   // Pinned (in your order)
   const pinned = org.pinOrder.map((k) => byKey.get(k)).filter((s) => s && !placed.has(s.key));
   if (pinned.length) {
-    add(headFor('__pinned', 'Pinned', pinned.length, { icon: 'pin', dropTo: 'pinned', title: 'Drag chats here to pin them' }));
-    if (!collapsed.__pinned) for (const s of pinned) add(rowFor(s, 'pinned'));
+    add(headFor('__pinned', 'Pinned', pinned.length, { icon: 'pin', cls: 'sect', dropTo: 'pinned', title: 'Drag chats here to pin them' }));
+    if (!collapsed.__pinned) for (const s of pinned) addRow(s, 'pinned');
     for (const s of pinned) placed.add(s.key);
   }
   // Your folders (in your order)
   for (const f of org.folders) {
     const items = f.order.map((k) => byKey.get(k)).filter(Boolean).filter((s) => !placed.has(s.key));
-    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
-    if (!collapsed['__f_' + f.id]) for (const s of items) add(rowFor(s, f.id));
+    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', cls: 'sect', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
+    if (!collapsed['__f_' + f.id]) for (const s of items) addRow(s, f.id);
     for (const s of items) placed.add(s.key);
   }
   // Everything else: one flat list (no project groups), newest first or in your own order.
   const rest = orderFlat(list.filter((s) => !placed.has(s.key)));
-  if ((pinned.length || org.folders.length || org.listOrder) && rest.length) {
+  if (rest.length) {
     add(kept('label', String(!!org.listOrder), () => {
       const lab = el('div', 'list-label'); lab.append(el('span', null, 'Chats'));
       if (org.listOrder) { const b = el('button', 'list-sort', 'Sort by newest'); b.type = 'button'; b.title = 'Put the chats in newest-first order once. After that they stay where they are: nothing moves unless you drag it.'; b.onclick = () => M.organise({ kind: 'sort', mode: 'recent' }); lab.append(b); }
@@ -294,7 +320,7 @@ function renderSide() {
     }));
   }
   const limit = flatLimit || (q || filter === 'star' ? 1e9 : 80);
-  for (const s of rest.slice(0, limit)) add(rowFor(s, 'project'));
+  for (const s of rest.slice(0, limit)) addRow(s, 'project'); // one list, no folder headings (Dec 27, 2026)
   if (rest.length > limit) add(kept('more', rest.length + '|' + limit, () => { const m = el('button', 'more-in', `Show ${rest.length - limit} more`); m.type = 'button'; m.onclick = () => { flatLimit = limit + 200; renderSide(); }; return m; }));
   if (!list.length) { const msg = sessions.length ? (filter === 'star' ? 'No starred chats yet. Right-click a chat to star it.' : filter === 'archived' ? 'Nothing archived.' : 'No chats match.') : 'Reading your chats...'; add(kept('empty', msg, () => el('div', 'side-empty', msg))); }
   $('#side').classList.toggle('searching', msgSearchOn()); // Dec 18, 2026: the list gets the room while you search
@@ -350,6 +376,11 @@ function renderAccounts() {
     }
     if (a.sameAs) { const w = el('span', 'same-warn', 'Same limits as ' + a.sameAs + ': probably the same login. Sign this one in again.'); w.title = 'Both logins report identical usage at the same time, so one of them is really the other account. Right-click > Sign in again.'; nm.append(w); }
     row.append(tokenFor(tokens.side, a, 26), nm);
+    const sw = el('button', 'switch acct-on'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!a.off)); sw.setAttribute('aria-label', 'Use ' + a.label);
+    sw.title = a.off ? 'Turned off: nothing switches to it. Click to use it again.' : 'In use. Click to turn it off.';
+    sw.onclick = (e) => { e.stopPropagation(); M.organise({ kind: 'account-off', id: a.id, on: !!a.off }); }; sw.ondblclick = (e) => e.stopPropagation();
+    if (a.off) row.classList.add('is-off');
+    row.append(sw);
     row.title = `${a.label}  (${a.engine === 'codex' ? 'Codex' : a.engine === 'antigravity' ? 'Gemini (Antigravity)' : 'Claude Code'}${a.main ? ', your normal login' : a.byok ? ', your API key' : ''})\nRight-click: ${a.byok ? 'change key or model' : 'sign in'}, remove`;
     row.oncontextmenu = (e) => { e.preventDefault(); if (!isPhone()) M.accountMenu(a.id); };
     row.addEventListener('click', () => { if (isPhone()) M.accountMenu(a.id); }); // the phone: a tap opens the account's menu
@@ -499,7 +530,7 @@ $('#chats').addEventListener('drop', (e) => { if (!drag || e.defaultPrevented) r
 function renderSeats() {
   const box = $('#seats'); if ($('#welcome').hidden) return;
   box.textContent = '';
-  for (const a of accounts) {
+  for (const a of accounts.filter((x) => !x.off)) {
     const c = el('button', 'seat-card' + (prefs && prefs.accountId === a.id ? ' on' : '')); c.type = 'button';
     const l = T.left(a);
     const name = el('span', 'sc-name'); name.append(el('span', 'emark ' + a.engine), el('span', 'sc-nm', a.label));
@@ -561,24 +592,17 @@ function renderTools(p) {
   d.addEventListener('toggle', () => {
     if (!d.open || d.querySelector('.tool-list')) return;
     const box = el('div', 'tool-list');
-    for (const x of list) {
-      if (x.thinking) { box.append(thoughtNode(x.text)); continue; }
-      const r = el('div', 'tool'); const sp = el('span', null, midClip(x.detail)); sp.title = x.detail || ''; r.append(el('b', null, niceTool(x.name)), sp); box.append(r);
-    }
+    for (const x of list) box.append(stepRow(x));
     d.append(box);
   });
   return d;
 }
-// One stretch of thinking: plain words, muted; a long one shows its first lines until you ask for all.
-function thoughtNode(text) {
-  const t = String(text || '').trim(); const n = el('div', 'thought'); n.append(el('div', 'thought-text', t));
-  if (t.length > 420 || (t.match(/\n/g) || []).length > 4) {
-    n.classList.add('clamped');
-    const more = el('button', 'thought-more', 'Show all'); more.type = 'button';
-    more.onclick = () => { const c = n.classList.toggle('clamped'); more.textContent = c ? 'Show all' : 'Show less'; };
-    n.append(more);
-  }
-  return n;
+// One step or one stretch of thinking: its own row, closed; open it to read all of it (Dec 27, 2026, as the Claude app does).
+function stepRow(x) {
+  const r = el('details', 'tool' + (x.thinking ? ' thought' : '')); const s = el('summary'); const words = String((x.thinking ? x.text : x.detail) || '').trim();
+  s.append(iconEl('chevronRight', 12), el('b', null, x.thinking ? 'Thought' : niceTool(x.name)), el('span', null, midClip(words.replace(/\s+/g, ' '), 110)));
+  r.append(s, el('div', 'tool-full', words));
+  return r;
 }
 // ---------- chats talking to each other ----------
 // A message from another chat starts with the app's header line; it reads as "From <that chat>".
@@ -783,7 +807,7 @@ function buildSite(card, a, reply) { // the app asks: may this chat use a site i
   const box = el('div', 'ask-q'); box.append(el('div', 'ask-text', `${a.who || 'Claude'} wants to use ${a.site} in ${a.label}`));
   const row = el('div', 'ask-actions');
   const no = el('button', 'ghost-btn', "Don't allow"); no.type = 'button'; no.onclick = () => reply({ decision: 'deny' });
-  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Tasmeer Multi restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
+  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Bobo Claude restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
   const always = el('button', 'primary', 'Always allow'); always.type = 'button'; always.title = `Every chat may use ${a.site} in ${a.label}. Remove it later in the Browsers panel.`; always.onclick = () => reply({ decision: 'allow', answer: 'always' });
   row.append(no, chat, always); card.append(box, row);
 }
@@ -842,7 +866,7 @@ function blockNode(b, mixedChat = !!(cur && cur.engine === 'mixed')) { // mixedC
     { // Dec 21, 2026 (the clean layout): the time and Copy under your message, shown on hover (always on the phone)
       const words = [b.ts ? when(b.ts) : '', b.midRun ? 'sent while it worked' : via ? 'sent from ' + via : '', told].filter(Boolean).join(', ');
       const st = el('div', 'stamp'); if (words) st.append(el('span', 'stamp-text', words));
-      if (told) st.title = 'Tasmeer Multi put a short account of the turns this agent did not see in front of your message';
+      if (told) st.title = 'Bobo Claude put a short account of the turns this agent did not see in front of your message';
       if (String(text || '').trim()) { const c = el('button', 'icon-btn reply-copy user-copy'); c.type = 'button'; c.title = 'Copy your message'; c.setAttribute('aria-label', 'Copy your message'); c.append(iconEl('copy', 14)); c._text = String(text); st.append(c); }
       if (st.childNodes.length) w.append(st);
     }
@@ -1307,13 +1331,14 @@ function renderHead() {
   $('#welcome').hidden = !welcome;
   $('#log').hidden = welcome;
   const p = project(cur?.cwd);
-  $('#crumb-proj').textContent = p.name; $('#crumb-proj').title = cur?.cwd || '';
+  $('#crumb-proj').textContent = p.name; $('#crumb-proj').title = p.name;
   { const cm = $('#crumb-mono'); if (cm.dataset.name !== p.name) { cm.dataset.name = p.name; cm.replaceChildren(window.TMMonogram ? window.TMMonogram.el(p.name, 16) : ''); } } // the project's badge, the same as in the list (Dec 21, 2026)
   $('#title').textContent = cur ? cur.title : 'New chat'; $('#title').title = cur ? cur.title : '';
   renderCrumbMark();
   $('#folder-path').textContent = shortPath(cur?.cwd);
-  $('#folder').title = isNew ? `New chat runs in ${cur?.cwd} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${cur?.cwd}`;
+  $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}`;
   $('#folder').disabled = !isNew; $('#folder').hidden = !isNew && cur?.engine === 'dot';
+  renderUnderBox(isNew);
   $('#reveal').hidden = isNew || cur?.engine === 'dot'; // a Dot's messages live in ChatGPT: no history file here
   if (welcome) renderSeats();
   pushDetails(isNew);
@@ -1325,7 +1350,44 @@ function pushDetails(isNew) {
   const helpers = k && window.TMDetailsCore ? window.TMDetailsCore.helpersAtWork(lives[k] && !lives[k].done ? lives[k] : null, agentView(k), Date.now()) : [];
   window.TMDetails.set({ key: k || null, isNew: !!isNew, dot: cur?.engine === 'dot', noReveal: !!(isNew || cur?.engine === 'dot'), wt: s && s.wt ? s.wt : null, helpers });
 }
-function shortPath(p) { if (!p) return 'folder'; const parts = p.split(/[\\/]/).filter(Boolean); return parts.length > 2 ? `...\\${parts.slice(-2).join('\\')}` : p; }
+function shortPath(p) { return p ? project(p).name : 'folder'; } // the folder's name, never its path (Dec 27, 2026)
+
+// The ponytail band above the message box (Dec 27, 2026). The numbers are the plugin's own; a reply writes them when it ends, so look again now and then.
+let ponyAsked = '';
+function renderPony() {
+  const box = $('#pony'); if (!box || !M.ponyBand || isPhone()) return;
+  const key = cur?.key || 'new'; const acct = $('#acct').value; const ask = key + '|' + acct;
+  if (ask !== ponyAsked) box.hidden = true;
+  ponyAsked = ask;
+  if (cur?.engine === 'dot') return;
+  M.ponyBand(key, acct).then((p) => {
+    if (ponyAsked !== ask) return;
+    box.hidden = !p; if (!p) return;
+    const m = Math.round(p.minutes);
+    $('#pony-level').textContent = p.level;
+    $('#pony-nums').textContent = `$${p.cost.toFixed(2)} · ${m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`}`;
+    $('#pony-nums').title = 'Cost and agent time of this chat, as ponytail recorded them';
+    $('#pony-review').hidden = $('#pony-audit').hidden = key === 'new';
+    $('#pony-board').hidden = !p.board;
+    $('#pony-details').textContent = [`${p.turns} turns`, `${p.tokens.toLocaleString('en-US')} tokens`, p.reuse && `reuse ${p.reuse}%`, Number(p.callers) > 0 && `${p.callers} callers open`, p.tests && `tests: ${p.tests}`].filter(Boolean).join(' · ');
+  }, () => {});
+}
+for (const [id, cmd] of [['#pony-review', '/ponytail:ponytail-review'], ['#pony-audit', '/ponytail:ponytail-audit']]) $(id).addEventListener('click', () => { if (cur && cur.key !== 'new') M.send(cur.key, cmd, []); });
+$('#pony-board').addEventListener('click', () => M.ponyBoard());
+$('#pony-more').addEventListener('click', () => { const d = $('#pony-details'); d.hidden = !d.hidden; $('#pony-more').setAttribute('aria-expanded', String(!d.hidden)); });
+setInterval(() => { if (!document.hidden) renderPony(); }, 5000);
+
+// The row under the message box, like the Claude app (Dec 27, 2026): folder and branch at the left; mode, model and effort at the right.
+$('#ub-folder').addEventListener('click', () => { if (isNewChat()) M.pickFolder(); });
+let branchAsked = '';
+function renderUnderBox(isNew) {
+  const dot = cur?.engine === 'dot'; const cwd = dot ? '' : cur?.cwd || '';
+  const f = $('#ub-folder'); f.hidden = dot; f.disabled = !isNew; f.title = $('#folder').title; $('#ub-folder-name').textContent = shortPath(cwd);
+  const show = (name) => { $('#ub-branch').hidden = !name; $('#ub-branch').title = name ? `Branch ${name}` : ''; $('#ub-branch-name').textContent = name; };
+  if (cwd !== branchAsked) show('');
+  branchAsked = cwd;
+  if (cwd && M.folderBranch) M.folderBranch(cwd).then((name) => { if (branchAsked === cwd) show(name || ''); }, () => {});
+}
 
 // ---------- composer ----------
 let pickTok = null; // the seat token in the message box: springs when the account changes
@@ -1351,10 +1413,10 @@ function renderPicker() {
   for (const eng of engs) {
     const g = document.createElement('optgroup');
     g.label = { claude: 'Claude Code accounts', codex: 'Codex accounts', antigravity: 'Gemini (Antigravity)' }[eng];
-    for (const a of accounts.filter((x) => x.engine === eng)) {
+    for (const a of accounts.filter((x) => x.engine === eng && (!x.off || (prefs && prefs.accountId === x.id)))) {
       const l = T.left(a); const pct = l ? Math.round(l.frac * 100) : null;
       const o = el('option', null, a.label); o.value = a.id; o.dataset.short = a.label; o.dataset.swatch = T.hueOf(a);
-      o.dataset.meta = !a.signedIn ? 'not signed in' : pct == null ? '' : `${pct}% left`;
+      o.dataset.meta = a.off ? 'turned off' : !a.signedIn ? 'not signed in' : pct == null ? '' : `${pct}% left`;
       o.dataset.level = !a.signedIn ? 'low' : pct == null ? '' : pct <= 10 ? 'crit' : pct <= 30 ? 'low' : '';
       g.append(o);
     }
@@ -1378,6 +1440,7 @@ function renderPicker() {
   $('#notice').textContent = wtNote ? wtNote : arch ? (s.archivedFile ? 'This chat is archived: its history file was moved out of its project, so a reply will fail. Right-click it and choose Unarchive to bring it back.' : 'This chat is archived in ' + ({ claude: 'the Claude app', codex: 'Codex', antigravity: 'Antigravity' }[s.engine] || 'this app') + '. Right-click it and choose Unarchive to bring it back.') : busyElsewhere ? 'This chat was written to in the last minute, maybe from another window. Sending here runs next to it.' : '';
   renderWtSwitch();
   if (pickerUI) pickerUI.refresh(); // the pill, the mode chip and the amber chip (Dec 21, 2026: the clean layout)
+  renderPony(); // after #acct is set for this chat
   if (!$('#welcome').hidden) renderSeats();
 }
 // The "Own worktree" switch of a new chat (Dec 18, 2026): shown when the folder is in a git repository; off by default and remembered per project.
@@ -1835,7 +1898,7 @@ M.onSessions((list) => {
   const doneNow = new Set(list.filter((s) => s.done && !(s.running || s.active)).map((s) => s.key));
   if (seenSessions) for (const k of doneNow) if (!wasDone.has(k)) freshDone[k] = performance.now();
   wasDone = doneNow; seenSessions = true;
-  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
+  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
   if (sig === lastSessions) { sessions = list; return; }
   lastSessions = sig; sessions = list;
   if (cur && cur.key !== 'new') { const s = list.find((x) => x.key === cur.key); if (s && titleOf(s) !== cur.title) { cur.title = titleOf(s); renderHead(); } }
@@ -1863,7 +1926,8 @@ let sentFromNew = 0; // a new chat just sent: its follow-up draft moves with it 
 M.onView((v) => {
   const moving = cur && cur.key === 'new' && v.key !== 'new' && Date.now() - sentFromNew < 120000;
   const carry = moving ? input.value : ''; const carryFiles = moving ? attachments.slice() : [];
-  cur = { ...v, justOpened: true }; prefs = null;
+  noteTrail(v.key);
+  cur = { ...v, justOpened: true }; prefs = prefsBy[v.key] || null; // the settings can arrive before the chat (a shared chat): without them the first account and its limits showed (Dec 27, 2026)
   try { if (carry) { localStorage.setItem(draftKey(v.key), carry); localStorage.removeItem(draftKey('new')); } input.value = localStorage.getItem(draftKey(v.key)) || ''; } catch { input.value = carry; }
   if (carryFiles.length) { saveFiles(v.key, carryFiles); saveFiles('new', []); }
   attachments = carryFiles.length ? carryFiles : loadFiles(v.key); renderAttach();
@@ -1918,7 +1982,8 @@ M.onQueue((d) => {
   if (d.items && d.items.length) queues[d.key] = d.items; else delete queues[d.key];
   if (cur && cur.key === d.key) { redraw('live'); renderSend(); }
 });
-M.onPrefs((p) => { if ((cur ? cur.key : 'new') === p.key) { prefs = p; renderPicker(); renderCtx(); } });
+const prefsBy = {};
+M.onPrefs((p) => { prefsBy[p.key] = p; if ((cur ? cur.key : 'new') === p.key) { prefs = p; renderPicker(); renderCtx(); } });
 // An update to the app landed: offer a restart that waits until no chat is running.
 if (M.onUpdate) M.onUpdate((u) => {
   let row = $('#update'); if (!row) { row = el('div', 'update-row'); row.id = 'update'; $('.side-top').after(row); }
@@ -2024,12 +2089,12 @@ function browserRow(r) {
   const mark = el('span', 'bmark', (r.browser || '?').slice(0, 1)); mark.setAttribute('aria-hidden', 'true');
   const n = el('span', 'bn');
   const st = el('span', 'bstate' + (r.update ? ' warn' : ''), r.update ? 'update: click Reload on the extensions page' : `${r.browser}, ${BROWSER_WORDS[r.state] || r.state}`);
-  if (r.update) st.title = `${r.label} runs an older Tasmeer Multi extension. Open its extensions page and click Reload on Tasmeer Multi.`;
+  if (r.update) st.title = `${r.label} runs an older Bobo Claude extension. Open its extensions page and click Reload on Bobo Claude.`;
   n.append(el('span', 'bname', r.profile), st);
   row.append(mark, n);
   if (r.state === 'new') {
     const b = el('button', 'ghost-btn bconnect', 'Connect'); b.type = 'button';
-    b.title = `Plug ${r.label} into Tasmeer Multi: it opens that profile's extensions page and walks you through three steps, once.`;
+    b.title = `Plug ${r.label} into Bobo Claude: it opens that profile's extensions page and walks you through three steps, once.`;
     b.onclick = () => connectBrowser(r);
     row.append(b);
     row.title = r.label;
@@ -2117,15 +2182,21 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- voice ----------
-// Double-click the message box (or press Talk): Windows voice typing types what you say into it.
+// Double-click the message box (or press Talk): Handy, or Windows voice typing, types what you say into it.
 let hintTimer = null;
 function talk() {
   if (!M.voiceType) return; // Windows voice typing: the desktop app only
   input.focus();
-  M.voiceType();
-  $('#voice-hint').hidden = false; input.classList.add('listening');
-  clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
+  Promise.resolve(M.voiceType()).then((by) => {
+    if (by === 'handy') { // the same button ends it, and Handy shows its own recording mark (Dec 27, 2026)
+      if (window.tmUI) window.tmUI.toast((handyOn = !handyOn) ? 'Listening with Handy. Press the microphone again to stop.' : 'Writing it down...');
+      return;
+    }
+    $('#voice-hint').hidden = false; input.classList.add('listening');
+    clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
+  });
 }
+let handyOn = false;
 function endTalk() { $('#voice-hint').hidden = true; input.classList.remove('listening'); }
 input.addEventListener('dblclick', (e) => { e.preventDefault(); talk(); });
 $('#mic').addEventListener('click', talk);
@@ -2445,7 +2516,24 @@ applyTheme(); applySpeaker(); applySide();
 // second, with back in between: the back button, Android's back, the iPhone's swipe (net/ui.js turns
 // history steps into 'tm-back'). The desktop app never gets any of it (M.where is the server's).
 const phoneMQ = matchMedia('(max-width: 600px)');
+// The top bar (Dec 27, 2026): in the desktop window the header spans the whole window, with menu, sidebar, back and forward.
+const trail = []; let trailAt = -1; let stepped = 0;
+function noteTrail(key) {
+  // just after a step the opens are its own, and can arrive late
+  if (Date.now() - stepped > 1000 && key && key !== 'new' && trail[trailAt] !== key) { trail.splice(trailAt + 1); trail.push(key); trailAt = trail.length - 1; }
+  $('#nav-back').disabled = trailAt <= 0; $('#nav-fwd').disabled = trailAt >= trail.length - 1;
+}
+function stepTrail(d) { if (!trail[trailAt + d]) return; trailAt += d; stepped = Date.now(); select(trail[trailAt]); noteTrail(trail[trailAt]); }
+$('#nav-back').addEventListener('click', () => stepTrail(-1));
+$('#nav-fwd').addEventListener('click', () => stepTrail(1));
+document.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.documentElement.classList.contains('winbar')) { e.preventDefault(); stepTrail(e.key === 'ArrowLeft' ? -1 : 1); } });
+$('#nav-more').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
+$('#nav-projects').addEventListener('click', () => $('#wl-start').click());
+$('#win-menu').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
+if (M.frameless) { document.documentElement.classList.add('winbar'); document.body.prepend($('#top')); $('#top .crumbs').after($('#chat-more')); } // the chat's menu sits right after its name
+
 function isPhone() { return M.where === 'server' && phoneMQ.matches; }
+if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
 function applyPhone() {
   const d = document.documentElement;
   d.classList.toggle('phone', isPhone());
@@ -2487,7 +2575,7 @@ $('#phone-more').addEventListener('click', async () => {
   const [info, devices, gh] = await Promise.all([ask('serverInfo'), ask('devices'), ask('ghStatus')]);
   const checkpoints = window.cpUI ? await window.cpUI.settingsSpec().catch(() => null) : null; // how often a copy of the folder is saved (Dec 18, 2026)
   window.tmUI.settings({ server: location.host || (info && info.hostname), rttMs: M.rttMs, build: info && info.build, devices: devices || [], gh, theme: org.theme, checkpoints,
-    folderNames: { on: org.folderNames !== false, set: (on) => M.organise({ kind: 'folder-names', on }) }, // Dec 21, 2026, round 2: the Folder names switch on the phone
+    folderNames: { on: org.folderNames === true, set: (on) => M.organise({ kind: 'folder-names', on }) }, // Dec 21, 2026, round 2: the Folder names switch on the phone
     // scheduled messages and unattended runs open their own screens above the sheet; so do messages when you are away (Dec 18, 2026)
     schedules: window.schedUI ? () => window.schedUI.open() : null, unattended: window.schedUI ? () => window.schedUI.openUnattended() : null,
     memory: window.memUI ? [['Notes for every chat', () => window.memUI.openNotes()], ['Recipes', () => window.memUI.openRecipes()], ['Import chat bundle', () => window.memUI.openImport()]] : null, // package I, Dec 18, 2026

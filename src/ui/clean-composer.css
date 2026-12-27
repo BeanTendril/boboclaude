@@ -104,6 +104,24 @@
 .who-default:hover, .who-default:focus-visible { background: var(--hover); color: var(--fg); }
 
 /* ---------- both limits, right under the box (Dec 22, 2026): name, a small bar, what is left, when it resets ---------- */
+/* under the box, like the Claude app (Dec 27, 2026): folder and branch left, mode and model right; long names shorten, a narrow window wraps */
+.under-box { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; max-width: var(--col-max); margin: 0 auto; padding: 4px 4px 0; font-size: 12px; color: var(--fg-3); }
+.under-box[hidden] { display: none; }
+.ub-gap { flex: 1; }
+.under-box .mode-chip { color: var(--fg-3); }
+.ub-item { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 40%; height: 26px; padding: 0 6px; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; }
+button.ub-item:not(:disabled) { cursor: pointer; } button.ub-item:not(:disabled):hover { background: var(--hover); }
+.ub-item[hidden] { display: none; }
+.ub-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dock:has(.dot-chat) :is(#mode-chip, #low-chip, #acct-seat, #who-model, #who-eff, .who-seat-model) { display: none; }
+#dock:has(.dot-chat) .who-dotlab { display: inline; }
+.pony { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; max-width: var(--col-max); margin: 0 auto 6px; padding: 8px 14px; box-sizing: border-box; width: 100%; font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; border-radius: 14px; background: color-mix(in srgb, var(--raise) 55%, var(--bg)); } /* its own card, as in the Claude app (Dec 27, 2026) */
+.pony[hidden], .pony [hidden] { display: none; }
+.pony-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gemini, #5aa9e6); }
+.pony b { font-weight: 500; color: var(--fg-2); }
+.pony button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; cursor: pointer; }
+.pony button:hover { background: var(--hover); color: var(--fg-2); }
+.pony-details { flex-basis: 100%; }
 .usage-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 20px; max-width: var(--col-max); margin: 0 auto; padding: 8px 4px 0; font-size: 12px; line-height: 16px; color: var(--fg-3); }
 .usage-line .uitem { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .usage-line .uitem b { font-weight: 500; color: var(--fg-2); }

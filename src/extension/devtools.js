@@ -1,4 +1,4 @@
-// What the browser says about a tab's page, for Tasmeer Multi's extension (Dec 2, 2026): loaded by background.js with
+// What the browser says about a tab's page, for Bobo Claude's extension (Dec 2, 2026): loaded by background.js with
 // importScripts, so it shares that worker's names. The debugger announces a JavaScript dialog (alert, confirm, prompt,
 // or the "Leave site?" of a page being left) while this worker is attached to the tab; the state is kept here so a chat
 // is told at once, and answers it with the command dialog. A dialog that opened while nothing was attached is never
@@ -53,7 +53,7 @@ async function orDialog(tabId, work) {
 }
 // Checked on Chromium (Dec 2, 2026): a debugger that attaches after a dialog opened is never told of it, and
 // Page.handleJavaScriptDialog then says "No dialog is showing"; so such a dialog can be reported but not answered from here.
-const UNHEARD = 'The page is showing a dialog that opened while Tasmeer Multi was not watching it, and the browser gives no way to answer such a dialog from here; ask the user to answer it in the browser window, then try again.';
+const UNHEARD = 'The page is showing a dialog that opened while Bobo Claude was not watching it, and the browser gives no way to answer such a dialog from here; ask the user to answer it in the browser window, then try again.';
 // The command dialog: answers the dialog open on the tab (accept true or false; text for a prompt).
 async function dialog(tabId, { accept, text }) {
   const before = (await guard(tabId)).url;

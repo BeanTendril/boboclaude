@@ -508,6 +508,7 @@
     if (op.kind === 'theme') org.theme = op.theme;
     else if (op.kind === 'side') { if ('width' in op) org.sideWidth = op.width; if ('hidden' in op) org.sideHidden = op.hidden; }
     else if (op.kind === 'chrome') org.chrome = op.on;
+    else if (op.kind === 'account-off') { const a = accounts.find((x) => x.id === op.id); if (a) { a.off = !op.on; emit('accounts', { accounts: accounts.map((x) => ({ ...x })) }); } }
     else if (op.kind === 'folder-names') org.folderNames = !!op.on; // round 2, the LIST (Dec 21, 2026)
     else if (op.kind === 'default-effort') { efforts.default = op.effort; emit('accounts', { accounts }); } // "Make High the default" (Dec 22, 2026)
     else if (op.kind === 'read-aloud') org.readAloud = op.on;
@@ -600,7 +601,9 @@
     init: () => { emit('accounts', { accounts }); emit('org', JSON.parse(JSON.stringify(org))); emit('sessions', sessions); emit('collapsed', collapsed); if (agentTasks) setTimeout(() => emit('agent-live', agentTasks), 250); return Promise.resolve(true); },
     open, more: () => { emit('prepend', { key: view.key, items: older, more: false }); return Promise.resolve(); },
     setPrefs: (k, patch) => { calls('setPrefs', [k, patch]); return setPrefs(k, patch); }, setCollapsed: (c) => { collapsed = c; return Promise.resolve(); },
-    pickFolder: () => {}, reveal: () => {}, send: (k, t) => Promise.race([send(k, t), wait(20)]).then((x) => x || 'sent'),
+    ponyBand: async () => ({ level: 'full', cost: 4.2, minutes: 1815, turns: 12, tokens: 1234000, reuse: '80', callers: '0', tests: 'pass', board: true }), ponyBoard: () => {},
+    frameless: new URLSearchParams(location.search).get('frame') === '1',
+    folderBranch: async () => 'main', pickFolder: () => {}, reveal: () => {}, send: (k, t) => Promise.race([send(k, t), wait(20)]).then((x) => x || 'sent'),
     saveAttachment: (name) => Promise.resolve(HOME + '\\AppData\\Roaming\\Tasmeer Multi\\attachments\\' + Date.now() + '-3f9c2a-' + name),
     // key accounts (Dec 5, 2026): the same providers as src/byok.js; a model list for any key; no network, no real keys
     keyProviders: () => Promise.resolve([
@@ -906,14 +909,14 @@
       return showMenu([
         { id: '0', label: 'Keep this PC awake while chats work', type: 'checkbox', checked: !!org.keepAwake }, { id: '0b', label: 'Update Claude Code and Codex by itself', type: 'checkbox', checked: org.autoCli !== false }, { type: 'separator' }, // 0b: src/cliup.js (Dec 22, 2026)
         { id: '1', label: 'Compact list', type: 'checkbox', checked: !!org.compactList },
-        { id: '1b', label: 'Folder names', type: 'checkbox', checked: org.folderNames !== false }, { type: 'separator' }, // the clean layout, the SIDEBAR (Dec 21, 2026); Folder names: round 2, the LIST (Dec 21, 2026)
+        { id: '1b', label: 'Folder names', type: 'checkbox', checked: org.folderNames === true }, { type: 'separator' }, // the clean layout, the SIDEBAR (Dec 21, 2026); Folder names: round 2, the LIST (Dec 21, 2026)
         { id: '2', label: 'Checkpoints', icon: 'flag', sub: modes.map(([v, l], i) => ({ id: '2.' + i, label: l, type: 'radio', checked: cpMode === v })) },
         { id: '3', label: 'Schedules...', icon: 'clock' }, { id: '4', label: 'Unattended runs...', icon: 'shield' }, { id: '5', label: 'Messages when you are away...', icon: 'bell' },
         { type: 'separator' }, { id: '7', label: 'Notes...', icon: 'note' }, { id: '8', label: 'Recipes...', icon: 'bookmark' }, { id: '9', label: 'Import chat bundle...', icon: 'import' },
       ], {
         '0': () => { org.keepAwake = !org.keepAwake; emit('org', JSON.parse(JSON.stringify(org))); }, '0b': () => { org.autoCli = org.autoCli === false; },
         '1': () => { org.compactList = !org.compactList; emit('org', JSON.parse(JSON.stringify(org))); },
-        '1b': () => { org.folderNames = org.folderNames === false; emit('org', JSON.parse(JSON.stringify(org))); }, // round 2, the LIST (Dec 21, 2026)
+        '1b': () => { org.folderNames = org.folderNames !== true; emit('org', JSON.parse(JSON.stringify(org))); }, // round 2, the LIST (Dec 21, 2026)
         ...Object.fromEntries(modes.map(([v], i) => ['2.' + i, () => window.multi.checkpointMode(v)])),
         '3': () => emit('ask', { kind: 'schedules' }), '4': () => emit('ask', { kind: 'unattended' }), '5': () => emit('ask', { kind: 'reach' }),
         '7': () => emit('ask', { kind: 'notes' }), '8': () => emit('ask', { kind: 'recipes' }), '9': () => emit('ask', { kind: 'import-bundle' }),
@@ -1143,8 +1146,7 @@
       if (sw.getAttribute('aria-checked') !== 'false' || !/Off/.test($('#wt-hint').textContent)) console.error('WT-NEW-CHECK FAILED: not off at first: ' + $('#wt-hint').textContent);
       sw.click(); await wait(250);
       if (sw.getAttribute('aria-checked') !== 'true' || !/own folder and branch/.test($('#wt-hint').textContent)) console.error('WT-NEW-CHECK FAILED: not on after a click: ' + $('#wt-hint').textContent);
-      const tags = [...document.querySelectorAll('#chats .wt-tag')].map((x) => x.textContent);
-      if (tags.length !== 3 || !tags[0].startsWith('tm/')) console.error('WT-NEW-CHECK FAILED: branch tags on the rows: ' + tags.join(' | '));
+      if (document.querySelector('#chats .wt-tag')) console.error('WT-NEW-CHECK FAILED: a row shows a branch');
     },
     'phone-wt-new': async () => { $('#new').click(); await wait(350); await STEPS['wt-new'](); },
     // a message was sent from a new chat in a repository with the switch on: the chat says what it is doing
@@ -1158,7 +1160,7 @@
     'wt-gone': async () => {
       await wait(300); const n = $('#notice');
       if (n.hidden || !/worktree folder was removed/.test(n.textContent) || !/git worktree add/.test(n.textContent) || !/refs\/tasmeer\/removed\//.test(n.textContent)) console.error('WT-GONE-CHECK FAILED: notice: ' + n.textContent);
-      const gone = document.querySelector('#chats .chat[data-key="claude:wt2"] .wt-tag.gone'); if (!gone) console.error('WT-GONE-CHECK FAILED: the row has no "gone" tag');
+      if (!/worktree folder was removed/.test(document.querySelector('#chats .chat[data-key="claude:wt2"]')?.title || '')) console.error('WT-GONE-CHECK FAILED: the row tooltip does not say it');
     },
     'phone-wt-gone': async () => { $('#chats .chat[data-key="claude:wt2"]')?.click(); await wait(450); await STEPS['wt-gone'](); },
     // "Needs you": on top of the list with counts; each row says what it waits for
@@ -1816,7 +1818,7 @@
     const inWindow = (n, w, what) => { const r = n.getBoundingClientRect(); if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) w.push(what + ' leaves the window: ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); };
     // the list with an example of everything a row can say: working, done, asking, limit, draft, helpers, star, archived, worktrees, long names
     const setCards = () => {
-      org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true } }; reorg();
+      org.folderNames = true; org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true } }; reorg();
       Object.assign(sx('claude:team'), { asking: true, askKind: 'question' }); Object.assign(sx('claude:err'), { limited: true });
       sx('claude:longword').wt = wtOf('browser-reconnect-window-auto-fill-1a2b3c'); sx('claude:pin1').wt = wtOf('status-page-v5-9f8e7d', true);
       sx('claude:long').agents = 2; sx('codex:arch').archivedFile = true;
@@ -1844,7 +1846,7 @@
         const rows = cardsCheck(w); const one = rows.find((r) => r.querySelector('.c3')) || rows[0];
         const need = (sel, what) => { if (!document.querySelector('#chats .chat ' + sel)) w.push('no card shows ' + what); };
         need('.eq', 'the working bars'); need('.done-dot', 'the done dot'); need('.done-word', '"Done"'); need('.ask-dot, .need-why', 'a question or a limit'); need('.draft-mark', 'Draft');
-        need('.ag-mark', 'helper agents'); need('.star', 'a star'); need('.wt-tag .ic', 'a worktree branch with its icon'); need('.wt-tag.gone', 'a removed worktree');
+        need('.ag-mark', 'helper agents'); need('.star', 'a star');
         if (![...document.querySelectorAll('#chats .need-why')].some((x) => x.textContent === 'Limit')) w.push('no card says "Limit"');
         if (document.querySelectorAll('#chats .chat .mono').length !== rows.length) w.push('not every card has its project badge');
         const m = rows[0].querySelector('.mono'); if (m) { const b = m.getBoundingClientRect(); if (Math.round(b.width) !== 16 || Math.round(b.height) !== 16) w.push('the badge is ' + b.width + 'x' + b.height); if (px(m, 'borderTopLeftRadius') !== 4) w.push('badge radius ' + cs(m, 'borderTopLeftRadius')); }
@@ -1871,7 +1873,7 @@
         for (const r of rows) { const h = Math.round(r.getBoundingClientRect().height); if (h !== 32) { w.push('a compact row is ' + h + ' px tall: ' + (r.querySelector('.tt')?.textContent || '').slice(0, 24)); break; } }
         if ([...document.querySelectorAll('#chats .chat .mono')].some((m) => m.getClientRects().length)) w.push('a badge still shows');
         if (!await archivedShown()) w.push('the Archived filter shows no archived mark in the compact list');
-        for (const sel of ['.eq', '.done-dot', '.draft-mark', '.ag-mark', '.star', '.wt-tag', '.need-why']) if (!document.querySelector('#chats .chat ' + sel)) w.push('no row shows ' + sel);
+        for (const sel of ['.eq', '.done-dot', '.draft-mark', '.ag-mark', '.star', '.need-why']) if (!document.querySelector('#chats .chat ' + sel)) w.push('no row shows ' + sel);
         if ([...document.querySelectorAll('#chats .chat .done-word')].some((m) => m.getClientRects().length)) w.push('"Done" shows in the compact list (the dot and the time do)');
         bad('SIDE-COMPACT', w);
       },
@@ -2998,7 +3000,7 @@
     const within = (root, w, what) => { const r = root.getBoundingClientRect(); for (const n of root.querySelectorAll('*')) { if (n.matches('.pick')) continue; const b = n.getBoundingClientRect(); if (!b.width) continue; if (b.right > r.right + 1 || b.left < r.left - 1) { w.push(what + ': ' + (n.className.baseVal ?? n.className) + ' sticks out'); break; } } };
     // every kind of card: a long title, working, done, a question waiting, a limit, a worktree branch, a draft, helpers, a star, an archived file; every engine
     const setCards2 = () => {
-      org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true }, 'codex:g2': { star: true } };
+      org.folderNames = true; org.pinOrder = []; org.folders = []; org.meta = { 'claude:long': { star: true }, 'claude:emoji': { star: true }, 'codex:g2': { star: true } };
       Object.assign(sx('claude:team'), { asking: true, askKind: 'question' }); Object.assign(sx('claude:err'), { limited: true });
       sx('claude:longword').wt = wtOf('browser-reconnect-window-auto-fill-1a2b3c'); sx('claude:pin1').wt = wtOf('status-page-v5-9f8e7d', true);
       sx('claude:long').agents = 2; sx('codex:arch').archivedFile = true;
@@ -3023,7 +3025,7 @@
     // a card with the folder line gone: only a title line (title, status or time, then the logo) and a branch / helpers line when it has one
     const namesOffCheck = (w, compact) => {
       const rs = rows(); if (!rs.length) { w.push('no cards'); return rs; }
-      if (document.querySelectorAll('#chats .proj, #chats .mono').length) w.push('a folder name or badge is still in the list');
+      if (document.querySelectorAll('#chats .proj, #chats .chat .mono').length) w.push('a folder name or badge is still in the list');
       if ($('#chats').scrollWidth > $('#chats').clientWidth + 1) w.push('the list scrolls sideways');
       for (const r of rs) {
         const name = '"' + (r.querySelector('.tt')?.textContent || '').slice(0, 22) + '"';
@@ -3047,7 +3049,7 @@
       return rs;
     };
     const need = (w, sel, what) => { if (!document.querySelector('#chats .chat ' + sel)) w.push('no card shows ' + what); };
-    const needAll = (w) => { need(w, '.eq', 'the working bars'); need(w, '.done-dot', 'the done dot'); need(w, '.ask-dot, .need-why', 'a question or a limit'); need(w, '.draft-mark', 'Draft'); need(w, '.wt-tag', 'a worktree branch'); need(w, '.ag-mark', 'helper agents'); need(w, '.star', 'a star'); };
+    const needAll = (w) => { need(w, '.eq', 'the working bars'); need(w, '.done-dot', 'the done dot'); need(w, '.ask-dot, .need-why', 'a question or a limit'); need(w, '.draft-mark', 'Draft'); need(w, '.ag-mark', 'helper agents'); need(w, '.star', 'a star'); };
     const turnNamesOff = async (viaMenu) => { // through the real settings switch on the desktop
       if (viaMenu) {
         $('#settings-btn').click(); await wait(250);
@@ -3099,7 +3101,7 @@
       'list2-names-off-compact': async () => {
         setCards2(); org.compactList = true; org.folderNames = false; reorg(); await wait(500); const w = [];
         namesOffCheck(w, true); allMarks(w, 'a row');
-        for (const sel of ['.eq', '.done-dot', '.draft-mark', '.ag-mark', '.star', '.wt-tag', '.need-why']) need(w, sel, sel);
+        for (const sel of ['.eq', '.done-dot', '.draft-mark', '.ag-mark', '.star', '.need-why']) need(w, sel, sel);
         bad(w);
       },
       // names on again: the card is exactly what it was (folder line, then title)

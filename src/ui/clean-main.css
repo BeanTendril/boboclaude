@@ -192,3 +192,40 @@ html.phone .user-wrap .stamp { min-height: 28px; margin-top: -8px; }
 html.phone .reply-meta { margin-top: -8px; }
 html.phone #welcome { justify-content: flex-start; padding: 24px 16px; }
 html.phone .seat-card { width: auto; }
+
+/* the top bar (Dec 27, 2026): src/app.js moves #top above the whole window; Windows draws minimise, maximise and close into its right end */
+html:not(.winbar) .win-only { display: none; }
+html.winbar #top { height: 44px; box-sizing: border-box; background: linear-gradient(to right, var(--side) var(--side-col, var(--side-w)), var(--bg) 0); border-bottom: 1px solid var(--line); padding: 0 calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + 8px) 0 8px; -webkit-app-region: drag; }
+html.winbar #top :is(button, .ctx) { -webkit-app-region: no-drag; }
+html.winbar #top .crumbs { margin-left: max(8px, calc(var(--side-col, var(--side-w)) - 128px)); } /* the chat's name starts where the chat does */
+html.winbar #shell { height: calc(100vh - 44px); }
+html.winbar .dcard { top: 2px; max-height: calc(100% - 24px); }
+html.winbar #viewer { top: 44px; }
+html.winbar #side-close { display: none; } /* the bar has the sidebar button */
+html.winbar #top .crumbs { flex: 0 1 auto; }
+html.winbar #top #chat-more { margin-right: auto; }
+/* a drag strip ignores what lies over it: menus and dialogs that reach into the bar must still take the click */
+html.winbar :is(.pop, .dd-pop, .cm, .side-pop, .dialog, #palette, #viewer) { -webkit-app-region: no-drag; }
+
+/* the sidebar like the Claude app's (Dec 27, 2026): menu rows on top, plain section names with their chevron, no lines or counts */
+html.winbar .srow { flex-wrap: wrap; gap: 0 2px; }
+html.winbar .srow > #new, html.winbar .srow > .nav-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--fg); font: 13.5px var(--sans); cursor: pointer; }
+html.winbar .srow > #new:hover, html.winbar .srow > .nav-row:hover { background: var(--hover); }
+html.winbar .srow > #new { order: -1; } html.winbar .srow > .nav-row { order: 1; }
+html.winbar .srow > #new .new-label { display: inline; }
+html.winbar .srow > .search { flex: 1; height: 34px; padding: 0 8px; gap: 10px; border: 0; background: none; font-size: 13.5px; color: var(--fg); }
+html.winbar .srow > .search:focus-within { background: var(--hover); }
+html.winbar .srow .search input { font-size: 13.5px; } html.winbar .srow .search input::placeholder { color: var(--fg); }
+html.winbar .srow .search kbd { display: none; }
+html.winbar #chats .group.sect { justify-content: flex-start; gap: 6px; border: 0; margin-top: 10px; font-size: 11.5px; font-weight: 600; color: var(--fg-3); }
+html.winbar #chats .group.sect > :is(.ic:not(.chev), .count) { display: none; }
+html.winbar #chats .group.sect > .gname { order: -1; flex: 0 1 auto; }
+html.winbar #chats .list-label { border: 0; font-size: 11.5px; font-weight: 600; }
+html.winbar #chats .chat { min-height: 34px; } html.winbar #chats .chat .tt { font-size: 13.5px; font-weight: 400; }
+/* the message box in one row: plus, words, microphone and send */
+html.winbar #composer:not(.dot-chat) { flex-direction: row; flex-wrap: wrap; align-items: flex-end; padding: 8px 10px; }
+html.winbar #composer:not(.dot-chat) > * { flex-basis: 100%; }
+html.winbar #composer:not(.dot-chat) > #input { flex: 1; min-width: 0; order: 2; align-self: center; }
+html.winbar #composer:not(.dot-chat) > .bar { display: contents; }
+html.winbar #composer:not(.dot-chat) .bar-l { order: 1; flex: none; } html.winbar #composer:not(.dot-chat) .bar-r { order: 3; flex: none; margin-left: 4px; }
+html.winbar #side .find, html.winbar #side .srow { height: auto; flex: none; }

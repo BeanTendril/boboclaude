@@ -1,7 +1,9 @@
 // Voice, using what Windows already has (nothing downloaded, nothing sent anywhere by this app).
-//  - Talk to type: opens Windows voice typing (the Win+H panel) on the focused message box.
+//  - Talk to type: the Handy app when it is installed (offline, Dec 27, 2026), else Windows voice typing (Win+H).
 //  - Read aloud: Windows' built-in speech voices (System.Speech), offline.
 const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 const ps = (script, input) => {
   const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
@@ -9,6 +11,14 @@ const ps = (script, input) => {
   if (input != null) p.stdin.end(input, 'utf8'); else p.stdin.end();
   return p;
 };
+
+// Handy (github.com/cjpais/Handy) types into the focused box; this flag starts a recording, the next one ends it.
+function toggleHandy() {
+  const exe = process.platform === 'win32' && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Handy', 'handy.exe') : '';
+  if (!exe || !fs.existsSync(exe)) return false;
+  const p = spawn(exe, ['--toggle-transcription'], { detached: true, stdio: 'ignore' }); p.on('error', () => {}); p.unref();
+  return true;
+}
 
 // Presses Win+H, the same as doing it by hand. Windows then types what you say into the focused box.
 function startVoiceTyping() {
@@ -37,4 +47,4 @@ function speak(text, voice) {
 function stopSpeaking() { if (speaker) { try { speaker.kill(); } catch { /* gone */ } speaker = null; } }
 const isSpeaking = () => !!speaker;
 
-module.exports = { startVoiceTyping, speak, stopSpeaking, isSpeaking, plain };
+module.exports = { toggleHandy, startVoiceTyping, speak, stopSpeaking, isSpeaking, plain };

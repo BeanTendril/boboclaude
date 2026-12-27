@@ -13,7 +13,7 @@ const COMMAND = { browser_list: 'list', browser_open: 'open', browser_read: 'rea
 const ACTING = new Set(['click', 'hover', 'drag', 'type', 'keys', 'scroll', 'select', 'upload']); // these move the pointer, tagged with who is acting
 const FRESH = new Set(['click', 'hover', 'drag', 'type', 'keys', 'select', 'nav']); // the commands that take read: true
 const secs = (ms) => String(Math.round((Number(ms) || 0) / 100) / 10);
-const NONE = 'No browser is plugged into Tasmeer Multi yet. The user can plug one in from the Browsers panel.';
+const NONE = 'No browser is plugged into Bobo Claude yet. The user can plug one in from the Browsers panel.';
 const STATE_WORDS = { closed: 'closed', paused: 'disconnected in the browser', new: 'not plugged in' };
 
 const usable = (r) => r.state === 'connected' && r.allowed;
@@ -29,7 +29,7 @@ const listOf = (rows) => rows.map((r) => r.label).join(', ');
 function whyNot(r) {
   if (r.state === 'new') return `${r.label} is not plugged in yet; the user can connect it from the Browsers panel.`;
   if (!r.allowed) return `${r.label} is switched off for chats; the user can switch it on in the Browsers panel.`;
-  if (r.state === 'paused') return `${r.label} was disconnected from its Tasmeer Multi button in the browser; the user can click it and choose Connect.`;
+  if (r.state === 'paused') return `${r.label} was disconnected from its Bobo Claude button in the browser; the user can click it and choose Connect.`;
   if (r.state !== 'connected') return `${r.label} is closed; open it first.`;
   return null;
 }
@@ -64,7 +64,7 @@ function formatList(entries) { // entries: [{ row, tabs } | { row, error } | { r
     if (e.tabs) {
       out.push(`${e.row.label}:`);
       if (!e.tabs.length) out.push('  no tabs open');
-      for (const t of e.tabs.slice(0, 50)) out.push(`  tab ${t.id}: ${where(t)}${t.active ? ' (active)' : ''}${t.grouped ? ' (in the Tasmeer Multi group)' : ''}`);
+      for (const t of e.tabs.slice(0, 50)) out.push(`  tab ${t.id}: ${where(t)}${t.active ? ' (active)' : ''}${t.grouped ? ' (in the Bobo Claude group)' : ''}`);
       if (e.tabs.length > 50) out.push(`  and ${e.tabs.length - 50} more tabs`);
     } else if (e.error) out.push(`${e.row.label}: ${e.error}`);
     else out.push(`${e.row.label}: ${e.state}`);
@@ -233,7 +233,7 @@ async function runStep(c, tool, args = {}) {
 
   let data;
   let fromMemory = cmd !== 'open' && cmd !== 'close' && (args.tab === undefined || args.tab === null) && run.browserTabs.has(r.id);
-  const fail = (msg) => ({ error: r.update ? `${msg} (${r.label} has an older Tasmeer Multi extension; the user must click Reload on its extensions page.)` : msg });
+  const fail = (msg) => ({ error: r.update ? `${msg} (${r.label} has an older Bobo Claude extension; the user must click Reload on its extensions page.)` : msg });
   const gate = watching(c, r); // JavaScript too (Dec 4, 2026): on a site the chat may use it runs with no question
   if (gate && cmd === 'open') { const no = await clearSite(c, r, siteOf(sent.url)); if (no) return no; }
   if (gate && cmd !== 'open' && cmd !== 'close') { // which site is the tab on now? ask first; the extension refuses if it moves meanwhile
@@ -264,8 +264,8 @@ async function runStep(c, tool, args = {}) {
       run.browserTabs.delete(r.id);
       try { data = await ask({ ...sent, tab: 'active' }); msg = null; } catch (e2) { msg = String(e2 && e2.message || e2); }
     }
-    if (msg === 'file-access') return { error: `Uploading needs "Allow access to file URLs" for Tasmeer Multi in ${r.label}: open its extensions page, click Details on Tasmeer Multi and turn it on (once).` };
-    if (msg !== null) return { error: r.update ? `${msg} (${r.label} has an older Tasmeer Multi extension; the user must click Reload on its extensions page.)` : msg };
+    if (msg === 'file-access') return { error: `Uploading needs "Allow access to file URLs" for Bobo Claude in ${r.label}: open its extensions page, click Details on Bobo Claude and turn it on (once).` };
+    if (msg !== null) return { error: r.update ? `${msg} (${r.label} has an older Bobo Claude extension; the user must click Reload on its extensions page.)` : msg };
   }
   data = data || {};
   const t = data.tab || {};
@@ -273,14 +273,14 @@ async function runStep(c, tool, args = {}) {
   if (t.id !== undefined && t.id !== null) run.browserTabs.set(r.id, t.id);
   if (cmd === 'open') { // says "in the background" only when the extension says it opened it so (an older one ignores "show" and says nothing)
     const how = data.background === true ? `opened tab ${t.id} in the background` : sent.show === true && data.background === false ? `opened and showed tab ${t.id}` : `opened tab ${t.id}`;
-    const old = data.background === undefined && r.update ? ` (${r.label} has an older Tasmeer Multi extension, so the tab may have come to the front; the user must click Reload on its extensions page.)` : '';
+    const old = data.background === undefined && r.update ? ` (${r.label} has an older Bobo Claude extension, so the tab may have come to the front; the user must click Reload on its extensions page.)` : '';
     return { text: `${r.label}: ${how}: ${where(t)}${data.loading ? ' (still loading)' : ''}${old}` };
   }
   if (cmd === 'read') return { text: formatRead(r.label, data) };
   if (cmd === 'find') return { text: formatFind(r.label, { ...data, query: sent.text }) };
   if (cmd === 'shot') {
     const at = now();
-    if (!data.jpeg) return { error: `${r.label}: the browser's Tasmeer Multi extension sent no picture; it may be older than the app. Open its extensions page and click Reload on Tasmeer Multi.` };
+    if (!data.jpeg) return { error: `${r.label}: the browser's Bobo Claude extension sent no picture; it may be older than the app. Open its extensions page and click Reload on Bobo Claude.` };
     cleanShots(shotsDir, at);
     fs.mkdirSync(shotsDir, { recursive: true });
     const file = shotFile(shotsDir, at, t.id);
@@ -295,7 +295,7 @@ async function runStep(c, tool, args = {}) {
     const asked = (sent.button && sent.button !== 'left') || Number(sent.count) > 1 || !!sent.modifiers;
     const done = data.done && typeof data.done === 'object' ? data.done : null;
     // an older extension makes a plain left click whatever was asked: it is believed only for what it echoes
-    if (asked && !done) return { error: `${r.label}: the browser's Tasmeer Multi extension did not say what kind of click it made; it may be older than the app. Open its extensions page and click Reload on Tasmeer Multi.` };
+    if (asked && !done) return { error: `${r.label}: the browser's Bobo Claude extension did not say what kind of click it made; it may be older than the app. Open its extensions page and click Reload on Bobo Claude.` };
     const times = { 2: 'double', 3: 'triple' }[done ? done.count : 1]; const kind = { right: 'right', middle: 'middle' }[done ? done.button : 'left'];
     const verb = times && kind ? `${kind}-${times}-clicked` : times ? `${times}-clicked` : kind ? `${kind}-clicked` : 'clicked';
     const held = done ? [[1, 'alt'], [2, 'ctrl'], [4, 'meta'], [8, 'shift']].filter(([bit]) => Number(done.modifiers) & bit).map(([, n]) => n).join('+') : '';

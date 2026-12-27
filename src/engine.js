@@ -138,9 +138,9 @@ function openSignIn(root, acct) {
 // Claude "Ask only" = default mode: in -p anything needing approval (edits, commands) is refused.
 // Not plan mode: plan mode swaps in its own model and ignores the one you picked.
 const MODES = {
-  claude: { ask: ['--permission-mode', 'default'], edit: ['--permission-mode', 'acceptEdits'], full: ['--permission-mode', 'bypassPermissions'] },
+  claude: { ask: ['--permission-mode', 'default'], edit: ['--permission-mode', 'acceptEdits'], full: ['--permission-mode', 'bypassPermissions'], plan: ['--permission-mode', 'plan'] },
   // -c sandbox_mode works for both a new run and "exec resume" (resume does not take -s).
-  codex: { ask: ['-c', 'sandbox_mode="read-only"'], edit: ['-c', 'sandbox_mode="workspace-write"'], full: ['--dangerously-bypass-approvals-and-sandbox'] },
+  codex: { ask: ['-c', 'sandbox_mode="read-only"'], edit: ['-c', 'sandbox_mode="workspace-write"'], full: ['--dangerously-bypass-approvals-and-sandbox'], plan: ['-c', 'sandbox_mode="read-only"'] },
 };
 
 // ---------- the two-way channel (Claude Code) ----------
@@ -411,7 +411,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
   };
   const finish = (e) => {
     if (finished) return; finished = true;
-    if (e && e.error && /unknown option.*thinking-display/i.test(e.error + errText)) { thinkingDisplayOk = false; e.error = `This Claude Code is older than Tasmeer Multi expects (it does not know --thinking-display), so ${NOT_SENT}. Send again: the next run goes without thinking words.`; }
+    if (e && e.error && /unknown option.*thinking-display/i.test(e.error + errText)) { thinkingDisplayOk = false; e.error = `This Claude Code is older than Bobo Claude expects (it does not know --thinking-display), so ${NOT_SENT}. Send again: the next run goes without thinking words.`; }
     if (e && e.error) { e.detail = e.detail || e.error; e.error = friendlyError(e.error); }
     emit({ kind: 'done', ...e });
   };

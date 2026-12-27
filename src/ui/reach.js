@@ -17,7 +17,7 @@
     linked: (s) => `Linked to ${s.chat} through ${s.bot}. You get a message here when a chat finishes while you are away, needs your answer, or hits a usage limit.`,
   };
   const PUSH = {
-    unsupported: 'This browser cannot get messages for a closed app. On an iPhone, add Tasmeer Multi to the Home Screen first, then open it from there.',
+    unsupported: 'This browser cannot get messages for a closed app. On an iPhone, add Bobo Claude to the Home Screen first, then open it from there.',
     blocked: 'Notifications are blocked for this app. Allow them in the phone settings for this site, then come back.',
     off: 'Off. Turn it on to get a message on this phone even when the app is closed.',
     on: 'On. This phone gets a message when a chat finishes while you are away, needs your answer, or hits a usage limit. Tap it to open the chat.',

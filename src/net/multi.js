@@ -223,7 +223,7 @@
       case 'notify': ui().toast((d.title ? d.title + ': ' : '') + (d.body || ''), { action: 'Open', onAction: () => { reply(m.id, true); window.dispatchEvent(new Event('tm-show-chat')); } }); break;
       case 'attention': {
         const w = d.waiting || 0; const n = d.done || 0;
-        document.title = w ? `Tasmeer Multi (${w} waiting for you)` : n ? `Tasmeer Multi (${n} done)` : 'Tasmeer Multi';
+        document.title = w ? `Bobo Claude (${w} waiting for you)` : n ? `Bobo Claude (${n} done)` : 'Bobo Claude';
         try { if (navigator.setAppBadge) { if (w + n) navigator.setAppBadge(w + n); else navigator.clearAppBadge(); } } catch { /* no badge here */ }
         break;
       }
@@ -241,7 +241,7 @@
       offered = true;
       // the old files are dropped first, so the reload shows the new version at once
       const fresh = () => (window.caches ? caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('tm-ui-')).map((k) => caches.delete(k)))) : Promise.resolve()).catch(() => {}).then(() => location.reload());
-      setTimeout(() => ui().toast('Tasmeer Multi was updated.', { action: 'Reload', onAction: fresh }), 300);
+      setTimeout(() => ui().toast('Bobo Claude was updated.', { action: 'Reload', onAction: fresh }), 300);
     }
   }
 
@@ -274,7 +274,7 @@
     // 'unsupported' | 'blocked' | 'off' | 'on'
     async state() { if (!pushOk()) return 'unsupported'; if (Notification.permission === 'denied') return 'blocked'; return Notification.permission === 'granted' && (await pushSub()) ? 'on' : 'off'; },
     async enable() {
-      if (!pushOk()) return { error: 'This browser cannot get messages for a closed app. On an iPhone, add Tasmeer Multi to the Home Screen first, then open it from there.' };
+      if (!pushOk()) return { error: 'This browser cannot get messages for a closed app. On an iPhone, add Bobo Claude to the Home Screen first, then open it from there.' };
       let perm = Notification.permission; if (perm === 'default') perm = await Notification.requestPermission();
       if (perm !== 'granted') return { error: 'Notifications are blocked for this app. Allow them in the phone settings for this site, then try again.' };
       try {

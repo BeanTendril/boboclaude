@@ -369,7 +369,7 @@
     closeAll({ hostOnly: true }); // the rest waits under the card for "Use here"
     const root = el('div', 'tm-layer tm-center tm-away');
     const card = el('div', 'tm-dialog'); card.setAttribute('role', 'alertdialog');
-    card.append(el('h2', 'tm-title', 'Open on another device'), el('p', 'tm-detail', 'Tasmeer Multi is in use on another of your devices. Use it here instead?'));
+    card.append(el('h2', 'tm-title', 'Open on another device'), el('p', 'tm-detail', 'Bobo Claude is in use on another of your devices. Use it here instead?'));
     let done; const promise = new Promise((r) => { done = r; });
     const row = el('div', 'tm-actions'); row.append(btn('tm-act primary wide', 'Use here', () => { inactive(false); done(); })); card.append(row);
     root.append(el('div', 'tm-scrim solid'), card); doc.body.append(root);

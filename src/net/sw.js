@@ -21,7 +21,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
   const key = typeof d.key === 'string' ? d.key.slice(0, 300) : null;
-  e.waitUntil(self.registration.showNotification(String(d.title || 'Tasmeer Multi').slice(0, 80), {
+  e.waitUntil(self.registration.showNotification(String(d.title || 'Bobo Claude').slice(0, 80), {
     body: String(d.body || '').slice(0, 240), tag: key ? 'chat:' + key : 'tm', renotify: true, icon: '/net/icons/icon-192.png', badge: '/net/icons/icon-192.png', data: { key },
   }));
 });
@@ -44,6 +44,6 @@ self.addEventListener('fetch', (e) => {
     const hit = await cache.match(key);
     const fresh = fetch(req).then((res) => { if (res.ok) cache.put(key, res.clone()); return res; }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
-    return (await fresh) || new Response('Tasmeer Multi cannot reach its server right now.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return (await fresh) || new Response('Bobo Claude cannot reach its server right now.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }));
 });

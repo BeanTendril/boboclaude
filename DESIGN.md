@@ -3,6 +3,15 @@
 Written Nov 24, 2026. Every visual choice traces back to this page, with its number and its reason.
 A change that cannot point to a line here is a default; decide it and add it here, or remove it.
 
+## The Claude look (Dec 27, 2026)
+
+The user asked for the window to look as the Claude app does. This replaces the near-black and near-white surfaces and the white send button where the pages below still describe them.
+
+- Surfaces are warm: dark `--bg` #262624, sidebar #1f1e1d, raised #30302e; light `--bg` #faf9f5, sidebar #f5f4ed. The accent on the send button is Claude's clay (#d97757 dark, #b3552f light).
+- In a reply each step and each stretch of thinking is its own closed row; opening it shows all the app has of it. Thinking is not slanted.
+- The list (the user's call, over the Nov 24 "no project groups"): the chats sit under the project each works in, a chat another chat started sits folded under it, sections have a line between them, and "Needs you" is tinted clay.
+- Kept: the seat tokens, the engine marks, the app's own name and icons. Nothing of Anthropic's fonts or logo is copied in.
+
 ## Bottom line
 
 - **What it is:** one quiet window over your Claude Code, Codex and Gemini chats, where any of your
@@ -834,3 +843,23 @@ on Dec 23. The picture he posted (a lead chat at the left, one task at the right
 ## The phone app in the window's colours (Dec 27, 2026)
 
 The Android app is named Bobo Claude and wears the window's neutral dark (bg #191919, message box #303030, bubble #2a2a2a, selected #383838, accent #d97757) and warm light (bg #faf9f5, accent #b3552f). Selected text is blue. A chat is one line: name, state, who answers. Only "Needs you" stands on clay. The message box is one row with "+"; the folder and the model sit under it.
+
+### Rows and the line under the box (Dec 27, 2026)
+
+A chat row is its name, its state and its engine mark: no branch, and no folder line unless Settings > Folder names is turned on (off by default). Paths are never shown in the row or the header, only the folder's name. Under the message box, as in the Claude app: folder and branch at the left; model, effort and mode at the right (the full mode says "Bypass permissions"). Long names shorten, a narrow window wraps. The phone keeps these controls inside the box.
+
+Above the box, the ponytail band (only when the plugin is on for the answering account): level, cost, agent time, Review, Audit, Board, Details. It reads the plugin's own CSV and flag files; it counts nothing itself. Review and Audit send the plugin's command to the chat.
+
+### The top bar and the name (Dec 27, 2026)
+
+In the desktop window on Windows one 40 px bar spans the window: menu, sidebar, back, forward, the chat's name, the chat's buttons, then the window's own three buttons. The app is shown as "Bobo Claude"; the data folder, the message headers between chats and the tool names keep the old name, so nothing saved is lost.
+
+### Neutral dark (Dec 27, 2026)
+
+The dark theme follows the Claude desktop app as it looks now, read from a picture of it: ground #191919, sidebar #1f1f1f, message box #303030, lines #303030, text #efefef. This replaces the warm dark greys above; the light theme and the accent are unchanged.
+
+### Sidebar and size (Dec 27, 2026)
+
+The desktop window is drawn at 1.2 times, so rows, text and bars match the Claude app's. The sidebar starts with menu rows (New chat, Search, Projects, More), section names are plain grey words with a chevron, and there are no folder headings: only your own folders group chats. The message box is one row.
+
+An account has an on/off switch on its row; an account that is off is never used, by hand or by itself (Dec 27, 2026). The app is shown as Bobo Claude (same day, replaces the earlier name).

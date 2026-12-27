@@ -1,6 +1,6 @@
 {
-  "name": "Tasmeer Multi",
-  "short_name": "Multi",
+  "name": "Bobo Claude",
+  "short_name": "Bobo",
   "description": "Your Claude Code and Codex chats, on your own server.",
   "start_url": "/",
   "scope": "/",

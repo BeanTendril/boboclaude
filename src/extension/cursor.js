@@ -1,6 +1,6 @@
 // The pointer a chat moves in this page (Dec 1, 2026): what the chat does, you can watch. It glides to each spot
 // before the real click or wheel lands there, shows a ring on a click, a caret while typing, and a tag saying who
-// is acting (Claude or GPT). It is drawn by Tasmeer Multi's extension (the real mouse never moves), sits in the
+// is acting (Claude or GPT). It is drawn by Bobo Claude's extension (the real mouse never moves), sits in the
 // page's top layer (above modal dialogs), lets every click through, hides for screenshots, and fades when the
 // chat goes quiet. While a chat works in the tab it also shows a pill at the bottom centre ("Claude is working
 // here" and a Stop button, like Claude's own extension) and a thin glow round the page in the chat's colour; both
@@ -13,7 +13,7 @@
   if (globalThis.__tmCursor && globalThis.__tmCursor.v === V) return;
   const INK = '#0b0b0d';
   let host = null; let root = null; let pos = null; let fadeTimer = null; let idleTimer = null; let inputOn = false;
-  let who = { name: 'Tasmeer Multi', color: '#9aa0a6' };
+  let who = { name: 'Bobo Claude', color: '#9aa0a6' };
   // page CSS can target the tag name; inline !important beats it
   const hard = (el, styles) => { for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, 'important'); };
   const at = (p) => `translate(${p.x - 2}px, ${p.y - 2}px)`; // the arrow's tip is at (2, 2) of its drawing

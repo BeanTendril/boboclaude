@@ -1,4 +1,4 @@
-// Console messages and network requests for Tasmeer Multi's extension (Dec 2, 2026), loaded by background.js with
+// Console messages and network requests for Bobo Claude's extension (Dec 2, 2026), loaded by background.js with
 // importScripts (so it shares that worker's names: attach, cdp, guard, tabInfo, inFrames ...). Capture starts at a tab's
 // first ask (the debugger's Runtime, Log and Network events), keeps the last 300 of each in this worker, and lets go
 // when the debugger does (idle 120 s while capturing). Never headers or bodies; every text goes through clean.js, with

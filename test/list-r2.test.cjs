@@ -81,7 +81,7 @@ test('Folder names: on by default, a settings item switches it, the choice is re
     const checkedAfter = m2.find((i) => i.label === 'Folder names').checked;
     m2.find((i) => i.label === 'Folder names').click(); await wait(200);
     return { first: first.folderNames, before, at, compactAfter, off: off.folderNames, checkedAfter, back: orgs().pop().folderNames };`);
-  assert.equal(got.first, true, 'default: names shown'); assert.equal(got.before, true);
+  assert.equal(got.first, false, 'default: a row is just its name (Dec 27, 2026)'); assert.equal(got.before, false);
   assert.ok(got.at >= 0 && got.compactAfter >= 0 && Math.abs(got.at - got.compactAfter) === 1, 'the item sits next to Compact list');
-  assert.equal(got.off, false); assert.equal(got.checkedAfter, false); assert.equal(got.back, true);
+  assert.equal(got.off, true); assert.equal(got.checkedAfter, true); assert.equal(got.back, false);
 });

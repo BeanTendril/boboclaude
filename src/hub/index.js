@@ -13,6 +13,7 @@ const byok = require('../byok'); // key accounts: the person's own API key, any 
 const autoswitch = require('../autoswitch'); // a chat moves to another account of its kind near a limit (Dec 6, 2026)
 const resets = require('../resets'); // limit resets an account holds, seen and used from here (Dec 8, 2026)
 const history = require('../history');
+const { startedBy } = require('../group');
 const { createCodexList } = require('../codexlist'); // the chats ChatGPT shows, from Codex itself (Dec 26, 2026)
 const { createPacked } = require('../packed'); // chats Codex has packed (.jsonl.zst), Dec 26, 2026
 const branchLib = require('../branch'); // Dec 21, 2026, round 2: the branch of a Claude chat that Claude Code continues
@@ -43,7 +44,7 @@ const { killTreeSync } = require('../kill-tree');
 const { createSearch, redact: redactSecrets } = require('../search'); // search in the full text of every chat (Dec 18, 2026)
 const { createWtChats } = require('../wtchat'); // a worktree for each chat (Dec 18, 2026)
 const { createTermHub } = require('../termhub'); // a terminal for each chat, pipes not a PTY (Dec 19, 2026)
-const { createProjects } = require('../projects'); const { createProjHub } = require('../projhub'); const { createCloud } = require('../cloud'); const changesLib = require('../changes'); const ghLib = require('../gh'); const treesLib = require('../worktrees'); // projects: a lead chat and its workers (Dec 24, 2026)
+const { createProjects } = require('../projects'); const { createProjHub } = require('../projhub'); const { createCloud } = require('../cloud'); const changesLib = require('../changes'); const ghLib = require('../gh'); const treesLib = require('../worktrees'); const ponyBand = require('../ponyband'); // projects: a lead chat and its workers (Dec 24, 2026)
 const { createReviewHub } = require('../reviewhub'); // the Changes panel, review comments, commit / push / PR, Watch this PR (Dec 18, 2026)
 const { createCheckpointHub } = require('../checkpointhub'); // a copy of the folder before each message, rewind to here, undo (Dec 18, 2026)
 const { createSchedHub } = require('../schedhub'); // scheduled messages, unattended-run safety, continue at reset (Dec 18, 2026)
@@ -129,14 +130,18 @@ handle('telegram-token', async (_e, token) => { const r = telegram ? await teleg
 handle('telegram-link', () => { const r = telegram ? telegram.startLink() : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : reachStatus(); });
 handle('telegram-unlink', () => { if (telegram) telegram.unlink(); return reachStatus(); });
 handle('telegram-forget', () => { if (telegram) telegram.forget(); return reachStatus(); });
-handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Tasmeer Multi. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
+handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Bobo Claude. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
 
 let sessions = [];          // from history files
 const runs = new Map();     // chat key -> { handle, live }
+const lastRunEnd = new Map(); // chat key -> when a run of ours there ended (its own last writes are not "someone else")
 let view = null;            // the open chat: { key, engine, id, file, start, end }
 
 const send = (ch, d) => { if (host) host.emit(ch, d); if (phone) phone.tell(ch, d); };
 const getAcct = (id) => prefs.accounts.find((a) => a.id === id);
+// An account turned off (Dec 27, 2026) is never used: not by hand, not by auto-switch, not by a helper.
+const usable = (a) => !!a && !a.off && engine.isSignedIn(root(), a);
+const standIn = (a) => (a && a.off ? prefs.accounts.find((x) => x.engine === a.engine && usable(x)) || a : a);
 // Accounts are shown by the email their login really uses. A Dot answers as itself (its name).
 const label = (a) => (a && a.engine === 'dot' ? a.name || 'Dot' : (a && (engine.accountEmail(root(), a) || a.name || (a.byok ? byok.labelOf(a.byok, '') : ''))) || '');
 let seenModels = [];
@@ -163,10 +168,12 @@ function chatPrefs(key, eng) {
   if (isMixed(key)) { // any Claude or Codex account answers a mixed chat
     let a = getAcct(p.accountId);
     if (!a || !mixed.ENGINES.includes(a.engine)) a = getAcct(prefs.lastAccount.claude) || getAcct('main-claude');
+    a = standIn(a);
     return { accountId: a.id, mode: p.mode || 'full', model: p.model || '', effort: p.effort || '', browsers: p.browsers !== false };
   }
   let acct = getAcct(p.accountId);
   if (!acct || acct.engine !== eng) acct = getAcct(prefs.lastAccount[eng]) || getAcct(`main-${eng}`);
+  acct = standIn(acct);
   return { accountId: acct.id, mode: p.mode || 'full', model: p.model || '', effort: p.effort || '', browsers: p.browsers !== false };
 }
 // Two logins reporting the exact same limits at the same moment are almost certainly one account.
@@ -177,29 +184,38 @@ function pushAccounts() {
   send('accounts', { accounts: list });
 }
 function pushOrg() { send('org', { meta: prefs.meta, folders: prefs.folders, pinOrder: prefs.pinOrder, listOrder: prefs.listOrder || null, theme: prefs.theme, readAloud: !!prefs.readAloud, chrome: chromeOn(), sideWidth: prefs.sideWidth || 300, sideHidden: !!prefs.sideHidden, sideChatWidth: prefs.sideChatWidth || 420,
-  compactList: !!prefs.compactList, folderNames: prefs.folderNames !== false, keepAwake: prefs.keepAwake !== false, canKeepAwake: canKeepAwake(), // the settings switch: only where the PC is this app's own (Dec 18, 2026)
+  compactList: !!prefs.compactList, folderNames: prefs.folderNames === true, keepAwake: prefs.keepAwake !== false, canKeepAwake: canKeepAwake(), // the settings switch: only where the PC is this app's own (Dec 18, 2026)
   // auto-switch (Dec 7, 2026): for the account switcher's panel: on or off, each account's rule, the sliders' range
   autoSwitch: { on: prefs.autoSwitch !== false, rules: prefs.autoSwitchRules || {}, range: autoswitch.RANGE, defaults: autoswitch.ruleOf({}, '') } }); }
 let wasActive = new Set(); let lastPushed = '';
 function markRead(key) { if (prefs.unread && prefs.unread[key]) { delete prefs.unread[key]; savePrefs(); pushSessions(); } }
+// Chats started before the list knew about sub-chats: asked of their file once, and remembered.
+function parentOf(s) {
+  const known = prefs.meta[s.key]?.parent; if (known !== undefined) return known;
+  if (!s.file || !['claude', 'codex'].includes(s.engine)) return '';
+  let head = '';
+  try { const fd = fs.openSync(s.file, 'r'); try { const b = Buffer.alloc(65536); head = b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)); } finally { fs.closeSync(fd); } } catch { return ''; }
+  const p = startedBy(head);
+  if (p || head.length > 8000) metaOf(s.key).parent = p; // a file that has only begun is asked again
+  return p;
+}
 function pushSessions() {
   // "Done" marker: a chat that was working and has now gone quiet, and that you have not opened since.
   if (!prefs.unread) prefs.unread = {};
   const nowActive = new Set(); let changed = false;
   const out = sessions.filter((s) => !isSideKey(s.key)).map((s) => { // side chats show beside their chat, never in the list
-    const recent = Date.now() - (s.mtime || s.updated) < 40000; // the file was written lately (cheap check first)
-    // Gemini: Antigravity says itself whether a chat is running. Others: a real message in the last 40 s.
-    const active = runs.has(s.key) || (s.engine === 'mixed' || s.engine === 'dot' ? false : s.engine === 'antigravity' ? !!s.agyRunning : (recent && Date.now() - history.lastTalk(s.engine, s.file, s.mtime || s.updated) < 40000));
+    // Dec 27, 2026: "working" only while something works. A run of ours is known to the second; another program's by what it writes.
+    const active = runs.has(s.key) || busyElsewhere(s);
     if (active) nowActive.add(s.key);
     const askLive = runs.get(s.key) && runs.get(s.key).live && runs.get(s.key).live.ask; const asking = !!askLive; // waiting for your answer
     // "Needs you" (Dec 18, 2026): what it waits for (a question, a permission, a plan) and whether a usage limit stopped it; wt: its own worktree
     const askKind = askLive ? (askLive.kind === 'question' ? 'question' : askLive.kind === 'plan' ? 'plan' : 'permission') : '';
     const limited = !!(prefs.limited && prefs.limited[s.key]) && !runs.has(s.key); const cont = limited ? sched.contView(s.key) : null; const wtree = wt.info(s.cwd); // "Continue at reset": cont (Dec 18, 2026)
-    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
+    return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, ...(!active && P.helpersOf(s.key) > 0 ? { waiting: true } : {}), asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(parentOf(s) ? { parent: parentOf(s) } : {}), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
   });
   wasActive = nowActive;
   if (changed) savePrefs();
-  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker]));
+  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
   if (sig !== lastPushed) { lastPushed = sig; send('sessions', out); }
   const n = out.filter((s) => s.done && !s.worker).length; const q = out.filter((s) => (s.asking && !s.worker) || (s.project && s.project.waits)).length;
   if (host) host.attention({ waiting: q, done: n });
@@ -855,6 +871,7 @@ handle('more', () => {
 const freshPicks = (was, now) => !was || !now || was.engine !== now.engine || ((!!was.byok || !!now.byok) && was.id !== now.id);
 const cleanEffort = (v) => String(v || '').replace(/[^a-z]/g, '').slice(0, 12);
 handle('set-prefs', (_e, key, patch) => {
+  if (patch.accountId && getAcct(patch.accountId)?.off) { const { accountId, ...rest } = patch; patch = rest; const s = sessions.find((x) => x.key === key); if (s || key === 'new') pushPrefsFor(key, s && s.engine); }
   if (key === 'new') {
     if ('accountId' in patch && getAcct(patch.accountId)) { if (freshPicks(getAcct(prefs.draft.accountId), getAcct(patch.accountId))) { prefs.draft.model = ''; prefs.draft.effort = ''; } prefs.draft.accountId = patch.accountId; view = { key: 'new', engine: getAcct(patch.accountId).engine }; }
     if ('mode' in patch) prefs.draft.mode = patch.mode;
@@ -949,6 +966,15 @@ async function changeChat(op) {
 function organiseNow(op) {
   const { key } = op;
   if (op.kind === 'rename' || op.kind === 'archive' || op.kind === 'star') return changeChat(op);
+  if (op.kind === 'account-off') { // the switch on an account's row (Dec 27, 2026)
+    const a = getAcct(op.id); if (!a) return false;
+    if (op.on) delete a.off; else a.off = true;
+    const next = standIn(a);
+    if (next !== a) { if (prefs.draft.accountId === a.id) prefs.draft.accountId = next.id; if (prefs.lastAccount[a.engine] === a.id) prefs.lastAccount[a.engine] = next.id; }
+    savePrefs(); pushAccounts(); pushPrefsFor('new');
+    for (const s of sessions) if (s.engine !== 'dot' && (prefs.chat[s.key] || {}).accountId === a.id) pushPrefsFor(s.key, s.engine);
+    return true;
+  }
   if (op.kind === 'pin') setPin(key, op.on, op.index);
   else if (op.kind === 'move') { // drop target: 'pinned', a folder id, or 'project' (back to its folder group)
     if (op.to === 'pinned') setPin(key, true, op.index);
@@ -974,7 +1000,7 @@ function organiseNow(op) {
   } else if (op.kind === 'chrome') { prefs.chrome = !!op.on;
   } else if (op.kind === 'compact-list') { prefs.compactList = !!op.on; // the clean layout (Dec 21, 2026): one-line chat rows, as before the cards
   } else if (op.kind === 'default-effort') { if (['claude', 'codex'].includes(op.engine)) { prefs.defaultEffort = { ...(prefs.defaultEffort || {}), [op.engine]: cleanEffort(op.effort) }; pushAccounts(); } // "Make High the default" in the picker (Dec 22, 2026)
-  } else if (op.kind === 'folder-names') { prefs.folderNames = !!op.on; // round 2 (Dec 21, 2026): the project name on each card, on unless turned off
+  } else if (op.kind === 'folder-names') { prefs.folderNames = !!op.on; // round 2 (Dec 21, 2026): the project name on each card, off unless turned on (Dec 27, 2026)
   } else if (op.kind === 'keep-awake') { prefs.keepAwake = !!op.on; syncAwake(); // the settings switch (Dec 18, 2026)
   } else if (op.kind === 'auto-cli') { prefs.autoCli = !!op.on; if (!op.on) cliup.stop(); // the settings switch; an update at work ends, nothing has changed yet (Dec 22, 2026)
   } else if (op.kind === 'sidechat') { if (op.width) prefs.sideChatWidth = Math.max(320, Math.min(1600, Math.round(op.width))); // the side chat panel (Dec 3, 2026)
@@ -1059,7 +1085,7 @@ const act = {
   'keep-awake': () => organise({ kind: 'keep-awake', on: prefs.keepAwake === false }),
   'auto-cli': () => organise({ kind: 'auto-cli', on: prefs.autoCli === false }), // Claude Code and Codex updated by the app (Dec 22, 2026)
   'compact-list': () => organise({ kind: 'compact-list', on: !prefs.compactList }), // the settings menu's Compact list switch (Dec 21, 2026)
-  'folder-names': () => organise({ kind: 'folder-names', on: prefs.folderNames === false }), // the settings menu's Folder names switch (Dec 21, 2026, round 2)
+  'folder-names': () => organise({ kind: 'folder-names', on: prefs.folderNames !== true }), // the settings menu's Folder names switch (Dec 21, 2026, round 2)
   schedules: () => send('ask', { kind: 'schedules' }),
   unattended: () => send('ask', { kind: 'unattended' }),
   reach: () => send('ask', { kind: 'reach' }),
@@ -1093,7 +1119,7 @@ handle('settings-menu', () => {
     ...(canCliUp() ? [{ label: 'Update Claude Code and Codex by itself', type: 'checkbox', checked: prefs.autoCli !== false, click: () => act['auto-cli']() }] : []), // src/cliup.js (Dec 22, 2026)
     ...(canKeepAwake() || canCliUp() ? [{ type: 'separator' }] : []),
     { label: 'Compact list', type: 'checkbox', checked: !!prefs.compactList, click: () => act['compact-list']() }, // the chat list as one-line rows (Dec 21, 2026)
-    { label: 'Folder names', type: 'checkbox', checked: prefs.folderNames !== false, click: () => act['folder-names']() }, // the project name on each chat card; off hides it (Dec 21, 2026, round 2)
+    { label: 'Folder names', type: 'checkbox', checked: prefs.folderNames === true, click: () => act['folder-names']() }, // the project name on each chat card; off hides it (Dec 21, 2026, round 2)
     { type: 'separator' },
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
@@ -1362,6 +1388,15 @@ handle('folder-menu', (_e, id) => {
     { label: 'Delete folder', icon: 'trash', note: 'Its chats go back to their projects', click: () => organise({ kind: 'delete-folder', id }) },
   ]);
 });
+// The ponytail band (Dec 27, 2026): src/ponyband.js reads the plugin's files for the account that answers this chat.
+handle('pony-band', (_e, key, accountId) => {
+  const a = getAcct(accountId); if (!a || a.engine !== 'claude') return null;
+  const s = sessions.find((x) => x.key === key);
+  const file = s && (s.engine === 'claude' ? s.file : ((s.parts || []).find((x) => x.engine === 'claude') || {}).file);
+  return ponyBand.read(engine.accountDir(root(), a), ponyBand.ledgerDir(), file ? path.basename(file, '.jsonl') : null);
+});
+handle('pony-board', () => { const f = path.join(ponyBand.ledgerDir(), 'board.html'); return fs.existsSync(f) ? host.openPath(f) : 'not found'; });
+handle('folder-branch', (_e, dir) => treesLib.folderBranch(dir));
 handle('pick-folder', async () => {
   const picked = await host.pickFolder(prefs.draft.cwd);
   if (picked) { prefs.draft.cwd = picked; savePrefs(); if (view?.key === 'new') openChat('new'); }
@@ -1801,14 +1836,14 @@ function claudeAccountPolicy(acct) {
 const preferredClaude = (acct) => autoSwitchOn() && !acct.byok ? claudeAccountPolicy(acct)?.accountId || '' : '';
 function lockedClaudeAccount(policy) {
   const acct = getAcct(policy.accountId);
-  if (!acct || acct.engine !== 'claude' || acct.byok || !engine.isSignedIn(root(), acct)) return null;
+  if (!acct || acct.engine !== 'claude' || acct.byok || !usable(acct)) return null;
   const u = (prefs.usage || {})[acct.id];
   return u?.extra !== 'not on a subscription' && autoswitch.roomOf(u) > 0 && !autoswitch.lowWindow(u, Date.now(), ruleFor(acct)) ? acct : null;
 }
 function roomiest(from, exclude) {
   const policy = claudeAccountPolicy(from);
   const accounts = policy?.only ? prefs.accounts.filter((a) => a.id === policy.accountId) : prefs.accounts;
-  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: (a) => engine.isSignedIn(root(), a),
+  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: usable,
     exclude: exclude || [], rules: prefs.autoSwitchRules || {}, prefer: policy?.accountId || ruleFor(from).to });
 }
 // Where a run on `acct` should go instead before it starts: { to, low } or null.
@@ -1886,7 +1921,7 @@ function startRun(key, prompt, opts = {}) {
   if (fresh) { /* p is set above: a new chat has no chat in the list yet (round 1 had cut this chain in two, so start_chat and every new: chat said "not in the list"; fixed Dec 18, 2026) */ }
   else if (isMixed(key)) { mx = mixedOf(key); if (!mx) return { error: 'That chat is not in the list any more.' }; p = chatPrefs(key, 'mixed'); }
   else { s = sessions.find((x) => x.key === key); if (!s) return { error: 'That chat is not in the list any more.' }; if (s.engine === 'dot') return startDotRun(key, s, prompt, opts); p = chatPrefs(key, s.engine); }
-  let acct = getAcct(p.accountId); if (!acct) return { error: 'No account is set for this chat.' };
+  let acct = standIn(getAcct(p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
   const policy = claudeAccountPolicy(acct);
   const locked = policy?.only ? lockedClaudeAccount(policy) : null;
   if (policy?.only && !locked) {
@@ -1934,6 +1969,7 @@ function startRun(key, prompt, opts = {}) {
   const live = { user: prompt, text: '', thinking: '', phase: 'starting', prep: '', account: label(acct), engine: acct.engine, error: null, suggest: null, startedAt: Date.now(), step: null, running: [], sub: null, steps: 0, subSteps: 0, said: [], from: opts.from ? { key: opts.from.key, title: opts.from.title } : null, moved };
   const fail = (msg) => { live.error = msg; runs.set(key, { live, handle: null, key }); pushLive(key); runs.delete(key); return { error: msg }; };
   if (s && s.legacyPb) return fail('This older Antigravity chat can only be continued in Antigravity itself.');
+  if (acct.off) return fail(`${label(acct)} is turned off. Turn it on under Accounts or pick another.`);
   if (!engine.isSignedIn(root(), acct)) return fail(`${label(acct)} is not signed in yet. Right-click it under Accounts and choose "Sign in".`);
   if (mx && !mixed.ENGINES.includes(acct.engine)) return fail(`${label(acct)} cannot answer a chat that Claude and GPT share yet: pick a Claude or Codex account.`);
   // a side chat's first message on an engine it has no session of its own for: a copy of the main chat's (Claude, Dec 3, 2026)
@@ -2247,7 +2283,7 @@ function finishRun(entry, ev) {
       if (after) live.moved = after.moved;
       else if (!pickedOther) { // nowhere with room (or switched off): the old button, for an account this message has not tried
         const tried = [...(entry.tried || []), acct.id];
-        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && engine.isSignedIn(root(), a));
+        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && usable(a));
         if (next) live.suggest = { accountId: next.id, name: label(next) };
       }
     }
@@ -2343,7 +2379,7 @@ function startBridge() {
     req.on('end', async () => {
       let m; try { m = JSON.parse(body); } catch { reply(400, { error: 'bad request' }); return; }
       const entry = runTokens.get(String(m.token || ''));
-      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Tasmeer Multi.' }); return; }
+      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Bobo Claude.' }); return; }
       try { reply(200, await bridgeTool(entry, String(m.tool || ''), m.args || {})); }
       catch (e) { reply(200, { error: String(e && e.message || e) }); }
     });
@@ -2376,7 +2412,6 @@ const titleFor = (key) => { const real = renamed.get(key) || key; const s = sess
 const headTitle = (t) => String(t || '').replace(/["\]\n\r]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 120); // safe inside the header line
 const clipText = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '\n[... cut, ' + (t.length - n) + ' more characters]' : t; };
 const usDate = (ms) => (ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'unknown');
-const lastRunEnd = new Map(); // chat key -> when a run of ours there ended (its own last writes are not "someone else")
 function busyElsewhere(s) { // written to lately by something other than this app (the Claude app, a terminal, Antigravity)
   if (!s || runs.has(s.key) || s.engine === 'mixed' || s.engine === 'dot') return false;
   if (s.engine === 'antigravity') return !!s.agyRunning;
@@ -2460,7 +2495,7 @@ function sendMessageTool(entry, args) {
 function findAccount(ref) {
   const r = String(ref || '').trim().toLowerCase(); if (!r) return null;
   const byEngine = { claude: 'claude', codex: 'codex', gemini: 'antigravity', antigravity: 'antigravity' }[r];
-  if (byEngine) return getAcct(prefs.lastAccount[byEngine]) || prefs.accounts.find((a) => a.engine === byEngine) || null;
+  if (byEngine) return standIn(getAcct(prefs.lastAccount[byEngine]) || prefs.accounts.find((a) => a.engine === byEngine) || null);
   return prefs.accounts.find((a) => a.id.toLowerCase() === r || label(a).toLowerCase() === r || String(a.name || '').toLowerCase() === r) || null;
 }
 async function startChatTool(entry, args) {
@@ -2468,6 +2503,7 @@ async function startChatTool(entry, args) {
   const why = relayCheck(entry); if (why) return { error: why };
   let acct = entry.acct;
   if (args.account) { acct = findAccount(args.account); if (!acct) return { error: `No account "${args.account}". The accounts are: ${prefs.accounts.map((a) => `${label(a)} (${ENGINE_LABEL[a.engine] || a.engine})`).join(', ')}; or say claude, codex or gemini.` }; }
+  if (acct.off) return { error: `${label(acct)} is turned off.` };
   if (!engine.isSignedIn(root(), acct)) return { error: `${label(acct)} is not signed in.` };
   const cwd = String(args.folder || entry.cwd || os.homedir());
   if (!fs.existsSync(cwd)) return { error: 'That folder does not exist: ' + cwd };
@@ -2480,6 +2516,8 @@ async function startChatTool(entry, args) {
   const st = startRun('new:' + newId(), head + '\n\n' + prompt, { newChat, from: { key: me, title: fromTitle }, hop: entry.hop + 1, reportBack, message: prompt.slice(0, 300), stay: !!args.account }); // a named account is kept
   if (st.error) return { error: st.error };
   const key = await new Promise((res) => { st.entry.waiters.push(res); setTimeout(() => res(null), 25000); });
+  // Dec 27, 2026: the list shows it under the chat that started it
+  if (key) { metaOf(key).parent = me; savePrefs(); pushSessions(); }
   const name = newChat.title || 'a new chat';
   return { text: `Started ${key ? `"${name}" (${key})` : name} in ${cwd}, answered by ${label(st.entry ? st.entry.acct : acct)}. It is working now${reportBack ? '; its final reply comes back to this chat as a new message after it finishes (after this turn ends)' : ''}.` };
 }
@@ -2499,7 +2537,7 @@ function planHelper(entry, args) {
   const named = args.account ? findAccount(args.account) : null; const want = String(args.engine || '').toLowerCase();
   const eng = /claude|anthropic/.test(want) ? 'claude' : /codex|gpt|openai/.test(want) ? 'codex' : named ? named.engine : 'codex';
   if (eng !== 'codex' && eng !== 'claude') return { error: 'A helper can be GPT (Codex) or Claude.' };
-  let acct = args.account ? named : getAcct(prefs.lastAccount[eng]) || prefs.accounts.find((a) => a.engine === eng);
+  let acct = args.account ? named : standIn(getAcct(prefs.lastAccount[eng]) || prefs.accounts.find((a) => a.engine === eng));
   if (!acct || acct.engine !== eng) return { error: `No ${eng === 'codex' ? 'Codex (GPT)' : 'Claude'} account${args.account ? ' "' + args.account + '"' : ''}. The accounts are: ${prefs.accounts.map((a) => label(a) + ' (' + (ENGINE_LABEL[a.engine] || a.engine) + ')').join(', ')}.` };
   const restriction = claudeAccountPolicy(acct);
   if (restriction?.only) {
@@ -2507,6 +2545,7 @@ function planHelper(entry, args) {
     if (!acct) return { error: 'The only enabled Claude account is waiting for its usage reset.' };
   }
   if (!args.account) { const mv = moveBeforeRun(acct); if (mv) acct = mv.to; } // none named: near a limit, the one of its kind with room (Dec 6, 2026)
+  if (acct.off) return { error: `${label(acct)} is turned off.` };
   if (!engine.isSignedIn(root(), acct)) return { error: `${label(acct)} is not signed in.` };
   const parentMode = (entry.p && entry.p.mode) || 'edit';
   const mode = args.read_only || parentMode === 'ask' ? 'ask' : parentMode; // never more than this chat may do
@@ -2664,6 +2703,8 @@ handle('answer', (_e, key, id, reply = {}) => {
   }
   const ok = r.handle.answer(id, response);
   if (ok) askSlot(r).claudeDone(id);
+  // Dec 27, 2026: an approved plan ends Plan mode, or the next message would only be planned again
+  if (ok && a.kind === 'plan' && reply.decision === 'allow' && prefs.chat[k]?.mode === 'plan') { prefs.chat[k].mode = 'edit'; savePrefs(); pushPrefsFor(k, sessions.find((x) => x.key === k)?.engine); }
   return !!ok;
 });
 function askNotify(key, live) {
@@ -3031,6 +3072,7 @@ function oneOffReply(key, prompt, { ms = 180000 } = {}) {
   const s = sessions.find((x) => x.key === key); const acct = getAcct(chatAccountOf(key));
   if (!s || !s.cwd || !acct) return Promise.resolve({ error: 'This chat has no account to ask.' });
   if (acct.engine !== 'claude' && acct.engine !== 'codex') return Promise.resolve({ error: '"Write it for me" works with Claude and GPT accounts. Write the text yourself, or switch this chat to one of them.' });
+  if (acct.off) return Promise.resolve({ error: `${label(acct)} is turned off.` });
   if (!engine.isSignedIn(root(), acct)) return Promise.resolve({ error: `${label(acct)} is not signed in.` });
   const p = chatPrefs(key, s.engine);
   const chat = { cwd: s.cwd, mode: 'ask', model: byok.cleanModel(p.model), sessionId: null, chrome: false, effort: '', ephemeral: true };
@@ -3083,7 +3125,7 @@ function startProjects() {
     account: (ref) => getAcct(ref) || findAccount(ref), label, envFor: (acct) => engine.envFor(root(), acct),
     claudeRoute: (acct) => { const p = claudeAccountPolicy(acct); return p?.only ? { account: lockedClaudeAccount(p) } : null; },
     // the account of the same kind with the most of its plan left (the one asked for when nothing is known, or switching is off)
-    roomy: (from) => { if (!autoSwitchOn() || !from || from.byok) return from; const room = (a) => autoswitch.roomOf((prefs.usage || {})[a.id]); let best = from; for (const a of prefs.accounts) if (a.engine === from.engine && !a.byok && engine.isSignedIn(root(), a) && room(a) != null && (room(best) == null || room(a) > room(best))) best = a; return best; },
+    roomy: (from) => { if (!autoSwitchOn() || !from || from.byok) return from; const room = (a) => autoswitch.roomOf((prefs.usage || {})[a.id]); let best = from; for (const a of prefs.accounts) if (a.engine === from.engine && !a.byok && usable(a) && room(a) != null && (room(best) == null || room(a) > room(best))) best = a; return best; },
     isRepo: (f) => { const r = repos.get(f); if (r && Date.now() - r.at < 30000) return r.is; const is = !!wt.draftState(f).repo; repos.set(f, { is, at: Date.now() }); return is; },
     onGitHub: (f) => { try { const top = treesLib.gitTop(f); return !!top && /github\.com[:/]/.test(fs.readFileSync(path.join(treesLib.mainOf(top), '.git', 'config'), 'utf8')); } catch { return false; } },
     nameChat: (key, name) => { const m = metaOf(key); if (!m.title) { m.title = name; savePrefs(); pushOrg(); } },

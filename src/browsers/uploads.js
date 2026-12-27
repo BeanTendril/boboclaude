@@ -15,13 +15,13 @@ function checkUploadFiles(files, statFn = fs.statSync, realFn = fs.realpathSync)
   for (const f of files) {
     if (typeof f !== 'string' || !(path.win32.isAbsolute(f) || path.posix.isAbsolute(f))) return { error: `Give whole paths, like C:\\Users\\you\\file.pdf: "${f}" is not one.` };
     const base = baseOf(f);
-    if (SECRET_NAME.test(bareOf(f))) return { error: `${bareOf(f)} looks like a secrets file; Tasmeer Multi does not upload those.` };
+    if (SECRET_NAME.test(bareOf(f))) return { error: `${bareOf(f)} looks like a secrets file; Bobo Claude does not upload those.` };
     let st;
     try { st = statFn(f); } catch { return { error: `There is no file at ${f}.` }; }
     if (st.isDirectory()) return { error: `${f} is a folder, not a file.` };
     if (!st.isFile()) return { error: `There is no file at ${f}.` };
     let real = null; try { real = realFn(f); } catch { /* no real path: the name above stands */ }
-    if (real && SECRET_NAME.test(bareOf(real))) return { error: `${bareOf(real)} looks like a secrets file; Tasmeer Multi does not upload those.` };
+    if (real && SECRET_NAME.test(bareOf(real))) return { error: `${bareOf(real)} looks like a secrets file; Bobo Claude does not upload those.` };
     if (st.size > MAX_BYTES) return { error: `${base} is over 100 MB.` };
   }
   return { files: files.slice() };
