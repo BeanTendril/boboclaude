@@ -47,3 +47,17 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | L10 | Go to the next or last chat by key | The chat changes, your hands stay on the keys | Yes | - | missing: no such action (`src/ui/keys.js`) | D S | D |
 | L11 | Two chats side by side, or one in its own window | Both are live at once | Yes on the desktop; no on a phone, the screen is too small | - | missing: one window, one chat (`src/main.js`, `createWindow`); a side chat is the only second column | D L | D, N |
 
+### Starting a chat
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| C1 | Choose folder, model, effort and what it may do before the first message | The choices stand by the box, with the last ones filled in | Yes | there (`ui/NewChatScreen.kt`) | there (`src/ui/picker.js`) | none | D |
+| C2 | A copy of the project for this chat (worktree) | A switch; the chat's own branch is shown | Yes: two chats do not write over each other | missing; needs a new field | there (`src/worktrees.js`, `src/wtchat.js`) | A S | D |
+| C3 | Choose the branch it starts from | A list of branches | Yes | missing | missing: always the current commit (`src/worktrees.js`) | A S, D S | D |
+| C4 | Take ignored files, such as local settings, into the copy | The copy runs at once | Yes | - | partly: only through the project's own setup script (`src/worktrees.js`) | D S | D |
+| C5 | Saved ways to start | Pick one; folder and settings are filled in | Yes | missing | there: recipes (`src/recipes.js`, `src/memui.js`) | A S | D |
+| C6 | Start in a folder no chat has used yet | A folder picker | With a change: a phone may not look through the PC's disks, so the PC keeps a list of allowed folders | missing on purpose (contract, section 3) | there (`src/main.js`, `pickFolder`) | A M | R |
+| C7 | A link that opens a new chat with its words filled in | The new-chat screen, ready to check | With a change: it fills the box and never sends | missing | missing (`src/main.js` takes no links) | A S, D S | M |
+| C8 | A start that fails gives your words back | The text is in the box again, with the reason | Yes: rule 2 of PRODUCT.md | there (`core/Outbox.kt`) | there (`src/hub/index.js`) | none | W |
+| C9 | Go on with a chat that began in the terminal | It is in the list like any other | Yes: our chats are the real ones | there | there (`src/history.js`) | none | D |
+
