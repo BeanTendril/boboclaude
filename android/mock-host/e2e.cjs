@@ -1,9 +1,7 @@
 // The app against the mock host on the test phone:  node e2e.cjs [test names, such as c3 k1 k2]     (needs: npm ci, both debug APKs built,
-// emulator.ps1 start; --shots also takes pictures of the screens). Only ever talks to emulator-5584. Without names: everything, from an empty app, with a real kill between k1 and k2.
-const { spawn, spawnSync } = require('child_process'); const path = require('path'); const fs = require('fs');
-const sdk = process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
-const adbExe = path.join(sdk, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'); const SERIAL = 'emulator-5584'; const APP = 'app.tasmeer.multi';
-const adb = (...a) => { const r = spawnSync(adbExe, ['-s', SERIAL, ...a], { encoding: 'utf8', windowsHide: true }); if (r.status) throw new Error(`adb ${a.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
+// emulator.ps1 start; --shots also takes pictures of the screens). Only ever talks to the device in outside.cjs. Without names: everything, from an empty app, with a real kill between k1 and k2.
+const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs');
+const { adb, APP } = require('./outside.cjs');
 const apk = (p) => path.join(__dirname, '..', 'app', 'build', 'outputs', 'apk', p);
 const shots = process.argv.includes('--shots'); const only = process.argv.slice(2).filter((a) => a !== '--shots');
 const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'androidTest', 'java', 'app', 'tasmeer', 'multi', 'E2eTest.kt'), 'utf8');

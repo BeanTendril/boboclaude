@@ -1,5 +1,5 @@
 // The shrunk app driven from outside, by what a person sees: what R8 breaks shows only here.
-//   gradlew assembleDebug -Ptm.minify   then   node smoke.cjs      (emulator-5584; it empties the app there first)
+//   gradlew assembleDebug -Ptm.minify   then   node smoke.cjs      (emulator.ps1 start; it empties the app there first)
 const { spawn } = require('child_process'); const path = require('path'); const assert = require('assert');
 const { adb, see, tap, fresh, say } = require('./outside.cjs'); const ctl = (p) => fetch('http://127.0.0.1:7900' + p, { method: 'POST' }).then((r) => r.json());
 const host = spawn(process.execPath, [path.join(__dirname, 'mock-host.cjs')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });

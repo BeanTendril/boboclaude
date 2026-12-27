@@ -1,6 +1,6 @@
 // The app against the PC's real gateway (server/mobile) instead of the mock (Dec 27, 2026): a made-up PC in the Temp folder with the fake
 // Claude Code, from the PC side's own test helper. No real chat or account is touched.
-//   node gateway.cjs [folder of a copy of this repository that has server/mobile]      (emulator-5584 and the debug APK)
+//   node gateway.cjs [folder of a copy of this repository that has server/mobile]      (emulator.ps1 start and the debug APK)
 const path = require('path'); const assert = require('assert');
 const { adb, screen, see, tap, fresh, say, wait } = require('./outside.cjs');
 process.env.TEMP = process.env.TMP = require('fs').realpathSync.native(require('os').tmpdir()); // a short path (NAME~1) crashes Node's file watching on Windows

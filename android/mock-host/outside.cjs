@@ -1,7 +1,9 @@
-// The app on emulator-5584 driven from outside, by what a person sees (Dec 27, 2026). For smoke.cjs and gateway.cjs.
+// The app on the test device driven from outside, by what a person sees (Dec 27, 2026). For smoke.cjs, gateway.cjs and e2e.cjs, which empty the
+// app there: so they only ever talk to the device made for that, tasmeer-test2 on port 5586, and stop when another one answers.
 const { spawnSync } = require('child_process'); const path = require('path');
-const adbExe = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'); const APP = 'app.tasmeer.multi';
-const adb = (...a) => { const r = spawnSync(adbExe, ['-s', 'emulator-5584', ...a], { encoding: 'utf8', windowsHide: true }); if (r.status) throw new Error(`adb ${a.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
+const adbExe = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'); const APP = 'app.tasmeer.multi'; const SERIAL = 'emulator-5586'; const AVD = 'tasmeer-test2';
+const adb = (...a) => { const r = spawnSync(adbExe, ['-s', SERIAL, ...a], { encoding: 'utf8', windowsHide: true }); if (r.status) throw new Error(`adb ${a.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
+const is = adb('emu', 'avd', 'name').split(/\r?\n/)[0].trim(); if (is !== AVD) throw new Error(`${SERIAL} is "${is}", not ${AVD}: nothing done`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const screen = () => { try { adb('shell', 'uiautomator', 'dump', '/sdcard/w.xml'); return adb('shell', 'cat', '/sdcard/w.xml'); } catch { return ''; } };
 async function see(words, ms = 20e3) { // -> the middle of what shows these words
@@ -18,4 +20,4 @@ async function fresh(apk, port, code) {
   await tap('Address of your PC'); type('http://127.0.0.1:7899'); await tap('Pairing code'); type(await code()); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); await see('Compare the number');
 }
 const say = async (words) => { await tap('Message'); type(words); await tap('Send'); };
-module.exports = { adb, wait, screen, see, tap, type, fresh, say };
+module.exports = { APP, adb, wait, screen, see, tap, type, fresh, say };
