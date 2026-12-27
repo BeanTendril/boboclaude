@@ -80,7 +80,8 @@ class E2eTest {
         repo.outbox.value.forEach { repo.drop(it.clientId) }
         repo.typed("claude:empty", "") // what an earlier test left in the box
         until("no chat is open") { repo.open.value == null }
-        ctl("/reset"); online()
+        online(); ctl("/reset") // it cuts the line: wait for that too, or the test begins on a line that is gone
+        until("the reset has cut the line") { repo.link.value !is LinkState.Online }; online()
         until("the list as new") { repo.chats.value?.any { it.key == "claude:empty" } == true && repo.link.value is LinkState.Online }
     }
 
