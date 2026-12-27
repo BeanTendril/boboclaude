@@ -1,12 +1,11 @@
 // Visuals, pictures, files and artifacts against the PC's real gateway (Dec 27, 2026): a made-up PC in the Temp folder, as in gateway.cjs.
 //   node gateway-files.cjs      (emulator.ps1 start, the debug APK, and npm ci in the root of this repository)
 const path = require('path'); const fs = require('fs'); const assert = require('assert');
-const { adb, screen, see, tap, fresh, wait, APP } = require('./outside.cjs');
+const { adb, screen, see, up, tap, fresh, wait, APP } = require('./outside.cjs');
 process.env.TEMP = process.env.TMP = fs.realpathSync.native(require('os').tmpdir()); // see gateway.cjs
 const root = path.join(__dirname, '..', '..'); const { makePc, until } = require(path.join(root, 'test', 'helpers', 'mobile-rig.cjs'));
 const ok = (s) => console.log('ok   ' + s); let n = 0;
 const show = (files, caption = '') => ({ type: 'tool_use', id: 'toolu_f' + ++n, name: 'mcp__tasmeer_multi__send_user_file', input: { files, caption } });
-const up = async (w) => { for (let i = 0; ; i++) try { return await see(w, 6e3); } catch (e) { if (i > 5) throw e; adb('shell', 'input', 'swipe', '540', '700', '540', '1300', '400'); } }; // looks for it further up
 const start = () => adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity'); const cached = () => adb('shell', `run-as ${APP} find cache -type f`).split(/\r?\n/).filter((l) => /cache\/files\//.test(l));
 const shot = (n) => { const to = path.join(__dirname, 'shots'); fs.mkdirSync(to, { recursive: true }); adb('shell', 'screencap -p /sdcard/s.png'); adb('pull', '/sdcard/s.png', path.join(to, n + '.png')); };
 (async () => {
