@@ -29,7 +29,7 @@ function parseKey(combo) {
     const ch = modifiers & 8 ? main.toUpperCase() : main;
     k = { key: ch, code: /[a-z]/i.test(main) ? 'Key' + main.toUpperCase() : /\d/.test(main) ? 'Digit' + main : '', keyCode: main.toUpperCase().charCodeAt(0), text: ch };
   }
-  if (!k) throw new Error(`"${combo}" is not a key Tasmeer Multi knows (try Enter, Tab, Escape, Backspace, an arrow, or one character).`);
+  if (!k) throw new Error(`"${combo}" is not a key Bobbo connection knows (try Enter, Tab, Escape, Backspace, an arrow, or one character).`);
   if (modifiers & (1 | 2 | 4)) k = { ...k, text: undefined }; // ctrl+a selects, it does not type an "a"
   return { ...k, modifiers };
 }

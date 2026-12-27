@@ -1,5 +1,5 @@
 // The browser tools a chat gets (Nov 30, 2026): the user's own Chrome, Edge or Brave profiles, plugged into
-// Tasmeer Multi with the app's extension. Listed by the app's MCP server (src/mcp/tm-tools.cjs) and answered
+// Bobbo connection with the app's extension. Listed by the app's MCP server (src/mcp/tm-tools.cjs) and answered
 // by the app (src/browsers/tools.js). In a run their names are mcp__tasmeer_multi__<name>.
 const BROWSER = { type: 'string', description: "Which browser, when more than one is connected: a name from browser_list, like Chrome 'Personal'." };
 const TAB = { type: 'number', description: 'Tab id from browser_list or browser_open. Default: the tab this chat used last in that browser, else its active tab.' };
@@ -9,11 +9,11 @@ const obj = (properties, required) => ({ type: 'object', properties, ...(require
 
 const BROWSER_TOOLS = [{
   name: 'browser_list',
-  description: "The user's own browsers plugged into Tasmeer Multi on this PC and the tabs open in each; use these tools for any browser work. To do several things in a row, give them to browser_batch in one call.",
+  description: "The user's own browsers plugged into Bobbo connection on this PC and the tabs open in each; use these tools for any browser work. To do several things in a row, give them to browser_batch in one call.",
   inputSchema: obj({ browser: BROWSER }),
 }, {
   name: 'browser_open',
-  description: 'Opens a page in a new tab (in the "Tasmeer Multi" tab group), or in the given tab, and waits for it to load. It works in the background and never takes the screen from the user; give "show" only when the user wants to watch.',
+  description: 'Opens a page in a new tab (in the "Bobbo connection" tab group), or in the given tab, and waits for it to load. It works in the background and never takes the screen from the user; give "show" only when the user wants to watch.',
   inputSchema: obj({
     url: { type: 'string', description: 'The address to open, like https://example.com.' },
     tab: { type: 'number', description: 'Open it in this tab (an id from browser_list) instead of a new one.' },

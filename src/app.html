@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob: file:">
-<title>Tasmeer Multi</title>
+<title>Bobbo connection</title>
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="ui/clean-shared.css"><!-- the clean layout (Dec 21, 2026): shared pieces, then one file per region -->
 <link rel="stylesheet" href="ui/clean-side.css">
@@ -19,7 +19,7 @@
 <div id="shell">
   <aside id="side" data-fit><!-- the clean layout (Dec 21, 2026): top row, search row, the list, the footer; the filters, browsers and accounts are popovers (src/ui/sidebar.js) -->
     <div class="side-top">
-      <div class="brand"><span id="brand-mark" class="brand-mark"></span><span class="brand-name">Tasmeer Multi</span></div>
+      <div class="brand"><span id="brand-mark" class="brand-mark"></span><span class="brand-name">Bobbo connection</span></div>
       <button id="side-close" class="icon-btn" title="Hide the sidebar (Ctrl+B)" aria-label="Hide the sidebar"><span data-icon="sidebar"></span></button>
       <button id="phone-accts" class="phone-only seat-btn" type="button" aria-label="Accounts and usage"></button>
       <button id="phone-more" class="icon-btn phone-only" type="button" aria-label="Settings"><span data-icon="more" data-size="20"></span></button>
@@ -81,7 +81,10 @@
   <main id="main">
     <header id="top" data-fit><!-- the clean layout (Dec 21, 2026): a bare 48 px bar. The folder, the history file and the last reply's model moved into the details card below (#details); Changes, Terminal and Side chat keep their buttons and are in the card too -->
       <button id="back" class="icon-btn phone-only" type="button" aria-label="Back to the chats"><span data-icon="chevronLeft" data-size="22"></span></button>
+      <button id="win-menu" class="icon-btn win-only" type="button" title="Menu" aria-label="Menu"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.25h11M2.5 8h11M2.5 11.75h7"/></svg></button>
       <button id="side-toggle" class="icon-btn" title="Show or hide the sidebar (Ctrl+B)" aria-label="Show or hide the sidebar"><span data-icon="sidebar"></span></button>
+      <button id="nav-back" class="icon-btn win-only" type="button" title="Back (Alt+Left)" aria-label="Back" disabled><span data-icon="chevronLeft" data-size="16"></span></button>
+      <button id="nav-fwd" class="icon-btn win-only" type="button" title="Forward (Alt+Right)" aria-label="Forward" disabled><span data-icon="chevronRight" data-size="16"></span></button>
       <nav class="crumbs" aria-label="Chat">
         <span id="crumb-mono" class="crumb-mono" aria-hidden="true"></span>
         <span id="crumb-proj" class="crumb-proj"></span>

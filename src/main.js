@@ -8,7 +8,7 @@ const engine = require('./engine');
 const voice = require('./voice');
 const { createAppHub } = require('./hub');
 
-app.setName('Tasmeer Multi');
+app.setName('Tasmeer Multi'); // the old name stays here: it names the data folder, and the app is shown as Bobbo connection (Dec 27, 2026)
 // Settings from when this app was called Claude Multi move over once.
 (() => { try { const oldDir = path.join(app.getPath('appData'), 'Claude Multi'); const newDir = path.join(app.getPath('appData'), 'Tasmeer Multi'); if (!process.env.CLAUDE_MULTI_DATA && fs.existsSync(path.join(oldDir, 'prefs.json')) && !fs.existsSync(path.join(newDir, 'prefs.json'))) { fs.mkdirSync(newDir, { recursive: true }); fs.copyFileSync(path.join(oldDir, 'prefs.json'), path.join(newDir, 'prefs.json')); } } catch { /* first run */ } })();
 if (process.env.CLAUDE_MULTI_DATA) app.setPath('userData', process.env.CLAUDE_MULTI_DATA);
@@ -76,7 +76,7 @@ const desktopHost = {
     }
     if (win && !win.isFocused()) win.flashFrame(true);
   },
-  attention({ waiting: q, done: n }) { if (win && !win.isDestroyed()) win.setTitle(q ? `Tasmeer Multi (${q} waiting for you)` : n ? `Tasmeer Multi (${n} done)` : 'Tasmeer Multi'); },
+  attention({ waiting: q, done: n }) { if (win && !win.isDestroyed()) win.setTitle(q ? `Bobbo connection (${q} waiting for you)` : n ? `Bobbo connection (${n} done)` : 'Bobbo connection'); },
   setTheme: (t) => { nativeTheme.themeSource = t; },
   isLooking: () => !!(win && win.isFocused()),
   isShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), // on the screen at all (Dec 22, 2026): nothing is counted for a window nobody can see
@@ -99,13 +99,16 @@ ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stop
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 
 // ---------- window ----------
+const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#1f1e1d', symbolColor: '#c2c0b6' } : { color: '#f5f4ed', symbolColor: '#3d3d3a' }), height: 39 }); // DESIGN.md --side; one short of the bar, to keep its line
 function createWindow() {
   win = new BrowserWindow({
-    ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Tasmeer Multi', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
+    ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Bobbo connection', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5', autoHideMenuBar: true, // DESIGN.md --bg
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: barColors() } : {}), // the top bar is ours (Dec 27, 2026)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },
   });
   win.setMenu(null);
+  if (process.platform === 'win32') { const w = win; const tint = () => { if (!w.isDestroyed()) w.setTitleBarOverlay(barColors()); }; nativeTheme.on('updated', tint); w.once('closed', () => nativeTheme.removeListener('updated', tint)); }
   win.loadFile(path.join(__dirname, 'app.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault()); // a file dropped where nothing takes it must never replace the app

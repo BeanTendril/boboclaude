@@ -130,7 +130,7 @@ handle('telegram-token', async (_e, token) => { const r = telegram ? await teleg
 handle('telegram-link', () => { const r = telegram ? telegram.startLink() : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : reachStatus(); });
 handle('telegram-unlink', () => { if (telegram) telegram.unlink(); return reachStatus(); });
 handle('telegram-forget', () => { if (telegram) telegram.forget(); return reachStatus(); });
-handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Tasmeer Multi. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
+handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Bobbo connection. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
 
 let sessions = [];          // from history files
 const runs = new Map();     // chat key -> { handle, live }
@@ -2363,7 +2363,7 @@ function startBridge() {
     req.on('end', async () => {
       let m; try { m = JSON.parse(body); } catch { reply(400, { error: 'bad request' }); return; }
       const entry = runTokens.get(String(m.token || ''));
-      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Tasmeer Multi.' }); return; }
+      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Bobbo connection.' }); return; }
       try { reply(200, await bridgeTool(entry, String(m.tool || ''), m.args || {})); }
       catch (e) { reply(200, { error: String(e && e.message || e) }); }
     });

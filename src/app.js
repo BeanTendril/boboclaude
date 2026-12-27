@@ -807,7 +807,7 @@ function buildSite(card, a, reply) { // the app asks: may this chat use a site i
   const box = el('div', 'ask-q'); box.append(el('div', 'ask-text', `${a.who || 'Claude'} wants to use ${a.site} in ${a.label}`));
   const row = el('div', 'ask-actions');
   const no = el('button', 'ghost-btn', "Don't allow"); no.type = 'button'; no.onclick = () => reply({ decision: 'deny' });
-  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Tasmeer Multi restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
+  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Bobbo connection restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
   const always = el('button', 'primary', 'Always allow'); always.type = 'button'; always.title = `Every chat may use ${a.site} in ${a.label}. Remove it later in the Browsers panel.`; always.onclick = () => reply({ decision: 'allow', answer: 'always' });
   row.append(no, chat, always); card.append(box, row);
 }
@@ -866,7 +866,7 @@ function blockNode(b, mixedChat = !!(cur && cur.engine === 'mixed')) { // mixedC
     { // Dec 21, 2026 (the clean layout): the time and Copy under your message, shown on hover (always on the phone)
       const words = [b.ts ? when(b.ts) : '', b.midRun ? 'sent while it worked' : via ? 'sent from ' + via : '', told].filter(Boolean).join(', ');
       const st = el('div', 'stamp'); if (words) st.append(el('span', 'stamp-text', words));
-      if (told) st.title = 'Tasmeer Multi put a short account of the turns this agent did not see in front of your message';
+      if (told) st.title = 'Bobbo connection put a short account of the turns this agent did not see in front of your message';
       if (String(text || '').trim()) { const c = el('button', 'icon-btn reply-copy user-copy'); c.type = 'button'; c.title = 'Copy your message'; c.setAttribute('aria-label', 'Copy your message'); c.append(iconEl('copy', 14)); c._text = String(text); st.append(c); }
       if (st.childNodes.length) w.append(st);
     }
@@ -1926,6 +1926,7 @@ let sentFromNew = 0; // a new chat just sent: its follow-up draft moves with it 
 M.onView((v) => {
   const moving = cur && cur.key === 'new' && v.key !== 'new' && Date.now() - sentFromNew < 120000;
   const carry = moving ? input.value : ''; const carryFiles = moving ? attachments.slice() : [];
+  noteTrail(v.key);
   cur = { ...v, justOpened: true }; prefs = null;
   try { if (carry) { localStorage.setItem(draftKey(v.key), carry); localStorage.removeItem(draftKey('new')); } input.value = localStorage.getItem(draftKey(v.key)) || ''; } catch { input.value = carry; }
   if (carryFiles.length) { saveFiles(v.key, carryFiles); saveFiles('new', []); }
@@ -2087,12 +2088,12 @@ function browserRow(r) {
   const mark = el('span', 'bmark', (r.browser || '?').slice(0, 1)); mark.setAttribute('aria-hidden', 'true');
   const n = el('span', 'bn');
   const st = el('span', 'bstate' + (r.update ? ' warn' : ''), r.update ? 'update: click Reload on the extensions page' : `${r.browser}, ${BROWSER_WORDS[r.state] || r.state}`);
-  if (r.update) st.title = `${r.label} runs an older Tasmeer Multi extension. Open its extensions page and click Reload on Tasmeer Multi.`;
+  if (r.update) st.title = `${r.label} runs an older Bobbo connection extension. Open its extensions page and click Reload on Bobbo connection.`;
   n.append(el('span', 'bname', r.profile), st);
   row.append(mark, n);
   if (r.state === 'new') {
     const b = el('button', 'ghost-btn bconnect', 'Connect'); b.type = 'button';
-    b.title = `Plug ${r.label} into Tasmeer Multi: it opens that profile's extensions page and walks you through three steps, once.`;
+    b.title = `Plug ${r.label} into Bobbo connection: it opens that profile's extensions page and walks you through three steps, once.`;
     b.onclick = () => connectBrowser(r);
     row.append(b);
     row.title = r.label;
@@ -2508,6 +2509,19 @@ applyTheme(); applySpeaker(); applySide();
 // second, with back in between: the back button, Android's back, the iPhone's swipe (net/ui.js turns
 // history steps into 'tm-back'). The desktop app never gets any of it (M.where is the server's).
 const phoneMQ = matchMedia('(max-width: 600px)');
+// The top bar (Dec 27, 2026): in the desktop window the header spans the whole window, with menu, sidebar, back and forward.
+const trail = []; let trailAt = -1;
+function noteTrail(key) {
+  if (key && key !== 'new' && trail[trailAt] !== key) { trail.splice(trailAt + 1); trail.push(key); trailAt = trail.length - 1; }
+  $('#nav-back').disabled = trailAt <= 0; $('#nav-fwd').disabled = trailAt >= trail.length - 1;
+}
+function stepTrail(d) { if (!trail[trailAt + d]) return; trailAt += d; select(trail[trailAt]); noteTrail(trail[trailAt]); }
+$('#nav-back').addEventListener('click', () => stepTrail(-1));
+$('#nav-fwd').addEventListener('click', () => stepTrail(1));
+document.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.documentElement.classList.contains('winbar')) { e.preventDefault(); stepTrail(e.key === 'ArrowLeft' ? -1 : 1); } });
+$('#win-menu').addEventListener('click', () => { if (M.settingsMenu) M.settingsMenu(); });
+if (M.frameless) { document.documentElement.classList.add('winbar'); document.body.prepend($('#top')); }
+
 function isPhone() { return M.where === 'server' && phoneMQ.matches; }
 if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
 function applyPhone() {

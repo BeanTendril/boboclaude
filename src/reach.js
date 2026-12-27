@@ -32,7 +32,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const line = (e) => (e.kind === 'schedule' ? `Scheduled run ${name(e)} ${tail(e)}` : `${name(e)} ${tail(e)}`);
 // events -> { text, title, body, key } (text for Telegram, title/body/key for a push)
 function compose(events) {
-  if (events.length === 1) { const e = events[0]; return { text: line(e), title: one(e.title, 60) || 'Tasmeer Multi', body: cap(tail(e)), key: e.key || null }; }
+  if (events.length === 1) { const e = events[0]; return { text: line(e), title: one(e.title, 60) || 'Bobbo connection', body: cap(tail(e)), key: e.key || null }; }
   const asks = events.filter((e) => e.kind === 'ask').length;
   const head = asks === events.length ? `${events.length} chats need your answer` : `${events.length} chats need you`;
   const shown = events.slice(0, MAX_LINES).map((e) => '- ' + line(e)); const more = events.length - shown.length;

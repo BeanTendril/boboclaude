@@ -9,7 +9,7 @@ const { redact } = require('./search');
 
 const KIND = 'tasmeer-multi-chat'; const VERSION = 1;
 const MAX_BYTES = 100 * 1024 * 1024; // a bundle or a chat file past this is refused (it would not fit in a message to the window)
-const NOT_A_BUNDLE = 'This file is not a Tasmeer Multi chat bundle. Pick a file made by "Export chat bundle...".';
+const NOT_A_BUNDLE = 'This file is not a Bobbo connection chat bundle. Pick a file made by "Export chat bundle...".';
 const encodeDir = (cwd) => String(cwd || '').replace(/[^A-Za-z0-9]/g, '-'); // how Claude Code names a project's folder
 
 // The bundle's text for one chat: { text } or { error }
@@ -26,7 +26,7 @@ function parseBundle(text) {
   if (text.length > MAX_BYTES * 1.4) return { error: 'This file is too big to be a chat bundle.' };
   let b; try { b = JSON.parse(text); } catch { return { error: NOT_A_BUNDLE } }
   if (!b || typeof b !== 'object' || b.kind !== KIND) return { error: NOT_A_BUNDLE };
-  if (b.version !== VERSION) return { error: `This bundle is version ${b.version}, which this app does not know. Update Tasmeer Multi and try again.` };
+  if (b.version !== VERSION) return { error: `This bundle is version ${b.version}, which this app does not know. Update Bobbo connection and try again.` };
   if (b.engine !== 'claude' && b.engine !== 'codex') return { error: 'This bundle is for an engine this app cannot import.' };
   if (!b.file || typeof b.file.content !== 'string' || !b.file.content.trim()) return { error: 'This bundle holds no chat history.' };
   if (!b.file.content.split('\n').some((l) => l.charCodeAt(0) === 123)) return { error: 'This bundle\'s history does not look like a chat.' };

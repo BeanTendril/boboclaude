@@ -1,4 +1,4 @@
-// The link between Tasmeer Multi and the browsers plugged into it (Nov 30, 2026). The app's extension, running
+// The link between Bobbo connection and the browsers plugged into it (Nov 30, 2026). The app's extension, running
 // in each plugged-in profile, opens a WebSocket to 127.0.0.1 (the first free port of 47835-47839) with its
 // profile's key; the app sends it commands and gets answers back. Only this extension may connect: the
 // connection must come from this PC, carry the extension's own origin (chrome-extension://<id>), and hold a

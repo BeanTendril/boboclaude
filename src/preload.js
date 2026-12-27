@@ -121,6 +121,7 @@ contextBridge.exposeInMainWorld('multi', {
   pickFolder: () => ipcRenderer.invoke('pick-folder'),
   ponyBand: (key, accountId) => ipcRenderer.invoke('pony-band', key, accountId),
   ponyBoard: () => ipcRenderer.invoke('pony-board'),
+  frameless: process.platform === 'win32',
   folderBranch: (dir) => ipcRenderer.invoke('folder-branch', dir),
   reveal: (key) => ipcRenderer.invoke('reveal', key),
   send: (key, text, files) => ipcRenderer.invoke('send', key, text, files),

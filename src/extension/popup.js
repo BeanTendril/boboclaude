@@ -1,11 +1,11 @@
-// The extension's popup: whether this browser is linked to Tasmeer Multi, and one button to disconnect it (it
+// The extension's popup: whether this browser is linked to Bobbo connection, and one button to disconnect it (it
 // stays disconnected, even after a restart, until Connect is clicked here).
 const status = document.getElementById('status');
 const toggle = document.getElementById('toggle');
 async function show() {
   const s = await chrome.runtime.sendMessage({ type: 'status' }).catch(() => null);
-  if (!s) { status.textContent = 'Tasmeer Multi'; return; }
-  status.textContent = s.paused ? 'Disconnected by you' : s.connected ? `Connected to Tasmeer Multi as ${s.label}` : 'Waiting for the Tasmeer Multi app';
+  if (!s) { status.textContent = 'Bobbo connection'; return; }
+  status.textContent = s.paused ? 'Disconnected by you' : s.connected ? `Connected to Bobbo connection as ${s.label}` : 'Waiting for the Bobbo connection app';
   toggle.hidden = false;
   toggle.textContent = s.paused ? 'Connect' : 'Disconnect';
   toggle.onclick = async () => {

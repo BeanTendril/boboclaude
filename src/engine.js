@@ -411,7 +411,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
   };
   const finish = (e) => {
     if (finished) return; finished = true;
-    if (e && e.error && /unknown option.*thinking-display/i.test(e.error + errText)) { thinkingDisplayOk = false; e.error = `This Claude Code is older than Tasmeer Multi expects (it does not know --thinking-display), so ${NOT_SENT}. Send again: the next run goes without thinking words.`; }
+    if (e && e.error && /unknown option.*thinking-display/i.test(e.error + errText)) { thinkingDisplayOk = false; e.error = `This Claude Code is older than Bobbo connection expects (it does not know --thinking-display), so ${NOT_SENT}. Send again: the next run goes without thinking words.`; }
     if (e && e.error) { e.detail = e.detail || e.error; e.error = friendlyError(e.error); }
     emit({ kind: 'done', ...e });
   };
