@@ -4,16 +4,16 @@ const crypto = require('crypto');
 const path = require('path');
 const I = require('../../src/mobile/items');
 const { gone } = require('./errors');
+const { askOut, askShort } = require('./asks');
 
 const PAGE = 100; const PAGE_BYTES = 512 * 1024; // one page: whichever comes first
-const short = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n) + '...' : t; };
 const LIMIT = [[/^5.?h/i, '5h'], [/^week(ly)?$/i, 'week']];
 const PHASES = new Set(['starting', 'thinking', 'writing', 'preparing', 'tool', 'waiting']);
 
 function createChats({ client, secret, files, marks, sends }) {
   const folderId = (cwd) => 'd:' + crypto.createHmac('sha256', secret).update('folder\n' + (process.platform === 'win32' ? cwd.toLowerCase() : cwd)).digest('base64url').slice(0, 20);
   const nameOf = (cwd) => String(cwd || '').split(/[\\/]/).filter(Boolean).pop() || '';
-  const chatOut = ({ cwd, ...c }) => ({ ...c, folder: nameOf(cwd) });
+  const chatOut = ({ cwd, ...c }) => { const r = c.state === 'waiting' ? client.run(c.key) : null; return { ...c, folder: nameOf(cwd), ...(r && r.live.ask ? { ask: askShort(r.live.ask) } : {}) }; };
   const accountOut = (a) => {
     const m = a.models || {}; const u = a.usage || {}; const options = (m.options || []).filter((o) => !o.disabled).map((o) => ({ id: String(o.value), label: String(o.label || o.value) }));
     return { id: a.id, label: String(a.label || a.name || ''), engine: a.engine, signedIn: !!a.signedIn, models: [{ id: '', label: m.defaultLabel ? `Default (${m.defaultLabel})` : 'Default' }, ...options], efforts: ((m.efforts && m.efforts.options) || []).map((e) => e.value),
@@ -24,14 +24,15 @@ function createChats({ client, secret, files, marks, sends }) {
   function folders() { const m = new Map(); for (const c of client.chats().sort((a, b) => b.updatedAt - a.updatedAt)) if (c.cwd && path.isAbsolute(c.cwd) && !m.has(folderId(c.cwd))) m.set(folderId(c.cwd), c.cwd); return m; } // folders of chats, nothing else
 
   const refFor = (key) => (p) => files.refOf(key, p);
-  function askOut(a) {
-    if (!a) return null; const inp = a.input || {}; const site = a.kind === 'site';
-    return { id: a.id, kind: site ? 'permission' : a.kind, tool: String(a.tool || ''), detail: site ? `${a.who} wants to use ${a.site} in ${a.label}` : short(a.detail || (typeof inp.command === 'string' ? inp.command : ''), 4000), ...(a.kind === 'plan' ? { plan: short(inp.plan, 60000) } : {}),
-      ...(a.kind === 'question' ? { questions: (Array.isArray(inp.questions) ? inp.questions : []).slice(0, 8).map((q) => ({ question: String(q.question || ''), header: String(q.header || ''), multi: !!q.multiSelect, options: (q.options || []).map((o) => ({ label: String(o.label || ''), description: String(o.description || '') })) })) } : {}) };
+  // the ask of a running reply, made once: it reads the file an edit is about, and a live picture goes out up to five times a second
+  const asks = new Map(); // chat key -> { ask, out }
+  function askOf(key, ask) {
+    if (!ask) { asks.delete(key); return null; } const was = asks.get(key); if (was && was.ask === ask) return was.out;
+    const out = askOut(ask, { cwd: (client.chat(key) || {}).cwd, read: files.read }); asks.set(key, { ask, out }); return out;
   }
   function live(key) {
     const r = client.run(key); if (!r) return null; const l = r.live; // never l.thinking
-    return { runId: String(l.startedAt), phase: l.ask ? 'waiting' : PHASES.has(l.phase) ? l.phase : 'starting', accountId: r.accountId, account: l.account || '', startedAt: l.startedAt, text: l.text || '', steps: (l.running || []).map((s) => ({ id: s.id ? 't:' + s.id : 's:' + s.at, at: s.at, type: 'step', ...I.stepOf(s.name, s.detail), state: 'running' })), ask: askOut(l.ask) };
+    return { runId: String(l.startedAt), phase: l.ask ? 'waiting' : PHASES.has(l.phase) ? l.phase : 'starting', accountId: r.accountId, account: l.account || '', startedAt: l.startedAt, text: l.text || '', steps: (l.running || []).map((s) => ({ id: s.id ? 't:' + s.id : 's:' + s.at, at: s.at, type: 'step', ...I.stepOf(s.name, s.detail), state: 'running' })), ask: askOf(key, l.ask) };
   }
   const queue = (key) => client.waiting(key).map(({ id, text, at, by }) => ({ id, text, at, by }));
 

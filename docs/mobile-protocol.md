@@ -128,7 +128,9 @@ Item = { id, at, type, ... }      // id: unique in the chat and the same after r
 
 Live { runId, phase: 'starting'|'thinking'|'writing'|'preparing'|'tool'|'waiting', accountId, account, startedAt,
        text /* the answer so far */, steps: [step Item], ask: Ask|null }
-Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions? }
+Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?, full?: Full, missing? /* characters that did not fit; none: this is all of it */ }
+Full { command?, file?: { path, inside, exists, hidden? }, hunks?: [{ lines: [Line] }], fields?: [{ name, value }] }   // of a permission: everything the tool is given
+Line = [' '|'+'|'-', number before | null, number after | null, text]
 ```
 - `kind` of a step: `read edit search web shell build test agent browser file other`. `build` and `test` only when the command itself says so. The phone words it.
 - A step's id is `t:` + the tool call's id, live and from history alike, so the two merge. `state` comes from the tool's own result; `exitCode` only when the runner gave one.
@@ -139,6 +141,11 @@ Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?
 - GPT: a running turn calls its steps `item_0`, `item_1` ... and begins again at each turn; the history file has other ids. So `live` alone shows a GPT step that runs, and it
   joins `items` under its lasting id when its result is in.
 - `detail` of a step on a file has the last two parts of its path only. A `switch` from history alone (`carried`) comes from the app's own "carry on" message.
+- **Seeing all of what you allow** (Dec 27, 2026). `full` holds the whole command, or the file with its old and new lines, and in `fields` every other thing the tool is given, so nothing
+  is left out in silence: over 60 000 characters in all, `missing` counts the rest, and the phone must say so next to the button. `detail` alone is honest too (the whole command, or the
+  file, with "[N more characters]" at its end). `file.path` is relative inside the chat's folder; outside it (`inside: false`, also through a link) it is the whole path: the one place
+  where a path of the PC is shown, as that is what the person must see. `exists`: a `Write` replaces a file; `hidden`: its old lines are not shown (a login or a key, too big, no text).
+  Numbers are null when the place in the file is not known. Characters that hide or turn text are written `<U+202E>`.
 - `thinking` text is never sent: the phase is all the phone gets.
 
 ### Events

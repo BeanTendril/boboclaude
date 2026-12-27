@@ -161,6 +161,13 @@ function onUser(text) {
     return;
   }
   // [PERM] (Dec 18, 2026): asks for a permission (Bash: echo hi) and answers 'PERM <allow or deny>: <the app's words>' once the app replies
+  // [PERM={"tool_name":...,"input":...}]: the same with that tool and input; [ASK={"questions":[...]}]: the same with those questions (Dec 27, 2026)
+  const own = /\[(PERM|ASK)=(\{[^]*\})\]/.exec(text);
+  if (own) {
+    const req = JSON.parse(own[2]); out({ type: 'control_request', request_id: 'own-' + Date.now(), request: { subtype: 'can_use_tool', ...(own[1] === 'ASK' ? { tool_name: 'AskUserQuestion', input: req } : req) } });
+    waitingAsk = (resp) => { const r = (resp && resp.response) || {}; say('OWN ' + r.behavior + ' ' + JSON.stringify((r.updatedInput && r.updatedInput.answers) || {})); result('OWN'); };
+    return;
+  }
   if (text.includes('[PERM]')) {
     const rid = 'perm-' + Date.now();
     out({ type: 'control_request', request_id: rid, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'echo hi' } } });
