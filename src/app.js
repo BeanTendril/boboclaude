@@ -1927,7 +1927,7 @@ M.onView((v) => {
   const moving = cur && cur.key === 'new' && v.key !== 'new' && Date.now() - sentFromNew < 120000;
   const carry = moving ? input.value : ''; const carryFiles = moving ? attachments.slice() : [];
   noteTrail(v.key);
-  cur = { ...v, justOpened: true }; prefs = null;
+  cur = { ...v, justOpened: true }; prefs = prefsBy[v.key] || null; // the settings can arrive before the chat (a shared chat): without them the first account and its limits showed (Dec 27, 2026)
   try { if (carry) { localStorage.setItem(draftKey(v.key), carry); localStorage.removeItem(draftKey('new')); } input.value = localStorage.getItem(draftKey(v.key)) || ''; } catch { input.value = carry; }
   if (carryFiles.length) { saveFiles(v.key, carryFiles); saveFiles('new', []); }
   attachments = carryFiles.length ? carryFiles : loadFiles(v.key); renderAttach();
