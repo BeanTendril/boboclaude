@@ -55,11 +55,11 @@ function createChats({ client, secret, files, marks, sends }) {
     const mine = sends.match(key, all); w.items = mine.size ? all.map((x) => (mine.has(x.id) ? { ...x, clientId: mine.get(x.id) } : x)) : all;
   }
   function changed(w) { const out = []; for (const it of w.items) { const j = JSON.stringify(it); if (w.sent.get(it.id) !== j) { w.sent.set(it.id, j); out.push(it); } } return out; }
+  function upTo(its, end) { let start = end; let bytes = 0; while (start > 0 && end - start < PAGE) { bytes += JSON.stringify(its[start - 1]).length; if (bytes > PAGE_BYTES && start < end) break; start -= 1; } return { items: its.slice(start, end), more: start > 0, before: start < its.length ? its[start].id : '' }; }
   function pageOf(w, before) {
     let end = w.items.length; if (before !== undefined) { end = w.items.findIndex((x) => x.id === before); if (end < 0) throw gone('Open the chat again.'); }
     while (end < PAGE / 2 && w.v.start > 0) { const n = w.items.length; w.raw = [...client.reader.older(w.v), ...w.raw]; shape(w); changed(w); end += w.items.length - n; }
-    let start = end; let bytes = 0; while (start > 0 && end - start < PAGE) { bytes += JSON.stringify(w.items[start - 1]).length; if (bytes > PAGE_BYTES && start < end) break; start -= 1; }
-    return { items: w.items.slice(start, end), more: start > 0 || w.v.start > 0, before: start < w.items.length ? w.items[start].id : '' };
+    const p = upTo(w.items, end); return { ...p, more: p.more || w.v.start > 0 };
   }
   const opening = new Map(); // key -> the reading under way
   async function record(key) {
@@ -82,6 +82,14 @@ function createChats({ client, secret, files, marks, sends }) {
       const w = views.get(key); if (!w) return { upsert: [] }; const raw = client.reader.newer(w.v); if (!raw) { views.delete(key); return { reset: true, who: w.who }; }
       const r = client.run(key); const sig = JSON.stringify([marks.of(key), client.background(key).map((t) => t.id + t.state), r ? [(r.live.running || []).map((x) => x.id), r.live.ask && r.live.ask.id] : null]); if (!raw.length && sig === w.last) return { upsert: [], who: w.who };
       w.last = sig; if (raw.length) w.raw = [...w.raw, ...raw]; shape(w); return { upsert: changed(w), who: w.who };
+    },
+    // one helper agent: a task in the background as the host knows it, or one from the chat's history (then its step says how it ended)
+    async helper(key, id, before) {
+      const raw = await client.helper(key, id); const t = client.background(key).find((x) => x.id === id); if (!raw && !t) throw gone('Nothing of that helper is on this PC.');
+      const w = views.get(key); const step = t ? null : (w ? w.items : I.fromHistory(await client.reader.all(key), { key })).find((x) => x.helper === id);
+      const state = t ? t.state : step ? (step.state === 'interrupted' ? 'stopped' : step.state) : 'unknown'; const its = I.fromHistory(raw || [], { key: id, live: state === 'running' ? { startedAt: 1 } : null });
+      const end = before === undefined ? its.length : its.findIndex((x) => x.id === before); if (end < 0) throw gone('Open the helper again.');
+      return { ...(t || { id, type: 'local_agent', title: step ? step.detail : '' }), state, ...upTo(its, end) };
     },
     async found(key, fileId) { const w = views.get(key); return (w && files.resolve(key, fileId, w.raw)) || files.resolve(key, fileId, await client.reader.all(key)); },
     async artifacts(key) {

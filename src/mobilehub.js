@@ -19,11 +19,12 @@ function createMobileHub(d) {
   const marked = (items) => items.map((x) => (x && x.role === 'user' ? { ...x, attached: attached.of(x.text, Date.parse(x.ts || '')) } : x));
 
   // ---------- background tasks: what runs, and how the last ones ended (kept in memory only) ----------
+  const stopped = new Set(); // ids the phone stopped: Claude Code may say how a task ended only after it left the list
   const tasks = new Map(); // chat key -> Map(task id -> { id, type, title, state, startedAt, endedAt })
   function onBackground(key, list, { statusOf = () => '', over = false } = {}) {
     const mine = tasks.get(key) || new Map(); tasks.set(key, mine); const now = Date.now();
     for (const t of list) if (!mine.has(t.id) || mine.get(t.id).state !== 'running') mine.set(t.id, { id: String(t.id), type: String(t.type || ''), title: String(t.description || ''), state: 'running', startedAt: now });
-    for (const t of mine.values()) if (t.state === 'running' && !list.some((x) => x.id === t.id)) { t.state = ENDED[statusOf(t.id)] || (over ? 'stopped' : 'ok'); t.endedAt = now; }
+    for (const t of mine.values()) if (t.state === 'running' && !list.some((x) => x.id === t.id)) { t.state = stopped.delete(t.id) ? 'stopped' : ENDED[statusOf(t.id)] || (over ? 'stopped' : 'ok'); t.endedAt = now; }
     for (const [id, t] of mine) if (mine.size > 20 && t.state !== 'running') mine.delete(id);
     tell('background', { key });
   }
@@ -77,6 +78,9 @@ function createMobileHub(d) {
     // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
     waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))].map(({ prompt, ...x }) => ({ ...x, text: attached.of(prompt, x.at).text })); },
     background: (key) => [...(tasks.get(key) || new Map()).values()].map((t) => ({ ...t })),
+    // what one helper agent of this chat did (raw items), or null; and stopping that one: false when it does not run (any more)
+    async helper(key, id) { const s = find(key) && await d.withFiles(find(key)); if (!s || typeof id !== 'string') return null; for (const x of s.engine === 'mixed' ? s.parts || [] : [s]) { const l = x.engine === 'claude' && x.file ? d.history.agentItems(x.file, id) : null; if (l) return l; } return null; },
+    async stopHelper(key, id) { const t = find(key) && (tasks.get(key) || new Map()).get(id); if (!t || t.state !== 'running') return false; stopped.add(id); const ok = await d.stopTask(key, id); if (!ok) stopped.delete(id); return ok; },
     reader,
     // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
     send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files)); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment

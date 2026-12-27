@@ -60,7 +60,7 @@ function claudeResult(x, more) {
   const task = typeof r.backgroundTaskId === 'string' ? r.backgroundTaskId : r.status === 'async_launched' ? String(r.agentId || '') : (/^Command running in background with ID: ([\w-]+)/.exec(text) || [])[1];
   if (task !== undefined || /^Async agent launched/.test(text)) return { state: 'running', background: true, ...(task ? { task } : {}) };
   if (r.success === false) return done('error', undefined, text);
-  return { ...done('ok', undefined, text), ...(typeof r.task_id === 'string' && /stopped/i.test(String(r.message || '')) ? { stopped: r.task_id } : {}) };
+  return { ...done('ok', undefined, text), ...(typeof r.agentId === 'string' && r.agentId ? { agent: r.agentId } : {}), ...(typeof r.task_id === 'string' && /stopped/i.test(String(r.message || '')) ? { stopped: r.task_id } : {}) };
 }
 const byCode = (codes) => (codes.length ? (codes.every((c) => c === 0) ? 'ok' : 'error') : '');
 function codexResult(x) { // a line of a Codex chat file
@@ -144,6 +144,7 @@ function fromHistory(raw, { key = '', fileId = () => null, live = null, backgrou
       const known = res.task && (background || []).some((t) => t && t.id === res.task && t.state === 'running');
       if (c.over) { it.state = c.over.state; it.endedAt = c.over.at; if (c.over.exitCode !== undefined) it.exitCode = c.over.exitCode; } else it.state = known ? 'running' : 'unknown';
     } else { it.state = res.state; it.endedAt = c.at; if (res.exitCode !== undefined) it.exitCode = res.exitCode; if (res.output) it.output = res.output; }
+    if (it.kind === 'agent' && res && (res.agent || res.task)) it.helper = res.agent || res.task; // opens what that helper did (call `helper`)
   }
   return drop.size ? out.filter((x) => !drop.has(x)) : out;
 }

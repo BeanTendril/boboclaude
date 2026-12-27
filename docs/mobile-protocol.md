@@ -86,6 +86,8 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
 | `changes` | `{ key, view?: 'uncommitted'\|'branch'\|'last' }` | `{ state, message?, view, branch, files: [Change], add, del, more }` |
 | `change-file` | `{ key, view?, id }` | `Change & { hunks: [{ lines: [Line] }], missing, cut?, note? }` |
+| `helper` | `{ key, id, before? }` | `{ id, type, title, state, startedAt?, endedAt?, items: [Item], more, before }`; `id`: of a `Task`, or `helper` of a step |
+| `helper-stop` | `{ key, id }` | `{ ok }` that one only; `ok:false`: it does not run any more, or Claude Code did not take it |
 | `file-ticket` | `{ key, fileId }` | `{ path, name, mime, size }` |
 | `upload-ticket` | `{ name, size, mime }` | `{ path }`; at most 25 MB each, 10 per message |
 | `devices` / `device-remove` | `{}` / `{ id }` | `{ devices: [{ id, name, pairedAt, lastSeen, current }] }` / `{ removed }` |
@@ -120,7 +122,7 @@ Artifact{ id, key, chatTitle, file: FileRef, title, summary, at }
 Item = { id, at, type, ... }      // id: unique in the chat and the same after reopening, reconnecting and restarting
   user      { text, files: [FileRef], clientId?, from? }                   // from: the name of the chat that sent it; then these are not the person's words
   assistant { text }                                                       // Markdown
-  step      { kind, name, detail, state: 'running'|'ok'|'error'|'interrupted'|'unknown', exitCode?, endedAt?, output?, parent? }
+  step      { kind, name, detail, state: 'running'|'ok'|'error'|'interrupted'|'unknown', exitCode?, endedAt?, output?, parent?, helper? }
   plan      { text, state: 'open'|'approved'|'rejected'|'unknown' }
   question  { questions: [{ question, header, multi, options: [{ label, description }] }],
               state: 'open'|'answered'|'skipped'|'unknown', answers? /* { [question text]: the answer's text } */ }
@@ -182,6 +184,13 @@ Read only: there is no call to commit, push or discard. `Change = { id, path /* 
 for the person. `more`: files not listed. An `id` counts for its chat and view, and only while that file is in the list (`not-found`: ask for the list again). `hidden`: a login, a key,
 an `.env` file, or something that leads out of the project; it is named, and `change-file` answers `not-allowed`. At most 4000 lines or 512 KB: `missing` counts the lines that are not
 there, `cut` says that a line (at 2000 characters) or a new file was shortened. There is no event for changes: ask when the person opens them, and again when a reply ends.
+
+### One helper (Dec 27, 2026)
+A helper agent has a log of its own: `helper` gives it as items (the task it got as `user`, its steps, its words), the newest page first and older ones by `before`, as `chat-more`. When it is
+over, its last `assistant` item is its result. `state` is that of the `Task`, or `unknown` when nobody can tell any more. A step of kind `agent` has `helper` as soon as its id is known, also in
+old chats; a command left running in the background is a `Task` with no items. Not in it: thinking, and files (a helper's own files have no id). `not-found`: this chat has no such helper, or
+its log is gone. There is no event for a helper's steps: ask again while it is on the screen (every 3 s is enough). `helper-stop` works on every `Task` that is `running`, helper or command: the
+answer and the other tasks go on, and `live` then tells `stopped`. Claude may start a short reply of its own to say that it ended.
 
 ## 6. Visuals (`tmviz` 1)
 

@@ -639,6 +639,13 @@ function agentLogTimes(file, ids) {
   }
   return out;
 }
+// What one helper agent did, from that log, as { full: true } gives a chat (Dec 27, 2026, for the phone): its last 30 MB. null: no such log.
+function agentItems(file, id) {
+  if (!/^[\w-]{1,64}$/.test(String(id))) return null; // an id, never a path
+  const log = path.join(path.dirname(file), path.basename(file, '.jsonl'), 'subagents', 'agent-' + id + '.jsonl');
+  let size; try { size = fs.statSync(log).size; } catch { return null; }
+  return linesIn(log, Math.max(0, size - 30 * 1024 * 1024), size, size).flatMap((e) => normalizeFull('claude', { ...e, isSidechain: false }));
+}
 // every way a message's words may come back out of a history file (src/mobile/attached.js asks before a phone's words go in)
 function readAs(text) { const t = stripCatchUp(text).text; return [String(text || ''), t, commandText(t)].filter(Boolean); }
-module.exports = { readAs, codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };
+module.exports = { readAs, codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, agentItems, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };

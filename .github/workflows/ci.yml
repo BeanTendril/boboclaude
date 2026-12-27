@@ -63,6 +63,7 @@ jobs:
           test/mobile-gateway-attached.test.cjs
           test/mobile-gateway-asks.test.cjs
           test/mobile-gateway-changes.test.cjs
+          test/mobile-gateway-helper.test.cjs
           test/server-rpc.test.cjs
           test/server-signin.test.cjs
           test/server-folders.test.cjs

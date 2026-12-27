@@ -114,6 +114,8 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
     'usage-refresh': () => { if (Date.now() - usageAt > 60e3) { usageAt = Date.now(); client.refreshUsage(); } return {}; },
     artifacts: async (_c, a) => { if (a.key !== undefined && a.key !== null) known(a.key); return { artifacts: await chats.artifacts(a.key) }; },
+    helper: (_c, a) => chats.helper(known(a.key).key, a.id, a.before),
+    'helper-stop': async (_c, a) => ({ ok: await client.stopHelper(known(a.key).key, a.id) }),
     changes: (_c, a) => changes.list(known(a.key).key, a.view),
     'change-file': (_c, a) => changes.file(known(a.key).key, a.view, a.id),
     'file-ticket': async (c, a) => { known(a.key); return files.fileTicket(c.device, await chats.found(a.key, String(a.fileId))); },
