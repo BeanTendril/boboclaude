@@ -76,3 +76,16 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | B9 | See and change the keyboard shortcuts | A list, with your own keys | Yes on the desktop | - | there (`src/ui/keys.js`, `src/ui/palette.js`) | none | D, N |
 | B10 | Add a second folder to a chat | The folder is listed with the chat | Yes: work often spans two projects | missing | missing: extra folders are only passed for a worktree (`src/engine.js`) | A S, D M | D |
 
+### Streaming and live activity
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| S1 | The answer appears as it is written | Text grows at the end of the chat | Yes | there (`ui/ChatScreen.kt`) | there (`src/engine.js`, `src/app.js`) | none | R |
+| S2 | What it is doing right now | One line: reading, editing, running, waiting | Yes | there, simple; planned to grow (`ui/activity/`) | there (`src/app.js`, `toolSay`) | none | D, R |
+| S3 | How long it has been going | A clock on that line | Yes: tells "slow" from "stuck" | planned; the contract already has `startedAt` | there (`src/app.js`, `act-time`) | A S | not seen in the Claude app: needs access; ours |
+| S4 | Its thinking | Muted words, folded | Yes on the desktop | missing on purpose: the contract never sends it, the phone shows only that it thinks | there (`src/app.js`, `thoughtNode`) | none | D |
+| S5 | Its own list of what is left | A box by the chat: done, now, next | Yes: the best answer to "how far is it?" | missing; needs a new field | missing in a chat (no list is read in `src/history.js`); a project's tasks have their steps (`src/ui/projects.js`) | A M, D M | N |
+| S6 | A short recap when it ends, with what to do next | One or two lines and buttons | With a change: off until you turn it on, because it uses some of your limit | missing | missing (`src/engine.js` lists it as terminal only) | A S, D S | N |
+| S7 | The chat was summarized to make room | A line at the place where it happened | Yes: explains why it forgot something | there: a note in the chat | there (`src/history.js`) | none | R |
+| S8 | More or less detail | A choice: folded steps, with thinking, everything | Partly: folds you open do the same; one switch for "open all" is enough | missing | missing (`src/app.js`) | A S, D S | D |
+
