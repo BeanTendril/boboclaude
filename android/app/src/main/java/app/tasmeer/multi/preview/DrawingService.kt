@@ -34,6 +34,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class DrawingService : Service() {
     private val main = Handler(Looper.getMainLooper())
+    /** The pages at work. No window holds them, so without this the garbage collector took one of them now and then, and its drawing never came (Dec 27, 2026). */
+    private val atWork = HashSet<LockedWeb>()
     override fun onBind(intent: Intent): IBinder = Messenger(Handler(Looper.getMainLooper()) { m -> draw(m.data, m.replyTo); true }).binder
 
     private fun draw(d: Bundle, to: Messenger) {
@@ -51,13 +53,14 @@ class DrawingService : Service() {
         web = LockedWeb(this, page.toByteArray(), script = false, onDone = {
             web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
                 override fun onComplete(id: Long) {
-                    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); web.draw(Canvas(b)); web.destroy()
+                    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); web.draw(Canvas(b)); atWork -= web; web.destroy()
                     val empty = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }.all { it == 0 } // a broken picture leaves nothing at all
                     ParcelFileDescriptor.AutoCloseOutputStream(into).use { if (!empty) b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     say(!empty)
                 }
             })
-        }, onBroken = { say(false) })
+        }, onBroken = { atWork -= web; say(false) })
+        atWork += web
         web.setBackgroundColor(Color.TRANSPARENT); web.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         web.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); web.layout(0, 0, w, h)
     }

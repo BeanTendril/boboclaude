@@ -213,4 +213,13 @@ class PreviewTest {
         draw(laughs) // whatever comes of it, the next one is drawn
         assertNotNull(draw("""<svg xmlns="http://www.w3.org/2000/svg" width="40" height="80"><circle cx="20" cy="40" r="15" fill="blue"/></svg>"""))
     }
+
+    /** The garbage collector once took a page at work, and a good drawing never came: about one in five here (Dec 27, 2026). */
+    @Test fun p9_drawnEveryTimeOnABusyPhone() {
+        val busy = java.util.concurrent.atomic.AtomicBoolean(true); val load = List(Runtime.getRuntime().availableProcessors() * 2) { Thread { while (busy.get()) Math.sqrt(it.toDouble()) }.apply { start() } }
+        // many shapes, so unpacking it takes a while
+        val art = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>" + (1..3000).joinToString("") { "<path d='M${it % 320} 0 C10 ${it % 180} 300 20 ${it % 300} 180' stroke='#257de0' fill='none'/>" } + "</svg>"
+        val none = try { (1..15).count { val f = File(dir, "busy$it.svg").apply { File(path + ".png").delete(); writeText(art) }; runBlocking { DrawingService.picture(app, f) } == null } } finally { busy.set(false); load.forEach { it.join() } }
+        log("drawn on a busy phone: ${15 - none} of 15"); assertEquals("not drawn", 0, none)
+    }
 }

@@ -163,7 +163,7 @@ open class FileActivity : ComponentActivity() {
         val cut = file.length() > 512 * 1024; val context = LocalContext.current
         LazyColumn(Modifier.fillMaxSize().testTag("words"), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
             items(lines.orEmpty()) { SelectionContainer { Text(it, color = tm.fg, style = Type.code) } }
-            if (cut) item { Text(context.getString(R.string.file_cut), Modifier.padding(top = 12.dp), color = tm.fg2, style = Type.control) }
+            if (cut) item { Text(stringResource(R.string.file_cut), Modifier.padding(top = 12.dp), color = tm.fg2, style = Type.control) }
         }
     }
 }

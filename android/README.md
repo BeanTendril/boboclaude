@@ -41,9 +41,20 @@ folder: a phone takes an update only when it is signed with the same key. Withou
 - **On the phone's storage:** the address, the closed key, unsent messages with their files, and drafts, all in the folder Android does not back up. Files opened from a chat
   are in the cache. Chats are never stored. Nothing is logged.
 
+## Files, drawings and pages
+
+- **Charts and flow charts** (`ui/visual/`) are drawn with Compose from the checked `tmviz` data; `Tmviz.kt` reads it once more and says no to what breaks a rule. A series is told apart by colour,
+  by the shape of its marks and by its line; every value is also in a list, for TalkBack and for whoever wants the numbers. "Ask about this" only fills the message box.
+- **An HTML file** opens in `PageActivity`, in the process `:page`. The manifest takes the network away from that process (`<deny-permission>`, Android 11 and later); inside it `LockedWeb` answers
+  only for the one page, refuses every other load, link, form and window, and puts a policy on the page. No storage, no files, no bridge. The process ends with the screen.
+  On Android 9 and 10 a process cannot lose the network, so there a page is not shown; it can still be opened with another app or saved.
+- **An SVG** is drawn to a picture in the process `:drawing`, which has no network either: no script, nothing from outside.
+- **Files** come by ticket, one download for each file however often it is asked for, with progress and cancel, up to 50 MB, and stay in the cache folder `files/` (200 MB, the oldest go first).
+  The folder is emptied when the PC is forgotten or takes this phone out. Another app gets one file, to read, through the `FileProvider`; an installer is never offered for opening.
+
 ## The seam: where steps, visuals and artifacts go
 
-Every kind of entry has a plain stand-in, so the app is whole without the two parts below. Replace the bodies; the signatures are what the chat calls. New files beside them are free to use.
+What the chat calls, and where each kind of entry is drawn. `ui/activity/` holds plain stand-ins until that part is merged; the rest is built.
 
 | File | Function | Called for |
 |---|---|---|
@@ -54,17 +65,17 @@ Every kind of entry has a plain stand-in, so the app is whole without the two pa
 | | `BackgroundEntry(tasks, actions)` | background work of the chat |
 | `ui/visual/Visual.kt` | `VisualEntry(item, actions)` | a visual; `item.visual` is the `tmviz` JSON as it came, or null |
 | | `FilesEntry(item, actions)`, `FileRefs(files, actions)` | files a chat showed; files at a message of the person |
-| `ui/artifacts/Artifacts.kt` | `ArtifactsScreen(load, openChat, onBack)` | the screen of all artifacts. Set `ARTIFACTS_READY` to true and the chat list shows its button |
-| `preview/Preview.kt` | `Preview.show(context, ref, file)` | a tapped file, already in the app's cache; `false` says "cannot show this yet" |
+| `ui/artifacts/Artifacts.kt` | `ArtifactsScreen(repo, chat, openChat, onBack)` | the files of one chat, or of all when `chat` is null; each one leads back to its chat |
+| `preview/Preview.kt` | `Preview.show(context, ref, file, key, summary)` | a tapped file, already in the app's cache: opens the right screen for its kind |
 
 **What an entry may do** is `ItemActions` in `ui/items/ItemViews.kt`, and nothing else: `answer(askId, allow, answers, message)`, `file(ref)` (loads into the cache; throws `CallError` or
-`NoAnswer`), `open(ref)`, `suggest(text)` (into the message box, never sent) and `stop()`.
+`NoAnswer`), `open(ref)`, `suggest(text)` (into the message box, never sent), `stop()`, `loading` (how much of each file is here) and `cancel(ref)`.
 
 Good to know:
 - An entry is a row of a lazy list: what should outlive scrolling away goes into `rememberSaveable(item.id)`. In the list everything takes its own height; nothing inside may scroll up and down without a fixed height.
 - `answers` of an `Ask` is an object from the question's text to the picked label, or to a list of labels. `QuestionItem.answers` is an object from the question's text to the answer's text; it is kept as raw JSON, so another shape breaks nothing.
 - Colours, type and parts come from `tm`, `Type`, `Icons` and `Parts.kt`. Texts go into `values` and `values-hu`; lint stops the build when one is missing.
-- A preview in a process of its own gets its own `App` object. `App.repo` is made on first use: do not touch it there.
+- The processes `:page` and `:drawing` get their own `App` object. `App.repo` is made on first use: do not touch it there.
 - What the PC puts in: `docs/mobile-protocol.md`, section 4, and for visuals `docs/visuals.md` with its examples in `test/fixtures/tmviz/`. `item.visual` is the checked copy: titles
   and labels are always there, a time is milliseconds since 1970 in UTC. A file with `missing: true` cannot be opened; its name and summary still are to be shown.
 - A step's `state` is `running`, `ok`, `error`, `interrupted` or `unknown`; `unknown` means nobody can tell, so do not draw it as done. A question's is `open`, `answered`, `skipped` or `unknown`.
@@ -92,7 +103,7 @@ stop when anything but `tasmeer-test2` answers on that port. Do not use Gradle's
 
 The release is shrunk by R8, which the tests above do not see: `gradlew assembleDebug -Ptm.minify`, then `node smoke.cjs` drives such a build from outside.
 
-Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched. It takes about four minutes.
+Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched. It takes about four minutes. `node gateway-files.cjs` does the same for visuals, pictures, files and the way back from an artifact to its chat.
 
 What was checked how, and what was not: [TESTED.md](TESTED.md).
 
