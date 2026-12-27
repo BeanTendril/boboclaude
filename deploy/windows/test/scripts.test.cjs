@@ -74,7 +74,7 @@ test('scripts', WIN, async (t) => {
     let r = await p.install('-Build', b, '-WhatIf'); assert.equal(r.code, 0, r.out); assert.match(r.out, /What if/); assert.equal(p.version(), 'old'); assert.deepEqual(p.kept(), []);
     r = await p.install('-Build', b); assert.equal(r.code, 0, r.out); assert.equal(p.version(), 'new'); assert.deepEqual(p.kept(), ['Tasmeer Multi.old-DATE']); assert.ok(fs.existsSync(path.join(b, 'Tasmeer Multi.exe')), 'the build stays'); assert.ok(fs.existsSync(path.join(p.app, 'resources', 'app', 'node_modules', '.hidden')));
     r = await p.install('-Undo', '-WhatIf'); assert.equal(p.version(), 'new'); r = await p.install('-Undo'); assert.equal(r.code, 0, r.out); assert.equal(p.version(), 'old'); assert.deepEqual(p.kept(), ['Tasmeer Multi.undone-DATE']);
-    r = await p.install('-Undo'); assert.equal(r.code, 1); assert.match(r.out, /no kept app/); assert.equal(p.version(), 'old');
+    r = await p.install('-Undo'); assert.equal(r.code, 1); assert.match(r.out, /no kept app/); assert.doesNotMatch(r.out, /CategoryInfo/); assert.equal(p.version(), 'old');
   });
   t.test('what is not installed: no account lock, no phone part, the app itself', async (t) => {
     const p = pc(t); build(p.app, 'old');

@@ -16,6 +16,7 @@ param(
   [Parameter(Mandatory = $true, ParameterSetName = 'Undo')][switch]$Undo,
   [string]$AppFolder = (Join-Path $env:LOCALAPPDATA 'Programs\Tasmeer Multi')
 )
+trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 } # the words, not PowerShell's own report around them
 $ErrorActionPreference = 'Stop'
 $AppFolder = [IO.Path]::GetFullPath($AppFolder).TrimEnd('\')
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -62,7 +63,7 @@ if (-not (Select-String -LiteralPath (Join-Path $Build 'resources\app\src\hub\in
 Assert-Closed
 
 if ($PSCmdlet.ShouldProcess($AppFolder, "Install $Build and keep the present app as $AppFolder.old-$stamp")) {
-  $new = "$AppFolder.new-$stamp"
+  $new = "$AppFolder.new-$stamp"; $had = Test-Path -LiteralPath $AppFolder
   try {
     $null = New-Item -ItemType Directory -Path $new
     Copy-Item -Path (Join-Path ([Management.Automation.WildcardPattern]::Escape($Build)) '*') -Destination $new -Recurse -Force
@@ -71,6 +72,6 @@ if ($PSCmdlet.ShouldProcess($AppFolder, "Install $Build and keep the present app
     Assert-Closed # it may have been opened while the files were copied
     Switch-App $new "$AppFolder.old-$stamp"
   } catch { if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }; throw }
-  "Installed. The app from before is kept in $AppFolder.old-$stamp"
-  'To go back: install-app.ps1 -Undo. When the new one has proved itself, you can delete the old folder.'
+  'Installed.'
+  if ($had) { "The app from before is kept in $AppFolder.old-$stamp. To go back: install-app.ps1 -Undo. When the new one has proved itself, you can delete that folder." }
 }

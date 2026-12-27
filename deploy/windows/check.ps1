@@ -15,6 +15,7 @@ param(
   [ValidateRange(1, 65535)][int]$ProxyPort = 443,
   [string]$DataFolder = $(if ($env:CLAUDE_MULTI_DATA) { $env:CLAUDE_MULTI_DATA } else { Join-Path $env:APPDATA 'Tasmeer Multi' })
 )
+trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 } # the words, not PowerShell's own report around them
 . (Join-Path $PSScriptRoot 'common.ps1')
 $script:bad = $false
 function Say([string]$How, [string]$What) { if ($How -eq 'BAD') { $script:bad = $true }; '{0,-4} {1}' -f $How, $What }

@@ -24,8 +24,9 @@ param(
   [ValidateRange(1024, 65535)][int]$Port,
   [string]$AppFolder = (Join-Path $env:LOCALAPPDATA 'Programs\Tasmeer Multi'),
   [string]$DataFolder = $(if ($env:CLAUDE_MULTI_DATA) { $env:CLAUDE_MULTI_DATA } else { Join-Path $env:APPDATA 'Tasmeer Multi' }),
-  [string]$StartupFolder = [Environment]::GetFolderPath('Startup')
+  [string]$StartupFolder = [Environment]::GetFolderPath('Startup', 'DoNotVerify')
 )
+trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 } # the words, not PowerShell's own report around them
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $exe = Join-Path $AppFolder 'Tasmeer Multi.exe'
