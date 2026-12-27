@@ -3,7 +3,7 @@
 Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC side (`c7aeda5`). Steps, cards and background work came after it on the same day: the rows marked **new**, the unit tests, the mock tests
 (old and new ones), the real PC side, R8 and the pictures were run on that newer code. The rows "by hand" were not run again, except the build.
 
-The to-do box, the memory line and the clock on the live line came later that day: unit, mock, R8, pictures and the real PC side were run again. The real PC side steps do not look at those three.
+The to-do box, the memory line and the clock on the live line came later that day: unit, mock, R8, pictures and the real PC side were run again. The real PC side steps do not look at those three. In the first of these mock runs `m11` failed once while it opened its chat; alone (3 times) and in the whole suite (twice) it passed after that, and the cause is not known.
 
 **No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400.
 
@@ -14,7 +14,7 @@ The to-do box, the memory line and the clock on the live line came later that da
 
 | What | How | Result |
 |---|---|---|
-| Build with the one documented command | by hand; from `clean` only on the older code | passes; 63 unit tests, lint 0 errors and 35 warnings |
+| Build with the one documented command | by hand; from `clean` only on the older code | passes; 64 unit tests, lint 0 errors and 37 warnings |
 | Signed release APK: signature, install, start | by hand | v2 signature, `CN=Tasmeer Multi`, certificate `e98d68ac...6461`; installs, starts, no crash |
 | The build shrunk by R8 works | `smoke.cjs`, mock | 5 of 5: pairs, lists, sends once, reads a permission whole and answers it once, nothing of the chat in the log. It is the debug app shrunk the same way: the release itself refuses the mock's plain HTTP |
 | Proof and the six digits as the PC makes them | unit, mock, real PC side | passes, with values made by `server/auth.js` |

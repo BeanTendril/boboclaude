@@ -59,7 +59,7 @@ class ActivityUiTest {
     private var key = "claude:live"
     private fun act(what: String, vararg more: Pair<String, String>) = ctl("/act?do=$what&key=$key" + more.joinToString("") { "&${it.first}=" + URLEncoder.encode(it.second, "UTF-8") })
     private fun answered(): List<JSONObject> = JSONObject(ctl("/stats")).getJSONArray("answered").let { a -> List(a.length()) { a.getJSONObject(it) } }
-    private fun until(what: String, ms: Long = 15_000, f: () -> Boolean) = try { ui.waitUntil(ms) { f() } } catch (e: Throwable) { throw AssertionError("never: $what; link=${repo.link.value} live=${repo.open.value?.live}; ${e.message?.take(300)}", e) }
+    private fun until(what: String, ms: Long = 15_000, f: () -> Boolean) = try { ui.waitUntil(ms) { f() } } catch (e: Throwable) { throw AssertionError("never: $what; link=${repo.link.value} open=${repo.open.value?.key} loaded=${repo.open.value?.loaded} live=${repo.open.value?.live}; ${e.message?.take(300)}", e) }
     private fun count(text: String) = ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
     private fun tags(tag: String) = ui.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
     private fun see(text: String) = until("\"$text\" on the screen") { count(text) > 0 }
