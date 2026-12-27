@@ -88,6 +88,7 @@ function createMobileHub(d) {
       const s = find(key); if (!s) return null; const sig = [d.chatPrefs(key, s.engine).model, ...(s.engine === 'mixed' ? s.parts || [] : [s]).map((x) => { try { const t = fs.statSync(x.file); return t.size + ':' + t.mtimeMs; } catch { return ''; } })].join('|');
       const was = full.get(key); if (was && was.sig === sig) return was.c; let c = null; try { c = d.contextOf(key); } catch { /* busy: at the next look */ } full.set(key, { sig, c }); return c;
     },
+    commands: () => d.commands(),
     // does a slash command reach the one who answers next as one? Not when he is first told what another agent did meanwhile
     engineOf: (key) => { const s = find(key); const acct = s && d.getAcct(chat(s).accountId); return acct ? acct.engine : ''; }, asTyped: (key, engine) => d.asTyped(key, engine),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },

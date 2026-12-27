@@ -83,6 +83,7 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
 | `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
 | `chat-organise` | `{ key, title?, pinned?, archived? }` | `{ chat }`; `busy`: a chat that is not `idle` is not archived |
+| `commands` | `{ key }` | `{ commands: [{ name, kind: 'skill'\|'command', text, atStart, desc }] }` |
 | `compact` | `{ key }` | `{}` Claude makes room: `busy` while it works, `not-allowed` where `memory.compact` is false |
 | `usage-refresh` | `{}` | `{}` at most once a minute |
 | `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
@@ -103,6 +104,10 @@ No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import
 **Rename, pin, archive** (Dec 27, 2026). `chat-organise` is the PC's own change, so both lists are one and other phones hear it by `chats` (an archived chat comes there under `removed`).
 A name is one line of at most 120 characters. An archived chat answers to no other call than this one with `archived: false`, which takes it back; archiving also unpins it. There is
 no deleting, and the PC shows no Undo for what a phone did.
+
+**Commands and skills** (Dec 27, 2026). `commands` is what the PC's "/" menu has for the account that answers this chat next: ask again when that account changes. A pick puts `text` in the box and
+the person sends it as any message; `atStart`: it works only as the first word. `desc` is one line, without the place of any file. Left out: GPT's own prompt files (only the PC's box can fill them in),
+commands that would not reach Claude as one because it has first to hear what GPT did, and the @ search for project files (the PC's owner wants no file browsing from the internet).
 
 **Sending once.** `clientId` is a UUID the phone makes when the person presses send, and keeps with the unsent text until a `SendResult` arrives.
 `SendResult = { status: 'sent'|'sent-in'|'queued'|'refused'|'uncertain', key, reason? }`. The host writes `clientId` to

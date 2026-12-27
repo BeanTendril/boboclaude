@@ -118,6 +118,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       if (op.archived && chat.state !== 'idle') throw new CallError('busy', 'This chat is still working.');
       if (!await client.organise(a.key, op)) throw new CallError('failed', 'That did not work on the PC.'); listChanged(); const now = client.chat(a.key) || put(); if (!now) throw gone('That chat is not in the list any more.'); return { chat: chats.chatOut(now) };
     },
+    commands: (_c, a) => ({ commands: chats.commands(known(a.key).key) }),
     compact: (_c, a) => { // as the PC's Compact button: Claude Code's own /compact
       if (!/^(idle|background)$/.test(known(a.key).state)) throw new CallError('busy', 'Wait until the reply is done.'); if (!chats.canCompact(a.key)) throw new CallError('not-allowed', 'Only when Claude answered last and answers next.');
       const r = client.send(a.key, '/compact', []); if (r.status === 'refused') throw new CallError('failed', r.reason || 'That did not work on the PC.'); return {};
