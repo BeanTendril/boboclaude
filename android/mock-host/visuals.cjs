@@ -44,4 +44,4 @@ module.exports = function visuals(db, t) {
   db.artifacts = (key) => { const all = []; for (const c of db.chats) { if (key && c.key !== key) continue; const m = new Map(); for (const i of db.items[c.key] || []) if (i.type === 'files' || i.type === 'visual') for (const f of i.files || [i.file]) { m.delete(f.id); m.set(f.id, { id: 'a:' + f.id, key: c.key, chatTitle: c.title, file: f, title: i.visual?.title || f.name, summary: i.summary || i.caption || '', at: i.at }); } all.push(...m.values()); } return all.sort((a, b) => b.at - a.at); };
   return db;
 };
-Object.assign(module.exports, { hills, SVG }); // for gateway-files.cjs
+Object.assign(module.exports, { hills, SVG, PAGE }); // for gateway-files.cjs

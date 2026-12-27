@@ -119,7 +119,7 @@ private class Plot(val v: Chart, val shown: List<List<IndexedValue<Point>>>, val
             fun px(n: Double) = left0 + side + (w - 2 * side) * whole.share(n)
             fun at(x: Float): Double = ((x - left0 - side) / (w - 2 * side)).toDouble().coerceIn(0.0, 1.0).let { f -> lo * (1 - f) + hi * f }
             bySeries = shown.mapIndexed { s, points -> points.map { (i, q) -> Spot(Pick(s, i), Offset(px(q.at), py(q.y)), null) }.let { l -> if (v.kind == Kind.scatter) l else l.sortedBy { it.at.x } } }
-            val a = at(area.left); val b = at(area.right); val room = if (r == XType.time) 76f else 56f
+            val a = at(area.left); val b = at(area.right); val room = if (r == XType.time) 76f else 40f
             val x = Axis.between(a, b, (area.width / (p.px(room) * p.d.fontScale)).toInt().coerceIn(1, 8), r == XType.time)
             var free = Float.NEGATIVE_INFINITY
             xTicks = x.ticks.map { px(it) to p.write(if (r == XType.time) p.say.time(it, x.pattern) else p.tick(it), (area.width * .6f).toInt()) }
