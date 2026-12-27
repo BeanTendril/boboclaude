@@ -245,7 +245,44 @@ data class Ask(
     val detail: String = "",
     val plan: String? = null,
     val questions: List<Question> = emptyList(),
+    /** of a permission: everything the tool is given. A PC that does not send it cuts [detail] at 200 characters without a word. */
+    @Serializable(with = FullReader::class) val full: Full? = null,
+    /** how many characters did not fit */
+    val missing: Int = 0,
+) {
+    /** All of what the person would allow is here. Only then may it be allowed on the phone. */
+    val whole: Boolean get() = missing == 0 && (kind != "permission" || if (full == null) detail.isNotBlank() && detail.length < 200 else !full.odd)
+}
+
+@Serializable
+data class Full(
+    val command: String? = null,
+    val file: AskFile? = null,
+    val hunks: List<Hunk> = emptyList(),
+    val fields: List<Field> = emptyList(),
+    /** the phone's own mark: there is something in it that this version cannot read */
+    val odd: Boolean = false,
 )
+
+/** [path] is inside the chat's folder, or whole when it is not. [hidden]: the old lines of the file are not shown. */
+@Serializable
+data class AskFile(val path: String = "", val inside: Boolean = true, val exists: Boolean = false, val hidden: Boolean = false)
+
+/** Each line is [' ' or '+' or '-', number before, number after, text]. */
+@Serializable
+data class Hunk(val lines: List<JsonArray> = emptyList())
+
+@Serializable
+data class Field(val name: String = "", val value: String = "")
+
+/** What this version cannot read must not look as if it were all: it is marked, and the rest of the live picture still comes. */
+object FullReader : JsonTransformingSerializer<Full>(Full.serializer()) {
+    private val known = setOf("command", "file", "hunks", "fields")
+    override fun transformDeserialize(element: JsonElement): JsonElement {
+        val ok = element is JsonObject && element.keys.all { it in known } && runCatching { Wire.decodeFromJsonElement(Full.serializer(), element) }.isSuccess
+        return if (ok) element else JsonObject(mapOf("odd" to JsonPrimitive(true)))
+    }
+}
 
 @Serializable
 data class Live(
@@ -270,7 +307,21 @@ data class ChatPage(
     val live: Live? = null,
     val queue: List<Queued> = emptyList(),
     val background: List<Task> = emptyList(),
+    val memory: Memory? = null,
+    val todo: Todo? = null,
 )
+
+/** How full the chat's memory is, as the engine itself wrote it. */
+@Serializable
+data class Memory(val usedPct: Double = 0.0)
+
+/** The list the chat keeps of what it has to do. [more]: how many the PC did not send. */
+@Serializable
+data class Todo(val items: List<TodoItem> = emptyList(), val more: Int = 0)
+
+/** [state]: done, now, next */
+@Serializable
+data class TodoItem(val text: String = "", val state: String = "next")
 
 @Serializable
 data class MoreItems(
@@ -332,7 +383,7 @@ data class KeyEvent(val from: String, val to: String)
 data class ItemsEvent(val key: String, @Serializable(with = Items::class) val upsert: List<Item> = emptyList())
 
 @Serializable
-data class LiveEvent(val key: String, val live: Live? = null, val background: List<Task>? = null)
+data class LiveEvent(val key: String, val live: Live? = null, val background: List<Task>? = null, val memory: Memory? = null, val todo: Todo? = null)
 
 @Serializable
 data class QueueEvent(val key: String, val queue: List<Queued> = emptyList())

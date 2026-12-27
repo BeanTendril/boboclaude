@@ -1,11 +1,11 @@
 // A pretend PC for the Android app (Dec 26, 2026): the mobile gateway of docs/mobile-protocol.md with made-up chats, and ways to
 // misbehave. Pairing and proof are the PC's real server/auth.js, on a folder of its own in the temp directory.
 //   node mock-host.cjs [--port 7899] [--speed 1]     the contract on --port, the control on the port after it, both on 127.0.0.1
-// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|steer|locked|words | /stats | /reset
+// Control: POST /pair -> { code } | /confirm | /remove | /drop | /offline?on=1 | /deaf?on=1 | /next?do=lose|lose-long|uncertain|refuse|slow|ask|steer|locked|words|late-answer|lose-answer|drop-answer | /act?do=... (activity.cjs) | /stats | /reset
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth } = require('../../server/auth.js');
-const makeData = require('./data.cjs');
+const makeData = require('./data.cjs'); const makeActivity = require('./activity.cjs');
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 7899)); const SPEED = Number(arg('speed', 1));
@@ -13,7 +13,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-mock-'));
 const epoch = crypto.randomBytes(4).toString('hex');
 let auth = createAuth({ dataDir }); let db = makeData();
 let sends = new Map(); let runs = []; let queues = {}; let tickets = new Map(); let uploads = new Map(); let running = new Map(); let alias = new Map();
-let offline = false; let deaf = false; let next = new Set(); let refusedOrigin = 0; let calls = [];
+let offline = false; let deaf = false; let next = new Set(); let refusedOrigin = 0; let calls = []; let answered = []; let act;
 const conns = new Set();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / SPEED));
 const id = (p) => p + crypto.randomBytes(5).toString('hex');
@@ -24,12 +24,15 @@ const real = (key) => alias.get(key) || key;
 const chatOf = (key) => { const c = db.chats.find((x) => x.key === real(key)); if (!c) throw new No('not-found', 'No such chat'); return c; };
 const itemsOf = (key) => (db.items[key] ||= []);
 const page = (key, before) => { const all = itemsOf(key); const end = before == null ? all.length : Number(before); const from = Math.max(0, end - 40); return { items: all.slice(from, end), more: from > 0, before: from > 0 ? from : null }; };
-const chatPage = (c, p) => { p.open = c.key; return { chat: c, ...page(c.key), live: db.live[c.key] || null, queue: queues[c.key] || [], background: db.background[c.key] || [] }; };
+const chatPage = (c, p) => { p.open = c.key; return { chat: c, ...page(c.key), live: db.live[c.key] || null, queue: queues[c.key] || [], background: db.background[c.key] || [], ...more(c.key) }; };
+const more = (key) => ({ memory: db.memory?.[key] || null, todo: db.todo?.[key] || null });
 const ev = (ch, d, key) => { for (const c of conns) if (c.ready && (!key || c.open === key)) c.ws.send(JSON.stringify({ t: 'ev', ch, d })); };
 const touch = (c, more) => { Object.assign(c, more); ev('chats', { upsert: [c], removed: [] }); };
 const push = (key, item) => { const l = itemsOf(key); const i = l.findIndex((x) => x.id === item.id); if (i < 0) l.push(item); else l[i] = item; ev('items', { key, upsert: [item] }, key); };
-const live = (key, l) => { if (l) db.live[key] = l; else delete db.live[key]; ev('live', { key, live: l || null, background: db.background[key] || [] }, key); };
+const live = (key, l) => { if (l) db.live[key] = l; else delete db.live[key]; ev('live', { key, live: l || null, background: db.background[key] || [], ...more(key) }, key); };
 const queueEv = (key) => ev('queue', { key, queue: queues[key] || [] }, key);
+
+const freshActs = () => { act = makeActivity({ db, push, live, touch, id, ev, wait }); }; freshActs();
 
 async function run(c, m) { // one answer, streamed
   const slow = take('slow') ? 6 : 1; const asks = take('ask');
@@ -49,7 +52,8 @@ async function run(c, m) { // one answer, streamed
   const words = ('Here is the answer to "' + m.text.slice(0, 60) + '". It comes **word by word**, as it does from the PC, and it ends with `done`.\n\n```js\nconsole.log("done");\n```').split(/(?<= )/);
   l.phase = 'writing';
   for (const w of words) { if (me.stopped) break; l.text += w; live(c.key, l); await wait(60 * slow); }
-  for (const x of me.into || []) push(c.key, { id: id('u'), at: Date.now(), type: 'user', text: x.text, files: [], clientId: x.clientId });
+  const into = (queues[c.key] || []).filter((x) => x.into); if (into.length) { queues[c.key] = queues[c.key].filter((x) => !x.into); queueEv(c.key); }
+  for (const { m: x } of into) push(c.key, { id: id('u'), at: Date.now(), type: 'user', text: x.text, files: [], clientId: x.clientId });
   if (l.text) push(c.key, { id: id('a'), at: Date.now(), type: 'assistant', text: l.text });
   if (me.stopped) push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: 'Stopped' });
   running.delete(c.key); live(c.key, null); touch(c, { state: 'idle', updatedAt: Date.now(), unread: ![...conns].some((x) => x.open === c.key) });
@@ -57,7 +61,7 @@ async function run(c, m) { // one answer, streamed
 }
 function start(c, m) {
   if (!running.has(c.key)) { run(c, m); return { status: 'sent', key: c.key }; }
-  if (take('steer')) { (running.get(c.key).into ||= []).push(m); return { status: 'sent-in', key: c.key }; } // Claude reads it in this answer; until then nothing says so
+  if (take('steer')) { (queues[c.key] ||= []).push({ id: id('q'), text: m.text, at: Date.now(), by: 'phone', m, into: true }); queueEv(c.key); return { status: 'sent-in', key: c.key }; } // Claude reads it in this answer; until then it waits and can be taken back
   (queues[c.key] ||= []).push({ id: id('q'), text: m.text, at: Date.now(), by: 'phone', m }); queueEv(c.key); return { status: 'queued', key: c.key };
 }
 const filesOf = (a) => (a.attachments || []).map((x) => { const u = uploads.get(typeof x === 'string' ? x : x?.id); if (!u) throw new No('not-found', 'The upload is gone'); return { id: x.id || x, name: u.name, mime: u.mime, size: u.bytes.length, kind: u.mime.startsWith('image/') ? 'image' : 'other' }; });
@@ -70,7 +74,7 @@ const api = {
     const n = Math.min(a.limit || 100, 100); return { chats: all.slice(0, n), more: all.length > n };
   },
   'chat-open': (a, p) => { const c = chatOf(a.key); if (c.unread) touch(c, { unread: false }); return chatPage(c, p); },
-  'chat-more': async (a) => { await wait(300); return page(chatOf(a.key).key, a.before); },
+  'chat-more': async (a) => { if (!db.quick) await wait(300); return page(chatOf(a.key).key, a.before); },
   'chat-close': (a, p) => { p.open = null; return {}; },
   send: (a) => once(a, () => { const c = chatOf(a.key); return start(c, { clientId: a.clientId, text: a.text, files: filesOf(a) }); }),
   'chat-new': (a) => once(a, () => {
@@ -81,7 +85,12 @@ const api = {
   }),
   stop: (a) => { const c = chatOf(a.key); const r = running.get(c.key); if (r) { r.stopped = true; r.answered?.(); } delete db.background[c.key]; if (!r) { live(c.key, null); touch(c, { state: 'idle' }); } return {}; },
   unqueue: (a) => { const q = queues[real(a.key)] || []; const i = q.findIndex((x) => x.id === a.id); if (i >= 0) q.splice(i, 1); queueEv(real(a.key)); return { removed: i >= 0 }; },
-  answer: (a) => { const c = chatOf(a.key); const l = db.live[c.key]; if (!l?.ask || l.ask.id !== a.askId) return { ok: false }; const r = running.get(c.key); if (r) r.answered(); else { live(c.key, null); touch(c, { state: 'idle' }); push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: a.decision === 'allow' ? 'Allowed from the phone' : 'Not allowed' }); } return { ok: true }; },
+  answer: async (a) => {
+    const c = chatOf(a.key); const cut = () => { for (const x of conns) x.ws.terminate(); offline = true; setTimeout(() => { offline = false; }, 1500); return new Promise(() => {}); };
+    if (take('drop-answer')) return cut(); if (take('late-answer')) await wait(1200); const lost = take('lose-answer');
+    const l = db.live[c.key]; const ok = !!l?.ask && l.ask.id === a.askId; answered.push({ ...a, ok }); if (!ok) return { ok };
+    act.settle(c.key, a); const r = running.get(c.key); if (r) r.answered(); else { live(c.key, null); touch(c, { state: 'idle' }); push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: a.decision === 'allow' ? 'Allowed from the phone' : 'Not allowed' }); } return lost ? cut() : { ok };
+  },
   'set-chat': (a) => { locked(); const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
   'usage-refresh': () => { for (const x of db.accounts) if (x.signedIn) x.checkedAt = Date.now(); ev('accounts', { accounts: db.accounts }); return {}; },
   artifacts: () => ({ artifacts: [] }),
@@ -152,8 +161,9 @@ http.createServer((req, res) => { // the test's own hand, never part of the cont
     '/pair': () => auth.newPairing(), '/confirm': () => ({ confirmed: auth.pending().map((d) => { auth.confirm(d.id); return d.check; }) }), '/pending': () => auth.pending(),
     '/remove': () => ({ removed: auth.devices().map((d) => auth.remove(d.id)).length }), '/drop': () => { for (const c of conns) c.ws.terminate(); return {}; },
     '/offline': () => { offline = q.get('on') === '1'; if (offline) for (const c of conns) c.ws.terminate(); return { offline }; }, '/deaf': () => { deaf = q.get('on') === '1'; return { deaf }; }, '/next': () => { next.add(q.get('do')); return { next: [...next] }; },
-    '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, conns: conns.size, devices: auth.devices().length, calls }),
-    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; offline = false; deaf = false; for (const c of conns) c.ws.terminate(); return {}; },
+    '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, conns: conns.size, devices: auth.devices().length, calls, answered }),
+    '/act': () => act.act(q),
+    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; answered = []; freshActs(); offline = false; deaf = false; for (const c of conns) c.ws.terminate(); return {}; },
   }[u.pathname];
   if (!out || req.method !== 'POST') return json(res, 404, {}); json(res, 200, out());
 }).listen(PORT + 1, '127.0.0.1');

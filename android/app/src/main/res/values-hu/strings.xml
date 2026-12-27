@@ -128,7 +128,6 @@
     <string name="phase_thinking">Gondolkodik</string>
     <string name="phase_writing">Ír</string>
     <string name="phase_preparing">Lépést készít elő</string>
-    <string name="phase_tool">Dolgozik</string>
     <string name="phase_waiting">Rád vár</string>
 
     <string name="step_running">fut</string>
@@ -141,10 +140,8 @@
     <string name="plan_rejected">nincs jóváhagyva</string>
     <string name="question">Kérdés</string>
     <string name="question_skipped">nem kapott választ</string>
-    <string name="answer_on_pc">Erre a gépeden válaszolj.</string>
     <string name="allow">Engedélyezem</string>
     <string name="deny">Nem engedem</string>
-    <string name="may_it">Megteheti ezt?</string>
     <string name="background_work">A háttérben</string>
     <string name="file_missing">már nincs meg</string>
     <string name="visual_plain">Ábra</string>
@@ -169,7 +166,6 @@
     <string name="artifacts">Fájlok a csevegésekből</string>
     <string name="notice_offline">A géped most nem érhető el</string>
     <string name="notice_failed">Ez nem sikerült</string>
-    <string name="notice_answered">Erre már érkezett válasz</string>
     <string name="notice_too_big">Egy fájl nagyobb 25 MB-nál</string>
     <string name="notice_too_many">Egy üzenettel legfeljebb 10 fájl mehet</string>
     <string name="notice_unreadable">Egy fájlt nem sikerült beolvasni</string>

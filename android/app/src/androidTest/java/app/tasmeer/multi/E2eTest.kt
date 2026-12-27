@@ -129,7 +129,7 @@ class E2eTest {
 
     @Test fun b2_everyKindOfEntry() {
         fresh(); open("Every kind of entry in one chat")
-        for (text in listOf("Fix the flaky upload test", "test/upload.test.js", s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.from_chat, "Lint the repo"), s(R.string.switch_line, "work@example.com", "main@example.com"), s(R.string.switch_preferred),
+        for (text in listOf("Fix the flaky upload test", ui.activity.resources.getQuantityString(R.plurals.steps, 2, 2), s(R.string.plan), "Which runner should stay?", "node:test", s(R.string.from_chat, "Lint the repo"), s(R.string.switch_line, "work@example.com", "main@example.com"), s(R.string.switch_preferred),
             "200 times in a row", "report.txt", s(R.string.file_missing), "Test time", "Summary of the chat", "The network of the PC", s(R.string.unknown_item), s(R.string.background_work)))
             tag("messages").performScrollToNode(hasText(text, substring = true))
     }
@@ -214,12 +214,14 @@ class E2eTest {
         ctl("/next?do=steer"); send("Into it"); until("it has left") { repo.outbox.value.isEmpty() }; ui.waitForIdle()
         assertTrue("still running", repo.open.value?.live != null); assertEquals(0, mine("Into it"))
         ui.onNodeWithText("Into it").assertExists() // not read yet, and still to be seen
+        ui.onNodeWithText(s(R.string.take_back)).assertExists() // the PC says at once that it waits
         until("the end", 40_000) { repo.open.value?.live == null && mine("Into it") == 1 }; ui.waitForIdle()
         ui.onNodeWithText("Into it").assertExists() // once: two would throw
     }
 
     @Test fun e2_allowFromThePhone() {
         fresh(); open("Clean up the build folder"); see("rm -r build/old")
+        until("the card takes a press") { ui.onAllNodes(hasTestTag("allow") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         tag("allow").performClick(); see("Allowed from the phone")
     }
 

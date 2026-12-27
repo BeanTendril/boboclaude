@@ -12,6 +12,8 @@ data class OpenChat(
     val live: Live? = null,
     val queue: List<Queued> = emptyList(),
     val background: List<Task> = emptyList(),
+    val memory: Memory? = null,
+    val todo: Todo? = null,
     val loaded: Boolean = false,
     val loadingMore: Boolean = false,
     /** the PC does not know this chat (any more) */
@@ -39,25 +41,35 @@ object Merge {
     /** The page before the first one we have. */
     fun older(have: OpenChat, page: MoreItems): OpenChat {
         val known = have.items.mapTo(HashSet()) { it.id }
+        val now = page.items.associateBy { it.id }
         return have.copy(
-            items = page.items.distinctBy { it.id }.filter { it.id !in known } + have.items,
+            items = now.values.filter { it.id !in known } + have.items.map { now[it.id] ?: it },
             more = page.more && page.before != null,
             before = page.before,
             loadingMore = false,
         )
     }
 
-    fun page(key: String, page: ChatPage) = OpenChat(
+    /** The newest page. What the person had read further up before it ([have]) stays, so a short break does not take away what they are reading. */
+    fun page(key: String, page: ChatPage, have: OpenChat? = null) = OpenChat(
         key = key,
         chat = page.chat,
-        items = page.items.distinctBy { it.id },
+        items = (kept(key, page, have) + page.items).distinctBy { it.id },
         more = page.more,
         before = page.before,
         live = page.live,
         queue = page.queue,
         background = page.background,
+        memory = page.memory,
+        todo = page.todo,
         loaded = true,
     )
+
+    /** Only what stands before an entry both know. How a step in it went on nobody told meanwhile: its own page does when the person gets there. */
+    private fun kept(key: String, page: ChatPage, have: OpenChat?): List<Item> {
+        val from = if (have?.key != key || page.items.isEmpty()) 0 else have.items.indexOfFirst { it.id == page.items[0].id }
+        return if (from <= 0) emptyList() else have!!.items.subList(0, from).map { if (it is StepItem && it.state == "running") it.copy(state = "unknown") else it }
+    }
 
     fun chats(have: List<Chat>, event: ChatsEvent): List<Chat> {
         val gone = event.removed.toSet()

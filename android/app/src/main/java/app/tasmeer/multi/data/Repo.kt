@@ -37,7 +37,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Said once at the bottom of the screen. */
-enum class Notice { NoPreview, Offline, Failed, AlreadyAnswered, TooBig, TooMany, Unreadable, KeptOnPc }
+enum class Notice { NoPreview, Offline, Failed, TooBig, TooMany, Unreadable, KeptOnPc }
 
 /** Sent, and not yet in the chat the PC shows: keeps the bubble on the screen until then. A message sent into a running reply is read only after its step. */
 data class Echo(val key: String, val message: Outgoing, val known: Set<String>, val at: Long)
@@ -244,7 +244,7 @@ class Repo(private val context: Context) {
     private fun show(asked: String, page: ChatPage) {
         // the PC may answer an old "new:" key with the chat's real one: the event that told it can be lost with a connection
         if (page.chat.key != asked) renamed(KeyEvent(asked, page.chat.key))
-        _open.value = Merge.page(page.chat.key, page)
+        _open.value = Merge.page(page.chat.key, page, _open.value)
         settle()
     }
 
@@ -269,7 +269,7 @@ class Repo(private val context: Context) {
                 "chat-key" -> renamed(Wire.decodeFromJsonElement<KeyEvent>(d))
                 "items" -> { val e = Wire.decodeFromJsonElement<ItemsEvent>(d); mine(e.key) { it.copy(items = Merge.items(it.items, e.upsert, it.more)) }; settle() }
                 "reset" -> { val e = Wire.decodeFromJsonElement<ResetEvent>(d); if (_open.value?.key == e.key) scope.launch { load(e.key) } }
-                "live" -> { val e = Wire.decodeFromJsonElement<LiveEvent>(d); mine(e.key) { it.copy(live = e.live, background = e.background ?: it.background) } }
+                "live" -> { val e = Wire.decodeFromJsonElement<LiveEvent>(d); mine(e.key) { it.copy(live = e.live, background = e.background ?: it.background, memory = e.memory, todo = e.todo) } } // the PC sends both each time; null: there is none
                 "queue" -> { val e = Wire.decodeFromJsonElement<QueueEvent>(d); mine(e.key) { it.copy(queue = e.queue) } }
             }
         } catch (_: IllegalArgumentException) { /* one event this version cannot read; the next whole picture has it */ }
@@ -525,9 +525,10 @@ class Repo(private val context: Context) {
         val c = Wire.decodeFromJsonElement<Chat>(v?.get("chat") ?: return@act)
         handle("chats", Wire.encodeToJsonElement(ChatsEvent.serializer(), ChatsEvent(listOf(c))))
     }
-    fun answer(key: String, askId: String, allow: Boolean, answers: JsonObject?, message: String?) = act {
-        val v = ask("answer") { put("key", key); put("askId", askId); put("decision", if (allow) "allow" else "deny"); answers?.let { put("answers", it) }; message?.let { put("message", it) } } as? JsonObject
-        if ((v?.get("ok") as? JsonPrimitive)?.contentOrNull == "false") _notices.emit(Notice.AlreadyAnswered)
+    /** The answers to what Claude asks. The card itself says what became of one. */
+    val answers = Answers(scope) { a ->
+        val v = ask("answer") { put("key", a.key); put("askId", a.askId); put("decision", if (a.allow) "allow" else "deny"); a.answers?.let { put("answers", it) }; a.message?.let { put("message", it) } } as? JsonObject
+        (v?.get("ok") as? JsonPrimitive)?.contentOrNull == "true"
     }
     fun refreshUsage() = act { ask("usage-refresh") }
     suspend fun devices(): List<Device>? = withContext(thread) { runCatching { Wire.decodeFromJsonElement<DevicesReply>(ask("devices")).devices }.getOrNull() }

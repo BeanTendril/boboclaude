@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="doing_plain">Dolgozik</string>
+    <string name="doing_read">Fájl olvasása</string>
+    <string name="doing_edit">Fájl szerkesztése</string>
+    <string name="doing_search">Keresés</string>
+    <string name="doing_web">Keresés a weben</string>
+    <string name="doing_shell">Parancs fut</string>
+    <string name="doing_build">Build fut</string>
+    <string name="doing_test">Tesztek ellenőrzése</string>
+    <string name="doing_agent">Egy segéd dolgozik</string>
+    <string name="doing_browser">Böngészőt használ</string>
+    <string name="doing_file">Fájl megmutatása</string>
+    <string name="doing_approval">Jóváhagyásra vár</string>
+    <string name="doing_more">és még %1$d</string>
+
+    <string name="kind_read">Olvasás</string>
+    <string name="kind_edit">Szerkesztés</string>
+    <string name="kind_search">Keresés</string>
+    <string name="kind_web">Web</string>
+    <string name="kind_shell">Parancs</string>
+    <string name="kind_build">Build</string>
+    <string name="kind_test">Tesztek</string>
+    <string name="kind_agent">Segéd</string>
+    <string name="kind_browser">Böngésző</string>
+    <string name="kind_file">Fájl</string>
+    <string name="kind_other">Egyéb</string>
+    <plurals name="steps">
+        <item quantity="one">%1$d lépés</item>
+        <item quantity="other">%1$d lépés</item>
+    </plurals>
+    <string name="kind_count">%1$s %2$d</string>
+    <string name="count_running">%1$d fut</string>
+    <string name="count_error">%1$d nem sikerült</string>
+    <string name="count_interrupted">%1$d megszakadt</string>
+    <string name="count_unknown">%1$d ismeretlen véggel</string>
+    <string name="count_waiting">jóváhagyásra vár</string>
+
+    <string name="step_ok">kész</string>
+    <string name="step_unknown">nem tudni, mi lett vele</string>
+    <string name="step_waiting">jóváhagyásra vár</string>
+    <string name="open_it">Megnyitás</string>
+    <string name="fold_it">Összecsukás</string>
+    <string name="step_tool">Eszköz: %1$s</string>
+    <string name="step_code">Kilépési kód: %1$d</string>
+    <string name="step_from">Kezdete: %1$s</string>
+    <string name="step_until">Vége: %1$s</string>
+    <string name="step_output">Kimenet</string>
+    <string name="step_output_end">A kimenet vége</string>
+    <string name="step_output_none">Nem jött hozzá kimenet.</string>
+    <string name="step_output_later">A kimenet a végén érkezik meg.</string>
+
+    <string name="switch_why">Ok: %1$s</string>
+    <string name="switch_resent">Az üzeneted újra el lett küldve.</string>
+    <string name="switch_carried">Onnan folytatta, ahol abbamaradt.</string>
+    <string name="switch_waiting">Akkor folytatja, amikor a még dolgozó segédek végeztek.</string>
+    <string name="switch_not">A megszakadt lépés nem lett újraküldve.</string>
+
+    <string name="permission">Megteheti ezt?</string>
+    <string name="permission_tool">Ezzel: %1$s</string>
+    <string name="permission_command">A teljes parancs</string>
+    <string name="permission_what">Ezt szeretné tenni</string>
+    <string name="permission_empty">Részletek nélkül hívja meg.</string>
+    <string name="permission_file">Fájl</string>
+    <string name="permission_new">Új fájlt hoz létre.</string>
+    <string name="permission_changes">A fájl létezik, és módosul.</string>
+    <string name="permission_replaces">Ez a fájl már létezik, és teljesen lecserélődik.</string>
+    <string name="permission_big">Teljes képernyőn</string>
+    <string name="permission_old">Régebbi Tasmeer Multi küldte a gépedről. Lehet, hogy rövidítve van.</string>
+    <string name="permission_outside">Ez a csevegés mappáján kívül van.</string>
+    <string name="permission_hidden">A fájl régi tartalma nem látható.</string>
+    <string name="permission_read_on">Előbb nézd végig az egészet. Utána engedélyezheted.</string>
+    <string name="permission_cut">A géped nem küldte el az egészet, ezért csak ott engedélyezhető.</string>
+    <string name="permission_missing">További %1$d karakter csak a gépeden látható, ezért csak ott engedélyezhető.</string>
+    <string name="permission_why">Indoklás, ha nem engeded</string>
+    <string name="plan_ask">Jó ez a terv?</string>
+    <string name="plan_yes">Jóváhagyom</string>
+    <string name="plan_no">Tervezzen tovább</string>
+    <string name="plan_why">Mi változzon?</string>
+    <string name="own_words">Saját szavaiddal</string>
+    <string name="pick_one">Válassz egyet</string>
+    <string name="pick_many">Válassz egyet vagy többet</string>
+    <string name="question_send">Válasz küldése</string>
+    <string name="question_skip">Kihagyás</string>
+    <string name="answer_going">A válaszod küldése...</string>
+    <string name="answer_done">A válaszod megérkezett a gépre.</string>
+    <string name="answer_already">Erre már érkezett válasz.</string>
+    <string name="answer_lost">A válaszod nem ért célba. Próbáld újra.</string>
+    <string name="closed_elsewhere">A gépen vagy másik telefonon már kapott választ: %1$s</string>
+    <string name="closed_over">Már nem vár válaszra: %1$s</string>
+
+    <string name="task_running">fut, kezdete: %1$s</string>
+    <string name="task_ok">kész: %1$s</string>
+    <string name="task_error">nem sikerült: %1$s</string>
+    <string name="task_stopped">leállítva: %1$s</string>
+    <string name="task_unknown">nem tudni, mi lett vele</string>
+    <string name="tasks_more">Még %1$d mutatása</string>
+    <string name="tasks_less">Kevesebb mutatása</string>
+    <string name="todo">Teendők</string>
+    <string name="todo_count">%1$d / %2$d kész</string>
+    <string name="todo_done">kész</string>
+    <string name="todo_now">most</string>
+    <string name="todo_left">félbemaradt</string>
+    <string name="todo_next">ezután</string>
+    <string name="todo_rest">További %1$d csak a gépeden látható</string>
+    <string name="memory_full">A csevegés memóriája %1$d%%-ban megtelt</string>
+</resources>

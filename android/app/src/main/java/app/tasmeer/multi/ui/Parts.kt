@@ -269,7 +269,7 @@ fun LimitLine(l: Limit, modifier: Modifier = Modifier, wide: Boolean = false) {
 
 /** The time, once every half minute: for "3 min" and "resets at". */
 @Composable
-fun rememberNow() = remember { mutableLongStateOf(System.currentTimeMillis()) }.also { s -> LaunchedEffect(Unit) { while (true) { delay(30_000); s.longValue = System.currentTimeMillis() } } }
+fun rememberNow(every: Long = 30_000) = remember { mutableLongStateOf(System.currentTimeMillis()) }.also { s -> LaunchedEffect(Unit) { while (true) { delay(every); s.longValue = System.currentTimeMillis() } } }
 
 /** "14:05" today, "Sat 1:08" within a week, else the date. */
 fun moment(context: Context, at: Long, now: Long): String {
