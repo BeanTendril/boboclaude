@@ -156,7 +156,7 @@ A telefon azonnal lekapcsolódik, és csak új kóddal jöhet vissza. Tedd meg g
 
 ## Kikapcsolás
 
-- **Csak a telefonos elérés:** `.\tasmeer-host.ps1 off`, `.\tasmeer-host.ps1 stop`, `.\tasmeer-host.ps1 signin-off`. Az alkalmazás ezután úgy működik, mint régen.
+- **Csak a telefonos elérés:** `.\tasmeer-host.ps1 off`, `.\tasmeer-host.ps1 stop`, `.\tasmeer-host.ps1 signin-off`. Az alkalmazás ezután úgy működik, mint régen. Az adatmappából ehhez semmit nem kell törölni.
 - **Az út is:** töröld a továbbítást a routerben és a DNS-rekordot, majd rendszergazdai ablakban:
 
 ```powershell
@@ -165,6 +165,23 @@ Remove-NetFirewallRule -DisplayName 'Caddy 443 (Tasmeer Multi)'
 ```
 
 A `C:\Program Files\Caddy` és a `C:\ProgramData\Caddy` mappa ezután törölhető.
+
+## Mentés: a telefon fájljai az adatmappában
+
+Az `%APPDATA%\Tasmeer Multi` mappában vannak. Mentéskor az egész mappát másold, bezárt alkalmazás mellett, és tartsd bizalmasan: a telefonok kulcsai is benne vannak.
+
+| Fájl | Mi van benne |
+|---|---|
+| `mobile-host.json` | a telefonos mód beállítása |
+| `devices.json` | a párosított telefonok és a kulcsuk |
+| `mobile-ids.json` | ebből készül a fájlok és mappák azonosítója |
+| `mobile-sends.json` | mely üzenetek mentek már el, hogy egy se menjen kétszer |
+| `mobile-marks.json` | fiókváltások és hibák a chatekben |
+| `mobile-attached.jsonl` | mely üzenetekhez csatolt tényleg fájlt az alkalmazás |
+| `mobile-host.log` | napló; ez törölhető |
+
+- **A naplón kívül egyiket se töröld, se külön, se együtt.** A `mobile-attached.jsonl` nélkül a régi üzenetek csatolt fájljai eltűnnek a telefonról; ha a többi `mobile-` fájllal együtt törlöd, az alkalmazás a telefonról régebben beírt szöveget is valódi csatolmánynak veheti.
+- **Régi mentés visszaállítása után** nézd meg: `.\tasmeer-host.ps1 devices`. Az azóta eltávolított telefon is visszakerülhet; távolítsd el újra.
 
 ## Ha CGNAT mögött vagy
 
@@ -192,4 +209,5 @@ Haladj belülről kifelé: `.\check.ps1`, és az első `BAD` sort javítsd.
 | otthon nem megy, mobilneten igen | a router nem tudja a saját címét belülről; ez nem hiba. Otthon is mobilnettel, vagy helyi DNS-bejegyzéssel megy |
 | mobilneten nem megy, otthon igen | továbbítás, tűzfal (privát hálózat?) vagy CGNAT |
 | egyszer csak nem megy | alszik a PC, újraindult és nem jelentkeztél be, vagy változott a nyilvános címed |
+| egy fájl nem megy át | feltölteni legfeljebb 25 MB, letölteni legfeljebb 50 MB lehet |
 | a párosítás zárolva van | 5 rossz kód után 15 perc szünet arról a címről |
