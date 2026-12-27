@@ -39,7 +39,7 @@ fun Root(repo: Repo) {
         repo.notices.collect { n ->
             val text = when (n) {
                 Notice.NoPreview -> R.string.notice_no_preview; Notice.Offline -> R.string.notice_offline; Notice.Failed -> R.string.notice_failed
-                Notice.AlreadyAnswered -> R.string.notice_answered; Notice.TooBig -> R.string.notice_too_big; Notice.TooMany -> R.string.notice_too_many
+                Notice.TooBig -> R.string.notice_too_big; Notice.TooMany -> R.string.notice_too_many
                 Notice.Unreadable -> R.string.notice_unreadable; Notice.KeptOnPc -> R.string.notice_kept
             }
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()

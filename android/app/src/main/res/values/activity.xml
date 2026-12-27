@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="doing_plain">Working</string>
+    <string name="doing_read">Reading a file</string>
+    <string name="doing_edit">Editing a file</string>
+    <string name="doing_search">Searching</string>
+    <string name="doing_web">Looking on the web</string>
+    <string name="doing_shell">Running a command</string>
+    <string name="doing_build">Build running</string>
+    <string name="doing_test">Checking tests</string>
+    <string name="doing_agent">A helper is working</string>
+    <string name="doing_browser">Using the browser</string>
+    <string name="doing_file">Showing a file</string>
+    <string name="doing_approval">Waiting for approval</string>
+    <string name="doing_more">and %1$d more</string>
+
+    <string name="kind_read">Read</string>
+    <string name="kind_edit">Edit</string>
+    <string name="kind_search">Search</string>
+    <string name="kind_web">Web</string>
+    <string name="kind_shell">Command</string>
+    <string name="kind_build">Build</string>
+    <string name="kind_test">Tests</string>
+    <string name="kind_agent">Helper</string>
+    <string name="kind_browser">Browser</string>
+    <string name="kind_file">File</string>
+    <string name="kind_other">Other</string>
+    <plurals name="steps">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <string name="kind_count">%1$s %2$d</string>
+    <string name="count_running">%1$d running</string>
+    <string name="count_error">%1$d failed</string>
+    <string name="count_interrupted">%1$d interrupted</string>
+    <string name="count_unknown">%1$d with an unknown end</string>
+    <string name="count_waiting">waits for approval</string>
+
+    <string name="step_ok">done</string>
+    <string name="step_unknown">end not known</string>
+    <string name="step_waiting">waits for approval</string>
+    <string name="open_it">Open</string>
+    <string name="fold_it">Fold</string>
+    <string name="step_tool">Tool: %1$s</string>
+    <string name="step_code">Exit code: %1$d</string>
+    <string name="step_from">Started %1$s</string>
+    <string name="step_until">Ended %1$s</string>
+    <string name="step_output">Output</string>
+    <string name="step_output_end">Output, the last part</string>
+    <string name="step_output_none">No output came with it.</string>
+    <string name="step_output_later">The output comes when it ends.</string>
+
+    <string name="switch_why">Why: %1$s</string>
+    <string name="switch_resent">Your message was sent again.</string>
+    <string name="switch_carried">It carried on where it had stopped.</string>
+    <string name="switch_waiting">It goes on when the helpers still at work have ended.</string>
+    <string name="switch_not">The step that broke off was not sent again.</string>
+
+    <string name="permission">May it do this?</string>
+    <string name="permission_tool">With: %1$s</string>
+    <string name="permission_command">The whole command</string>
+    <string name="permission_what">What it wants to do</string>
+    <string name="permission_empty">It is called without any details.</string>
+    <string name="permission_file">File</string>
+    <string name="permission_new">It makes a new file.</string>
+    <string name="permission_replaces">The file exists and is changed.</string>
+    <string name="permission_outside">This is outside the folder of the chat.</string>
+    <string name="permission_hidden">The old content of this file is not shown.</string>
+    <string name="permission_read_on">Look through all of it first. Then you can allow it.</string>
+    <string name="permission_cut">Your PC did not send all of it, so it can only be allowed there.</string>
+    <string name="permission_missing">%1$d more characters are only on your PC, so it can only be allowed there.</string>
+    <string name="permission_why">Reason, if you do not allow it</string>
+    <string name="plan_ask">Is this plan good?</string>
+    <string name="plan_yes">Approve</string>
+    <string name="plan_no">Keep planning</string>
+    <string name="plan_why">What should change?</string>
+    <string name="own_words">In your own words</string>
+    <string name="pick_one">Choose one</string>
+    <string name="pick_many">Choose one or more</string>
+    <string name="question_send">Send the answer</string>
+    <string name="question_skip">Skip</string>
+    <string name="answer_going">Sending your answer...</string>
+    <string name="answer_done">Your answer is on the PC.</string>
+    <string name="answer_already">This was answered already.</string>
+    <string name="answer_lost">Your answer did not get through. Try again.</string>
+    <string name="closed_elsewhere">Answered on the PC or another phone: %1$s</string>
+    <string name="closed_over">No longer waits for an answer: %1$s</string>
+
+    <string name="task_running">running since %1$s</string>
+    <string name="task_ok">done %1$s</string>
+    <string name="task_error">failed %1$s</string>
+    <string name="task_stopped">stopped %1$s</string>
+    <string name="task_unknown">end not known</string>
+    <string name="tasks_more">Show %1$d more</string>
+    <string name="tasks_less">Show fewer</string>
+</resources>

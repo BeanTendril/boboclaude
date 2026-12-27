@@ -129,7 +129,6 @@
     <string name="phase_thinking">Thinking</string>
     <string name="phase_writing">Writing</string>
     <string name="phase_preparing">Preparing a step</string>
-    <string name="phase_tool">Working</string>
     <string name="phase_waiting">Waits for you</string>
 
     <string name="step_running">running</string>
@@ -142,10 +141,8 @@
     <string name="plan_rejected">not approved</string>
     <string name="question">Question</string>
     <string name="question_skipped">not answered</string>
-    <string name="answer_on_pc">Answer this on your PC.</string>
     <string name="allow">Allow</string>
     <string name="deny">Do not allow</string>
-    <string name="may_it">May it do this?</string>
     <string name="background_work">In the background</string>
     <string name="file_missing">not there any more</string>
     <string name="visual_plain">Drawing</string>
@@ -170,7 +167,6 @@
     <string name="artifacts">Files from your chats</string>
     <string name="notice_offline">Your PC cannot be reached now</string>
     <string name="notice_failed">That did not work</string>
-    <string name="notice_answered">This was answered already</string>
     <string name="notice_too_big">A file is larger than 25 MB</string>
     <string name="notice_too_many">At most 10 files go with one message</string>
     <string name="notice_unreadable">A file could not be read</string>

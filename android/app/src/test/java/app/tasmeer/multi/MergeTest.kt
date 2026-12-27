@@ -37,6 +37,20 @@ class MergeTest {
         assertTrue(next.more && !next.loadingMore)
     }
 
+    @Test fun `a new picture after a break keeps the older pages that were read`() {
+        val have = OpenChat("k", items = listOf(a("1", 10), StepItem("t:s", 15, state = "running"), a("2", 20), a("3", 30)), loaded = true)
+        val page = ChatPage(Chat("k"), listOf(a("2", 20, "new"), a("3", 30), a("4", 40)), more = true, before = JsonPrimitive(2))
+        val now = Merge.page("k", page, have)
+        assertEquals(listOf("1", "t:s", "2", "3", "4"), ids(now.items))
+        assertEquals("new", (now.items[2] as AssistantItem).text)
+        assertEquals("nobody told how it went on", "unknown", (now.items[1] as StepItem).state)
+        assertTrue(now.more)
+        val older = Merge.older(now, MoreItems(listOf(a("0", 5), a("1", 10), StepItem("t:s", 15, state = "ok")), more = false))
+        assertEquals(listOf("0", "1", "t:s", "2", "3", "4"), ids(older.items)); assertEquals("ok", (older.items[2] as StepItem).state)
+        assertEquals("nothing in common: only the page", listOf("9"), ids(Merge.page("k", ChatPage(Chat("k"), listOf(a("9", 90))), have).items))
+        assertEquals("another chat", listOf("2"), ids(Merge.page("k", ChatPage(Chat("k"), listOf(a("2", 20))), have.copy(key = "z")).items))
+    }
+
     @Test fun `live steps merge by id, and an ended step stays ended`() {
         val open = OpenChat(
             "k",

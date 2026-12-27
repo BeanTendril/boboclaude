@@ -29,7 +29,7 @@ folder: a phone takes an update only when it is signed with the same key. Withou
 
 | Package | What |
 |---|---|
-| `core/` | no Android in it, tested on the PC: the contract's data (`Model`), pairing and proof (`Proof`), the connection (`Link`), putting events together (`Merge`), sending once (`Outbox`) |
+| `core/` | no Android in it, tested on the PC: the contract's data (`Model`), pairing and proof (`Proof`), the connection (`Link`), putting events together (`Merge`), sending once (`Outbox`), answering once (`Answers`) |
 | `data/` | `Repo` owns everything the screens show, on one thread; `Net` is HTTPS and WSS; `Vault` closes the key with the Android Keystore; `Disk` is the app's few files |
 | `ui/` | the screens, `Theme` (the tokens of DESIGN.md), `Parts` (seat token, buttons, limits), `Markdown` |
 | `ui/items/ItemViews.kt` | **the registry:** which entry is drawn by what |
@@ -43,21 +43,21 @@ folder: a phone takes an update only when it is signed with the same key. Withou
 
 ## The seam: where steps, visuals and artifacts go
 
-Every kind of entry has a plain stand-in, so the app is whole without the two parts below. Replace the bodies; the signatures are what the chat calls. New files beside them are free to use.
+The activity part is built (next section). Visuals, artifacts and previews have plain stand-ins, so the app is whole without them. Replace the bodies; the signatures are what the chat calls. New files beside them are free to use.
 
 | File | Function | Called for |
 |---|---|---|
-| `ui/activity/Activity.kt` | `StepsEntry(steps, actions)` | steps that follow each other, those of the running answer included (merged by id already) |
-| | `PlanEntry(item, actions)`, `QuestionEntry(item, actions)` | a plan or question in the history |
+| `ui/activity/Steps.kt` | `StepRowView(row, folds, toggled)` | one line of a group of steps, from `stepRows()`; `StepsEntry(steps, actions)` in `Activity.kt` is the same outside of a chat's list |
+| `ui/activity/Activity.kt` | `PlanEntry(item, actions)`, `QuestionEntry(item, actions)`, `SwitchEntry(item)` | a plan, a question or an account switch in the history |
 | | `LiveEntry(live, account, actions)` | the line of the running answer; its words and steps are drawn above it |
-| | `AskEntry(ask, actions)` | the answer waits: permission, question or plan |
-| | `BackgroundEntry(tasks, actions)` | background work of the chat |
+| `ui/activity/Asks.kt` | `AskEntry(ask, actions)`, `ClosedEntry(closed, why)` | the answer waits: permission, question or plan; the line in place of a card that closed by itself |
+| `ui/activity/Activity.kt` | `BackgroundEntry(tasks, actions)` | background work of the chat |
 | `ui/visual/Visual.kt` | `VisualEntry(item, actions)` | a visual; `item.visual` is the `tmviz` JSON as it came, or null |
 | | `FilesEntry(item, actions)`, `FileRefs(files, actions)` | files a chat showed; files at a message of the person |
 | `ui/artifacts/Artifacts.kt` | `ArtifactsScreen(load, openChat, onBack)` | the screen of all artifacts. Set `ARTIFACTS_READY` to true and the chat list shows its button |
 | `preview/Preview.kt` | `Preview.show(context, ref, file)` | a tapped file, already in the app's cache; `false` says "cannot show this yet" |
 
-**What an entry may do** is `ItemActions` in `ui/items/ItemViews.kt`, and nothing else: `answer(askId, allow, answers, message)`, `file(ref)` (loads into the cache; throws `CallError` or
+**What an entry may do** is `ItemActions` in `ui/items/ItemViews.kt`, and nothing else: `answer(askId, allow, answers, message)` with `sent` (what became of the answers), `file(ref)` (loads into the cache; throws `CallError` or
 `NoAnswer`), `open(ref)`, `suggest(text)` (into the message box, never sent) and `stop()`.
 
 Good to know:
@@ -68,10 +68,24 @@ Good to know:
 - What the PC puts in: `docs/mobile-protocol.md`, section 4, and for visuals `docs/visuals.md` with its examples in `test/fixtures/tmviz/`. `item.visual` is the checked copy: titles
   and labels are always there, a time is milliseconds since 1970 in UTC. A file with `missing: true` cannot be opened; its name and summary still are to be shown.
 - A step's `state` is `running`, `ok`, `error`, `interrupted` or `unknown`; `unknown` means nobody can tell, so do not draw it as done. A question's is `open`, `answered`, `skipped` or `unknown`.
-- `AskEntry` for a question only says "Answer this on your PC" today. The way back is there already: `actions.answer(ask.id, true, answers)`.
 - Who owns what: steps, plans, questions, the live line, asks and background work are `ui/activity/`; visuals and files are `ui/visual/`, the artifact list `ui/artifacts/`, an opened file `preview/`.
   The two parts share only `ItemViews.kt`, the texts and the mock's data; neither needs a change in `core/` or `data/`.
+- `mock-host/activity.cjs` moves a chat on one event at a time, for tests: `POST /act?do=chats`, then `start`, `end`, `ask`, `pc-answers`, `task`, `stream` and the others there.
 - `mock-host/data.cjs` has a chat with one of each kind of entry, "Every kind of entry in one chat". Add your cases there.
+
+## Steps, cards and background work
+
+`ui/activity/Trail.kt` holds the rules without any drawing, tested on the PC in `ActivityTest`:
+
+- **A step is there once.** The live picture drops a step the moment it ends and the history brings it a little later: `Trail` keeps it in between, as it was. A plan, a question or a shown file is not
+  shown as a step too, and an open plan or question of the history is not shown beside its card.
+- **Groups.** Steps that follow each other are one group. It starts folded and opens or folds only by a tap; each of its lines is a line of the chat's list, so hundreds of them cost only what is in sight.
+- **States** differ by shape and by a word, not only by colour. `unknown` is a question mark, never "done".
+- **A permission** can be allowed only when all of it is on the phone (`Ask.whole`) and its beginning and its end were on the screen. `Ask.full` holds everything the tool is given; a PC that does not send it cuts the command at 200
+  characters without a word, so a `detail` of that length can be denied on the phone and allowed only on the PC. The same when `missing` counts something.
+- **A card that closes by itself** leaves a line. "Answered on the PC or another phone" only while the same reply still runs and this phone gave no answer; else "No longer waits for an answer".
+- **The place of what is read** (`Place`): while the person is further up, the list hangs on the lowest line in sight that does not grow. The words of an answer keep their line when they become an entry. After a break
+  the pages read before stay (`Merge.page`).
 
 ## Try it without a PC
 
@@ -95,6 +109,9 @@ The release is shrunk by R8, which the tests above do not see: `gradlew assemble
 Against the PC's real gateway: `node gateway.cjs [folder of a copy of this repository that has server/mobile]`, with the debug APK. It makes a PC up in the Temp folder with the fake Claude Code of the PC's own tests: no real chat or account is touched. It takes about four minutes.
 
 What was checked how, and what was not: [TESTED.md](TESTED.md).
+
+Two people or programs at once: `$env:TM_PHONE = 'tasmeer-test3:5588'` and `$env:TM_MOCK_PORT = '7911'` give the scripts a virtual device and a port of their own. Three of them run the tests in parts, side by side:
+`e2e.cjs a2 m0`, `e2e.cjs a2 m1` and `e2e.cjs a b c d e f g k z`. `--shots=dark,large` takes only these pictures.
 
 By hand: `node mock-host.cjs`, `adb -s emulator-5586 reverse tcp:7899 tcp:7899`, the address `http://127.0.0.1:7899` in the debug app, and a code from `curl -X POST http://127.0.0.1:7900/pair`;
 `/confirm` confirms it. The other switches are at the top of `mock-host.cjs`.

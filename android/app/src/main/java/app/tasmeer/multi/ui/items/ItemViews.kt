@@ -29,16 +29,21 @@ import app.tasmeer.multi.ui.*
 import app.tasmeer.multi.ui.activity.PlanEntry
 import app.tasmeer.multi.ui.activity.QuestionEntry
 import app.tasmeer.multi.ui.activity.StepsEntry
+import app.tasmeer.multi.ui.activity.SwitchEntry
 import app.tasmeer.multi.ui.visual.FileRefs
 import app.tasmeer.multi.ui.visual.FilesEntry
 import app.tasmeer.multi.ui.visual.VisualEntry
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
 /** What an entry may do. The entries get only this: none of them knows the network or the storage. */
 interface ItemActions {
     /** The answer to an [Ask]. [answers] is what the person picked, for a question. */
     fun answer(askId: String, allow: Boolean, answers: JsonObject? = null, message: String? = null)
+    /** What became of the answers given on this phone, by the ask's id. */
+    val sent: StateFlow<Map<String, Answers.State>> get() = NOTHING_SENT
     /** Loads one file of this chat into the app's cache. Throws CallError or NoAnswer. */
     suspend fun file(ref: FileRef): File
     /** The person tapped a file. */
@@ -47,6 +52,8 @@ interface ItemActions {
     fun suggest(text: String)
     fun stop()
 }
+
+private val NOTHING_SENT = MutableStateFlow(emptyMap<String, Answers.State>())
 
 /**
  * The one place that says how each kind of entry looks. `when` is the registry: a new [Item] type does not compile until it has
@@ -62,10 +69,7 @@ fun ItemView(item: Item, actions: ItemActions) {
         is QuestionItem -> QuestionEntry(item, actions)
         is FilesItem -> FilesEntry(item, actions)
         is VisualItem -> VisualEntry(item, actions)
-        is SwitchItem -> Line(
-            stringResource(R.string.switch_line, item.from, item.to) +
-                when (item.why) { "limit" -> ": " + stringResource(R.string.switch_limit); "low" -> ": " + stringResource(R.string.switch_low); "preferred" -> ": " + stringResource(R.string.switch_preferred); else -> "" },
-        )
+        is SwitchItem -> SwitchEntry(item)
         is NoteItem -> Line(item.text)
         is ErrorItem -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.alert, null, Modifier.size(18.dp), tint = tm.err)

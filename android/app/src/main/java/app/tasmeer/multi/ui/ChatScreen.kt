@@ -26,11 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -54,7 +56,12 @@ import app.tasmeer.multi.preview.Preview
 import app.tasmeer.multi.ui.activity.AskEntry
 import app.tasmeer.multi.ui.activity.BackgroundEntry
 import app.tasmeer.multi.ui.activity.LiveEntry
-import app.tasmeer.multi.ui.activity.StepsEntry
+import app.tasmeer.multi.ui.activity.ClosedEntry
+import app.tasmeer.multi.ui.activity.Folds
+import app.tasmeer.multi.ui.activity.Place
+import app.tasmeer.multi.ui.activity.StepRowView
+import app.tasmeer.multi.ui.activity.Trail
+import app.tasmeer.multi.ui.activity.stepRows
 import app.tasmeer.multi.ui.items.ItemActions
 import app.tasmeer.multi.ui.items.ItemView
 import app.tasmeer.multi.ui.items.UserBubble
@@ -94,7 +101,8 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
 
     val actions = remember(repo, key) {
         object : ItemActions {
-            override fun answer(askId: String, allow: Boolean, answers: JsonObject?, message: String?) { repo.answer(key, askId, allow, answers, message) }
+            override fun answer(askId: String, allow: Boolean, answers: JsonObject?, message: String?) { repo.answers.give(Answer(key, askId, allow, answers, message)) }
+            override val sent = repo.answers.all
             override suspend fun file(ref: FileRef) = repo.file(key, ref)
             override fun open(ref: FileRef) {
                 scope.launch {
@@ -117,11 +125,17 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
         LinkStrip(link, repo::retry)
 
         val cache = remember { MarkdownCache() }
-        val lines = remember(open, mine, echoes, accounts, actions) { if (open == null) emptyList() else lines(open, mine, echoes.filter { it.key == key }, accounts, actions, repo, cache) }
+        val trail = remember(key) { Trail() }
+        val place = remember(key) { Place() }
+        val folds = rememberSaveable(key, saver = Folds.Saver) { Folds() }
+        val answered by repo.answers.all.collectAsStateWithLifecycle()
+        val lines = remember(open, mine, echoes, accounts, actions, folds.groups, folds.steps, answered) { if (open == null) emptyList() else lines(open, mine, echoes.filter { it.key == key }, accounts, actions, repo, cache, trail, folds, place, answered) }
         val state = rememberLazyListState()
+        val shownLines = remember(lines) { lines.map { it.key } }
+        SideEffect { place.hold(state, shownLines, first = 1) } // the "end" line stands before them
         val atEnd by remember { derivedStateOf { state.firstVisibleItemIndex == 0 } }
 
-        LaunchedEffect(state, open?.more, open?.loadingMore) {
+        LaunchedEffect(state, open?.more, open?.loadingMore, open?.before) { // `before` too: a page that comes within one frame leaves loadingMore as it was
             if (open?.more == true && !open.loadingMore) snapshotFlow { state.layoutInfo.run { (visibleItemsInfo.lastOrNull()?.index ?: 0) >= totalItemsCount - 8 } }.collect { if (it) repo.older() }
         }
         // what the person just sent is always in sight
@@ -162,27 +176,35 @@ fun ChatScreen(repo: Repo, onBack: () -> Unit) {
 private fun Empty(text: Int) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(text), color = tm.fg3, style = Type.control) }
 
 /** The whole chat from the newest line up: what waits to go out, the running answer, then the entries. */
-private fun lines(open: OpenChat, mine: List<Outgoing>, echoes: List<Echo>, accounts: List<Account>, actions: ItemActions, repo: Repo, cache: MarkdownCache): List<Line> {
+private fun lines(open: OpenChat, mine: List<Outgoing>, echoes: List<Echo>, accounts: List<Account>, actions: ItemActions, repo: Repo, cache: MarkdownCache, trail: Trail, folds: Folds, place: Place, sent: Map<String, Answers.State>): List<Line> {
     val out = ArrayList<Line>()
     fun answer(id: String, text: String) = cache.get(text).forEachIndexed { i, n -> out += Line("$id:$i", "md") { MarkdownBlock(n) } }
 
-    val shown = Merge.shown(open)
+    val now = trail.next(open)
+    val shown = now.items
+    val closed = now.closed.mapNotNull { c -> c.why(sent)?.let { c to it } }.toMutableList()
+    // the line about a card that closed by itself stands after what was the last entry then, or after the steps that one belongs to
+    fun told(which: (String?) -> Boolean) = closed.removeAll { (c, why) -> which(c.after).also { if (it) out += Line("c:" + c.ask.id, "closed") { ClosedEntry(c, why) } } }
+    told { it == null }
     var i = 0
     while (i < shown.size) {
         val item = shown[i]
-        if (item is StepItem) { // steps that follow each other are one entry
+        if (item is StepItem) { // steps that follow each other are one group, and each of its lines is one of the list's
             val from = i
             while (i < shown.size && shown[i] is StepItem) i++
             val steps = shown.subList(from, i).map { it as StepItem }
-            out += Line("i:" + item.id, "steps") { StepsEntry(steps, actions) }
+            for (row in stepRows(steps, folds)) out += Line(row.key, row::class.java.name) { StepRowView(row, folds) { place.tapped = it } }
+            told { id -> steps.any { it.id == id } }
             continue
         }
-        if (item is AssistantItem) { answer("i:" + item.id, item.text); out += Line("m:" + item.id, "foot") { Foot(item) } }
+        if (item is AssistantItem) { answer(now.textKey(item), item.text); out += Line("m:" + item.id, "foot") { Foot(item) } }
         else out += Line("i:" + item.id, item::class.java.name) { ItemView(item, actions) }
+        told { it == item.id }
         i++
     }
+    told { true } // that entry is not there any more
     for (e in echoes) if (open.queue.none { it.text.trim() == e.message.text.trim() }) out += Line("e:" + e.message.clientId, "user") { UserBubble(e.message.text, e.at) { Names(e.message.files) } }
-    answer("live", Merge.liveText(open))
+    answer(now.liveKey, Merge.liveText(open))
     open.live?.let { l ->
         out += Line("live", "live") { LiveEntry(l, accounts.find { it.id == l.accountId }, actions) }
         l.ask?.let { ask -> out += Line("ask:" + ask.id, "ask") { AskEntry(ask, actions) } }

@@ -1,26 +1,27 @@
 # What was checked, how, and what was not
 
-Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scripts and these pages changed), merged with the finished PC side (`c7aeda5`).
+Dec 27, 2026, on the app's code of commit `40fa32f`, merged with the finished PC side (`c7aeda5`). Steps, cards and background work came after it on the same day: the rows marked **new**, the unit tests, the mock tests
+(old and new ones), R8 and the pictures were run on that newer code. The rows "real PC side" and "by hand" were not run again.
 
-**No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400, `tasmeer-test2`.
+**No real phone has been used.** Everything on "a phone" below is a virtual device: Android 16 (API 36), 1080 x 2400.
 
-- **Unit**: `gradlew testDebugUnitTest`, 33 tests on the PC, no Android.
-- **Mock**: `mock-host/e2e.cjs`, 27 tests in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
+- **Unit**: `gradlew testDebugUnitTest`, 63 tests on the PC, no Android.
+- **Mock**: `mock-host/e2e.cjs`, 47 tests (20 of them `m...`, new) in the debug app on the virtual device against the pretend PC. The names in brackets are the tests.
 - **Real PC side**: `mock-host/gateway.cjs`, 18 steps by tapping and reading the screen, against `server/mobile` of this repository with a real hub, a fake Claude Code and made-up chats.
 - **By hand**: a command or a look, no test that stays.
 
 | What | How | Result |
 |---|---|---|
-| Build with the one documented command, from `clean` | by hand | passes; 33 unit tests, lint 0 errors and 27 warnings |
+| Build with the one documented command | by hand; from `clean` only on the older code | passes; 63 unit tests, lint 0 errors and 35 warnings |
 | Signed release APK: signature, install, start | by hand | v2 signature, `CN=Tasmeer Multi`, certificate `e98d68ac...6461`; installs, starts, no crash |
-| The build shrunk by R8 works | `smoke.cjs`, mock | 4 of 4: pairs, lists, sends once, nothing of the chat in the log. It is the debug app shrunk the same way: the release itself refuses the mock's plain HTTP |
+| The build shrunk by R8 works | `smoke.cjs`, mock | 5 of 5: pairs, lists, sends once, reads a permission whole and answers it once, nothing of the chat in the log. It is the debug app shrunk the same way: the release itself refuses the mock's plain HTTP |
 | Proof and the six digits as the PC makes them | unit, mock, real PC side | passes, with values made by `server/auth.js` |
 | Wrong address, wrong code | mock (a1) | said in words |
 | Pair, compare, confirm on the PC | mock (a2), real PC side | passes |
 | The key is not readable in the app's files | mock (a2) | passes |
 | Release refuses plain HTTP and a self-made certificate | by hand on Dec 26, on `791ddda`; this code has not changed since | refused, no request got through |
 | Chat list, search inside chats | mock (b1); the list also real PC side | passes |
-| Open a chat, every kind of entry | mock (b2) | passes; steps, visuals and files are plain stand-ins |
+| Open a chat, every kind of entry | mock (b2) | passes; visuals and files are plain stand-ins |
 | Older messages while scrolling up | mock (b3) | 130 of 130, none twice |
 | A long chat opens at its end | real PC side | passes |
 | Send, the answer word by word | mock (c1) | passes. On the real PC side the fake Claude answers at once, so there only the running step and the finished answer were seen |
@@ -35,7 +36,18 @@ Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scr
 | Waiting message, take back | mock (e1), real PC side | passes, but see "Open" 1 |
 | Message sent into a running answer | mock (e1), real PC side | stays on the screen until Claude has read it |
 | Permission allowed from the phone | mock (e2), real PC side | passes |
-| Question from Claude | real PC side | shown; answering it on the phone is not built yet, it says to answer on the PC |
+| **new** Steps in groups that fold, one tap to detail, output and exit code; every state with its own sign and word | mock (m01, m02), unit, pictures | passes |
+| **new** The line at the answer says what goes on, by the kind of step; "Working" when nothing exact is known | mock (m03), unit | passes, English and Hungarian |
+| **new** A step from its beginning to its place in the history, also over a break | mock (m04), unit | there once, in one place |
+| **new** Permission: allowed, denied with a reason, a long command read to its end, a cut one refused | mock (m05-m07), unit | passes |
+| **new** Held sideways the command has to come into sight before "Allow" works | mock (m20) | passes; before the fix it could be allowed unseen |
+| **new** Question with one or several choices or own words; plan approved or sent back | mock (m08, m09), unit | passes |
+| **new** Answered on the PC meanwhile; a double tap; an answer that got lost | mock (m10-m12), unit | closes and says so; answered once; can be given again |
+| **new** Background work and the reply after it, also over a break | mock (m13) | passes |
+| **new** Account switch: from, to, why, what became of the broken-off step | mock (m14), pictures | passes |
+| **new** 600 steps, an answer coming in five times a second while reading further up | mock (m15-m18) | what is read moves by at most 1 px; no measurement of dropped frames |
+| **new** Older pages that come at once fill the screen | mock (m19) | passes. It also passed before the change made for it, so the fault it is meant for was never seen |
+| Question from Claude | real PC side | shown; answering it there was not tried since the cards came |
 | Attachment | mock (g1, 300 kB byte for byte), real PC side (through Android's file picker) | arrives whole |
 | Account and model of a chat | mock (e3) | passes |
 | New chat: folder, account, model | mock (f1), real PC side | starts in that folder, on that account and model |
@@ -43,10 +55,11 @@ Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scr
 | Switch line, also `preferred` | mock (b2) | passes |
 | 5-hour and weekly limits with reset | real PC side, pictures | passes |
 | Device removed on the PC; Forget this PC | mock (z1, z2); removal also real PC side | the phone is out at once, everything of the PC is deleted from it |
-| Light, dark, 200% text, Hungarian, landscape | 50 pictures; the changed screens looked at today, all of them on Dec 26 | no cut or overlapping text seen |
+| Light, dark, 200% text, Hungarian, landscape | pictures; all 80 of steps and cards looked at, the other screens on Dec 26 | no cut or overlapping text seen |
 
 ## Not checked
 
+- **Steps, cards and background work against the real PC side.** They ran only against the mock host.
 - **A real phone**, and any Android version but 16. The app says it runs from Android 9 (API 28) on.
 - **A working connection over HTTPS and WSS.** Every connection that worked was plain HTTP to 127.0.0.1 in the debug app. HTTPS was only seen refusing.
 - Mobile data, a change from Wi-Fi to mobile data, and the battery's sleep.
@@ -62,4 +75,6 @@ Dec 27, 2026, on the app's code of commit `40fa32f` (after it only the check scr
    chat is opened again. The PC side has to send the event; the app is ready for it.
 2. On Android 16 the keyboard sometimes keeps the Back key after it has closed (`Back callback invoked on a hidden IME` in the log; seen 3 times, only in long runs). It is the system's fault and Back then does nothing
    in a sheet. Every sheet has a Close button because of it.
-3. Steps, plans, questions, visuals, artifacts and previews are stand-ins, see the seam in [README.md](README.md).
+3. The PC side of this branch cuts what a permission shows at 200 characters. The app cannot show the rest, so such a command can only be allowed on the PC. The PC side that sends everything (`full`, `missing`) is built
+   on another branch; the app reads it already.
+4. Visuals, artifacts and previews are stand-ins, see the seam in [README.md](README.md).
