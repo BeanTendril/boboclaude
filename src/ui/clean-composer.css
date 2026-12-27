@@ -51,7 +51,8 @@
 .low-chip:hover { filter: brightness(1.12); }
 
 /* ---------- the popover: one, above the box, 12 px radius, --raise, a hairline, --float ---------- */
-#who-pop.pop { position: absolute; right: 0; left: auto; bottom: calc(100% + 8px); z-index: 50; width: 340px; max-width: 100%; max-height: min(600px, calc(100vh - 190px)); padding: 6px; gap: 0; border-color: var(--line-2); border-radius: var(--r-pop); }
+/* opens from the button row, over the box: a box full of text would push it off the top of the window (Dec 27, 2026) */
+#who-pop.pop { position: absolute; right: 0; left: auto; bottom: 46px; z-index: 50; width: 340px; max-width: 100%; max-height: min(600px, calc(100vh - 190px)); padding: 6px; gap: 0; border-color: var(--line-2); border-radius: var(--r-pop); }
 .who-lists { display: flex; flex-direction: column; flex: none; }
 .who-sec { display: flex; flex-direction: column; gap: 1px; flex: none; }
 .who-sec + .who-sec, .who-lists + .who-sec, .who-lists > .who-foot, .who-lists > .who-sec + .who-sec { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
