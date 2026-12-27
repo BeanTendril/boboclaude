@@ -105,6 +105,13 @@ function onUser(text) {
       out({ type: 'assistant', session_id: SID, parent_tool_use_id: null, message: { role: 'assistant', model: 'fake', content: [{ type: 'tool_use', id: 'toolu_lim', name: 'Bash', input: { command: 'echo half' } }] } });
       out({ type: 'user', session_id: SID, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_lim', content: 'half' }] } });
     }
+    if (process.env.TM_FAKE_FIVE_HOUR_STOP) {
+      const words = "You've hit your 5-hour limit · resets 2am (Europe/Budapest)";
+      out({ type: 'assistant', session_id: SID, parent_tool_use_id: null, error: 'rate_limit', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: words }] } });
+      keep('assistant', { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: words }] });
+      result(words);
+      return;
+    }
     // TM_FAKE_LIMIT_DELAY_MS: the limit comes that long after the step (time for something to change meanwhile)
     setTimeout(() => result("You've hit your limit · resets 4pm (Asia/Karachi)", true), Number(process.env.TM_FAKE_LIMIT_DELAY_MS) || 0); return;
   }

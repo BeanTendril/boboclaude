@@ -121,7 +121,16 @@ function createProjHub(d) {
     for (const p of all) {
       const n = rules.next(p, { freeMb, busyPc });
       for (const t of p.tasks) { const w = n.why[t.id] || ''; if (w !== (why.get(t.id) || '')) { if (w) why.set(t.id, w); else why.delete(t.id); push(); } }
-      for (const t of n.start) { if (t.where !== 'cloud') { freeMb -= rules.NEED_MB; busyPc += 1; } patch(p, t, { state: 'working', first: false }); const g = begin(t); g.work = Promise.resolve().then(() => launch(p, t, g)).catch((e) => (mine(t, g) ? fail(p, t, 'It could not start: ' + (e && e.message || e)) : null)); jobs.push(g.work); } // (a moment later, so that whoever asked can say that they wait for the answer)
+      for (const t of n.start) {
+        const account = (t.accountId && d.account(t.accountId)) || d.lead(p.leadKey)?.acct;
+        const route = d.claudeRoute?.(account);
+        if (route && !route.account) { why.set(t.id, 'Waiting for the only enabled Claude account to have usage available.'); push(); continue; }
+        if (t.where !== 'cloud') { freeMb -= rules.NEED_MB; busyPc += 1; }
+        patch(p, t, { state: 'working', first: false });
+        const g = begin(t);
+        g.work = Promise.resolve().then(() => launch(p, t, g)).catch((e) => (mine(t, g) ? fail(p, t, 'It could not start: ' + (e && e.message || e)) : null));
+        jobs.push(g.work);
+      }
     }
     return Promise.all(jobs);
   }
@@ -132,7 +141,11 @@ function createProjHub(d) {
   }
   async function launchHere(p, t, g) {
     const lead = d.lead(p.leadKey); if (!lead) return fail(p, t, 'The lead chat of the project is gone, so nothing says how this worker should run. Right-click another Claude chat and choose to lead this project with it.');
-    const acct = (t.accountId && d.account(t.accountId)) || d.roomy(lead.acct); let cwd = t.copy ? t.copy.path : p.folder;
+    const picked = (t.accountId && d.account(t.accountId)) || d.roomy(lead.acct);
+    const route = d.claudeRoute?.(picked);
+    const acct = route ? route.account : picked;
+    if (!acct) return fail(p, t, 'The only enabled Claude account is waiting for its usage reset.');
+    let cwd = t.copy ? t.copy.path : p.folder;
     if (!t.copy && t.own && d.isRepo(p.folder)) {
       step.set(t.id, 'Makes a copy of the project of its own'); push(); const made = await (copies = copies.catch(() => {}).then(() => (g.stopped ? { error: 'It was stopped.' } : d.prepareCopy(p.folder, t.title)))); // one after the other: git locks the project meanwhile
       if (!made.error) { patch(p, t, { copy: { path: made.path, branch: made.branch } }); cwd = made.path; } if (!mine(t, g)) return { error: 'It was stopped.' }; if (made.error) return fail(p, t, made.error); // (a copy that came after a stop is kept for when it goes on)
@@ -149,7 +162,12 @@ function createProjHub(d) {
     if (g ? g.entry !== entry : (dropped.has(entry) && w.t.key) || (w.t.keys || []).includes(key)) return;
     if (g) g.key = key; patch(w.p, w.t, { key, teleport: false, moving: '', ...(g && g.took && g.took === w.t.say ? { say: null } : {}) });
   }
-  const cloudAccount = (p, t) => { const own = t.accountId && d.account(t.accountId); const lead = d.lead(p.leadKey); return [own, lead && lead.acct, d.account('claude')].find((a) => a && a.engine === 'claude' && !a.byok) || null; };
+  const cloudAccount = (p, t) => {
+    const own = t.accountId && d.account(t.accountId); const lead = d.lead(p.leadKey);
+    const picked = [own, lead && lead.acct, d.account('claude')].find((a) => a && a.engine === 'claude' && !a.byok) || null;
+    const route = d.claudeRoute?.(picked);
+    return route ? route.account : picked;
+  };
   const yes = async (message, detail, ok) => (await d.dialog({ type: 'question', buttons: ['No', ok], defaultId: 0, cancelId: 0, noLink: true, message, detail })) === 1;
   function askUser(kind, x) { // what Claude Code asks before a cloud session: only the user answers it
     const name = path.basename((x && x.folder) || '') || 'this project';

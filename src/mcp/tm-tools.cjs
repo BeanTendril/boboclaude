@@ -23,7 +23,9 @@ const ENGINE = String(process.env.TM_ENGINE || 'claude'); // Codex gets a screen
 
 const TOOLS = [{
   name: 'send_user_file',
-  description: 'Show files to the user in the Tasmeer Multi window: images and PDFs preview inline, other files appear as cards they can open or show in their folder. Use this whenever you would use SendUserFile (that tool only exists in the Claude app, not here). Pass absolute paths of files that already exist.',
+  description: 'Show files to the user in the Tasmeer Multi window: images and PDFs preview inline, other files appear as cards they can open or show in their folder. Use this whenever you would use SendUserFile (that tool only exists in the Claude app, not here). Pass absolute paths of files that already exist.'
+    // Dec 27, 2026: charts on the phone (docs/visuals.md; checked by src/mobile/visual.js)
+    + ' A file named <name>.tmviz.json is drawn as an interactive chart in the user\'s phone app (a plain file card in the window). It is data only: {"tmviz":1,"title":"...","summary":"what it shows, 1-2 sentences, required","chart":{"type":"bar|line|area|scatter|pie","x":{"label":"Day","type":"category|number|time"},"y":{"label":"Time","unit":"s"},"series":[{"name":"CI","points":[{"x":"Mon","y":41,"note":"optional","tags":{"os":"linux"}}]}]},"controls":[{"type":"filter","tag":"os","label":"System"},{"type":"range","axis":"y","label":"Time"}],"ask":"Why is {series} at {x} {y}?"}, or instead of "chart" (and without controls): "flow":{"direction":"TB|LR","nodes":[{"id":"a","label":"Start","shape":"box|round|diamond"}],"edges":[{"from":"a","to":"b","label":"yes"}]}. y is a number, a time x is an ISO date, texts are at most 300 characters.',
   inputSchema: {
     type: 'object',
     properties: {
