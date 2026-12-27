@@ -1,0 +1,85 @@
+# The way in from the internet for the phone app of Tasmeer Multi (Dec 27, 2026; docs/android-host.md, docs/mobile-protocol.md section 2).
+# Change ONE thing: the name tasmeer.example.com. It must be the same as "publicHost" in mobile-host.json.
+# Only https://<name>/m/... goes on to the app on this PC; everything else ends here with 404.
+
+# One log line without secrets. A ticket for a file or an upload stands in the address, so what follows it is cut off; headers are left out whole.
+(no-secrets) {
+	format filter {
+		request>uri regexp "(?i)((?:file|upload)/|\?).*" "${1}-"
+		request>headers delete
+		resp_headers delete
+	}
+}
+
+{
+	# No control port: any program on this PC could change the proxy through it. After a change here: Restart-Service caddy
+	admin off
+	persist_config off
+	# Certificates and their keys. An absolute path, because as a Windows service Caddy runs as somebody else
+	storage file_system "C:/ProgramData/Caddy/data"
+	# With this and disable_http_challenge below port 80 is not needed: the certificate comes over 443 too
+	auto_https disable_redirects
+	servers {
+		# No HTTP/3, so TCP 443 is the only port
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+	# Caddy's own messages. A failed request stands here too, with its address
+	log default {
+		output file "C:/ProgramData/Caddy/logs/caddy.log" {
+			roll_size 5MiB
+			roll_keep 4
+		}
+		import no-secrets
+	}
+}
+
+tasmeer.example.com {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+
+	log {
+		output file "C:/ProgramData/Caddy/logs/access.log" {
+			roll_size 5MiB
+			roll_keep 4
+			roll_keep_for 720h
+		}
+		import no-secrets
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	handle /m/* {
+		# The app takes files up to 25 MiB; everything else it takes is a few KB
+		@upload path /m/upload/*
+		request_body @upload {
+			max_size 26MiB
+		}
+		@small not path /m/upload/*
+		request_body @small {
+			max_size 16KB
+		}
+		# Caddy puts the caller's address into X-Forwarded-For itself and throws away what the caller wrote there. The app counts wrong
+		# codes by it, so never add trusted_proxies here
+		reverse_proxy 127.0.0.1:7879
+	}
+
+	handle {
+		respond 404
+	}
+}
+
+# A right name in the handshake and another one in the request
+:443 {
+	respond 404
+}
