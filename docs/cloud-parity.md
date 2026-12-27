@@ -108,3 +108,20 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | T13 | A code review as a list | Findings by file; go through them, repair one or all | Yes: easier than a long answer | missing | missing: findings come as text (`src/review.js` holds your own comments) | A M, D M | D |
 | T14 | Go back to an earlier message, or start a second chat from it | The chat turns back, and the files too if you want | Yes | missing; needs new calls | there (`src/rewind.js`, `src/checkpoints.js`, `src/fork.js`) | A M | R, W |
 
+### Plans, questions, approvals
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| Q1 | Answer a question it asks | Choices to press, several at once if allowed, or your own words | Yes: until then it stands still | planned: today it is shown and answered on the PC (`ui/activity/Activity.kt`); the contract can carry the answer | there (`src/app.js`, `buildQuestions`) | A S | D, M |
+| Q2 | Agree to a plan, or say what to change | The plan as a document, two buttons, a line for your words | Yes | planned: today yes or no, without words | there (`src/app.js`, `buildChoice`) | A S | Q |
+| Q3 | Change the plan's text, or comment on one line of it | You write in the plan before you agree | Yes, for long plans | missing | missing (`src/app.js`, `buildChoice`) | A M, D M | Q |
+| Q4 | See the whole command before you allow it | The full text, scrolling if it is long | Yes: you cannot agree to what you cannot see | partly: gets the same shortened text from the PC | partly: **cut after 200 characters with no sign of it** (`src/engine.js`, `toolDetail`; `src/app.js`, `buildChoice`) | A S, D S | D, Q |
+| Q5 | See the change before you allow an edit | The old and new lines, then yes or no | Yes: same reason | missing: only the file's name | missing: only the file's path (`src/engine.js`, `toolDetail`) | A M, D M | D, Q |
+| Q6 | Say no, and why | A line for what to do instead | Yes: it goes on in the right direction | planned; the contract has `message` | there (`src/app.js`, `buildChoice`) | A S | Q |
+| Q7 | Allow this kind of thing for the rest of the chat | A third button next to yes and no | Yes: fewer stops. The rule must be shown, end with the chat, and be easy to take back | missing | partly: only for sites (`src/app.js`, `buildSite`) | A M, D M | D, Q |
+| Q8 | Plan first, then work | A mode to choose; it only reads until you agree | Yes, with a change: we left it out because it swaps in its own model (`src/engine.js`, `MODES`), so the model you picked must stay | missing | missing on purpose; plans show when it makes one by itself | A S, D M | D, Q |
+| Q9 | Let a checker decide the routine cases | It asks only when something looks wrong | Yes: a middle way between asking always and never. Only for models that have it | missing | missing: ask, edit or everything (`src/engine.js`, `MODES`) | A S, D M | D, Q |
+| Q10 | A button that just appeared cannot be pressed by accident | It takes a press only after a short moment | Yes: you may be typing or scrolling when it comes | missing (`ui/activity/Activity.kt`) | missing (`src/app.js`, `askCard`) | A S, D S | N |
+| Q11 | Ask before it uses a website | Once, for this chat, or always | Yes | there: yes or no | there (`src/app.js`, `buildSite`) | none | D |
+| Q12 | Change what it may do in a chat that exists | A choice by the box | Yes. From the phone only to a stricter mode, or between ask and edit | missing: an existing chat keeps its mode (contract, section 3) | there (`src/ui/picker.js`) | A S | D, M |
+
