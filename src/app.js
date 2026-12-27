@@ -1982,7 +1982,8 @@ M.onQueue((d) => {
   if (d.items && d.items.length) queues[d.key] = d.items; else delete queues[d.key];
   if (cur && cur.key === d.key) { redraw('live'); renderSend(); }
 });
-M.onPrefs((p) => { if ((cur ? cur.key : 'new') === p.key) { prefs = p; renderPicker(); renderCtx(); } });
+const prefsBy = {};
+M.onPrefs((p) => { prefsBy[p.key] = p; if ((cur ? cur.key : 'new') === p.key) { prefs = p; renderPicker(); renderCtx(); } });
 // An update to the app landed: offer a restart that waits until no chat is running.
 if (M.onUpdate) M.onUpdate((u) => {
   let row = $('#update'); if (!row) { row = el('div', 'update-row'); row.id = 'update'; $('.side-top').after(row); }
