@@ -4,7 +4,16 @@ Dec 27, 2026. For the home setup of [android-host.md](android-host.md), where po
 
 ## Proposal
 
-**Keep what `deploy/windows/Caddyfile` does now: TLS-ALPN-01 over port 443, renewed by Caddy itself.** Nothing on the router, DNS or proxy has to change. What is missing is only a way to notice when a renewal stops working.
+**Use what `deploy/windows/Caddyfile` does: TLS-ALPN-01 over port 443, renewed by Caddy itself.** The router and DNS stay as they are.
+
+**First look at the proxy that really runs.** Its Caddyfile may differ from the one here. In it:
+
+- `disable_tlsalpn_challenge` must **not** be there. With that line Caddy can only prove the name over port 80 (HTTP-01), and renewal stops the day port 80 no longer reaches it.
+- `disable_http_challenge` should be there.
+
+`Select-String -Path <its Caddyfile> -Pattern 'disable_|:80|http://'` shows it (the path is in the service: `(Get-CimInstance Win32_Service -Filter "Name='caddy'").PathName`).
+
+If it is set to HTTP-01, switching is the first step, and it is yours to do: find out why TLS-ALPN was switched off, try the new file against Let's Encrypt's staging directory (`acme_ca https://acme-staging-v02.api.letsencrypt.org/directory`, with a separate `storage` folder), then take the line out and `Restart-Service caddy`. An `http://` block that passes another machine's challenges on is that machine's affair and can stay.
 
 - The certificate authority connects to **public TCP 443** of the name and asks for the proof inside the TLS handshake. `disable_http_challenge` keeps port 80 out of it, and `auto_https disable_redirects` keeps Caddy from opening it.
 - The one condition: public 443 of this name must reach this Caddy, directly, with nothing in between that ends TLS (no CDN or tunnel that decrypts). If the router gives 443 to another machine too, this stops working.
@@ -12,7 +21,7 @@ Dec 27, 2026. For the home setup of [android-host.md](android-host.md), where po
 
 ## What changes in the next years
 
-Let's Encrypt shortens its certificates: 90 days now, [64 days from February 10, 2027 and 45 days from February 16, 2028](https://letsencrypt.org/ca/upcoming-features/). It also [sends no expiry emails any more](https://letsencrypt.org/2025/12/02/from-90-to-45.html). So:
+Let's Encrypt shortens its certificates: 90 days now, [64 days from February 10, 2027 and 45 days from February 16, 2028](https://letsencrypt.org/upcoming-features/). It also [sends no expiry emails any more](https://letsencrypt.org/upcoming-features/). So:
 
 1. Keep Caddy up to date. Fixed renewal intervals of old clients will not do.
 2. The PC must be on, or woken, often enough: with 45 days, renewal starts about 15 days before the end. A PC that was off for longer gets a new certificate when Caddy starts again, if 443 reaches it.
