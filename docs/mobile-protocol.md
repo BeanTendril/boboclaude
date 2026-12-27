@@ -183,7 +183,7 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 | `items` | `{ key, upsert: [Item] }` | who has the chat open |
 | `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
 | `live` | `{ key, live, background, memory?, todo? }` at most 5 a second | who has the chat open |
-| `queue` | `{ key, queue }` | who has the chat open |
+| `queue` | `{ key, queue }` all that waits, also when a message went into the running reply (`sent-in`), when Claude has read it, and when it was taken back | who has the chat open |
 
 ### Notifications (Dec 27, 2026)
 There is no push service: the app keeps its own connection open. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the

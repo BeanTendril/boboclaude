@@ -58,13 +58,15 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   }
   const lives = new Map(); // key -> { timer, at, sent }
   function liveSoon(key) { const w = chats.views.get(key); if (!w) return; const l = lives.get(key) || { at: 0, sent: '' }; lives.set(key, l); if (!l.timer) l.timer = setTimeout(() => { l.timer = null; l.at = Date.now(); guard(() => sendLive(key, l)); }, Math.max(0, l.at + LIVE_MS - Date.now())); }
-  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key), todo: w.todo.out() }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
+  // what waits, to each phone that has another picture of it (c.queue): a message sent into a reply is told by `live` alone in the hub (Dec 27, 2026)
+  function sendQueue(key) { const w = chats.views.get(key); if (!w) return; const queue = chats.queue(key); const j = text(queue); const to = [...w.who].filter((c) => c.queue !== j); for (const c of to) c.queue = j; if (to.length) tell(to, 'queue', { key, queue }); }
+  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } sendQueue(key); const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key), todo: w.todo.out() }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
   const guard = (f) => { try { return f(); } catch (e) { log('phone gateway: ' + (e && e.stack || e)); return undefined; } };
   const unwatch = client.watch((ch, d) => guard(() => {
     if (ch === 'live') { const l = d.live; if (l && l.error && !d.key.startsWith('new')) { marks.put(d.key, { id: 'er:' + l.startedAt, at: Date.now(), type: 'error', text: String(l.error).slice(0, 2000) }); } liveSoon(d.key); return; }
     if (ch === 'background') { liveSoon(d.key); listChanged(); return; }
     if (ch === 'switch') { const m = d.moved; marks.put(d.key, { id: 'sw:' + m.at, at: m.at, type: 'switch', from: m.from, to: m.to, why: m.why, resumed: d.resumed }); liveSoon(d.key); listChanged(); return; }
-    if (ch === 'queue') { const w = chats.views.get(d.key); if (w) tell(w.who, 'queue', { key: d.key, queue: chats.queue(d.key) }); listChanged(); return; }
+    if (ch === 'queue') { sendQueue(d.key); listChanged(); return; }
     if (ch === 'accounts') { if (!conns.size) return; const a = chats.accounts(); const j = text(a); if (j !== accountsWere) { accountsWere = j; tell(conns, 'accounts', { accounts: a }); } return; }
     if (ch === 'sessions' || ch === 'org' || ch === 'chat-prefs') listChanged();
   }));
@@ -86,7 +88,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   async function open(c, key) {
     known(key); c.turn += 1; const { turn } = c; const page = await chats.open(key, c, look); if (!conns.has(c) || c.turn !== turn) { if (c.key !== key) { const w = chats.views.get(key); if (w && w.who.delete(c) && !w.who.size) chats.views.delete(key); } throw new CallError('busy', 'Another chat was opened meanwhile.'); }
     const l = lives.get(key); if (l) l.sent = ''; // this phone has the page's picture, not the last one sent
-    chats.leave(c, key); c.key = key; client.read(key); page.chat.unread = false; return page;
+    chats.leave(c, key); c.key = key; c.queue = text(page.queue); client.read(key); page.chat.unread = false; return page;
   }
   let usageAt = 0;
   const CALLS = {
