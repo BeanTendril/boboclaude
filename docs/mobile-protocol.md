@@ -185,6 +185,18 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 | `live` | `{ key, live, background, memory?, todo? }` at most 5 a second | who has the chat open |
 | `queue` | `{ key, queue }` | who has the chat open |
 
+### Notifications (Dec 27, 2026)
+There is no push service: the app keeps its own connection open. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
+tests' stand-in for Claude: a reply that ends and a question after it are three `chats` events of about 300 bytes, and steady work in between sends none. `accounts` (about 1 KB) comes at most every
+15 s while a reply runs. So there is no quiet mode.
+- **Needs you:** `state` is `waiting`. `ask.id` names the ask: tell it once, also after a reconnect, and take the notification back when the chat comes without this `ask` (answered on the PC or
+  another phone). `ask.options` may be buttons of the notification, by the same rule as in the list; with `look` it only opens the chat.
+- **Done:** `unread` becomes true, or `state` goes from `working`, `waiting` or `queued` to `idle` or `background` while `unread` is true. A reply that failed or was stopped counts as done too: open the chat
+  to see how it ended. A reply that ends while its chat is open and in front on the PC is not `unread`: the person has seen it. Take the notification back when `unread` is false again.
+- **After a lost connection** nothing is replayed: `sync` (without `open`) has every chat that waits, and the newest 100. Compare `ask.id` and `unread` with what was told before.
+- The host pings each connection every 25 s (WebSocket ping; the library answers by itself), which also keeps proxies from closing it. The app's own `ping` is how it notices a dead one.
+- Back in front: `sync { open }`.
+
 ## 5. Files
 
 A file id is made by the host and means "this file of this chat". The host finds it again only among the chat's own `files`, `visual` and attachment items; a path never comes

@@ -68,6 +68,7 @@ jobs:
           test/mobile-gateway-memory.test.cjs
           test/mobile-gateway-todo.test.cjs
           test/mobile-gateway-commands.test.cjs
+          test/mobile-gateway-notify.test.cjs
           test/server-rpc.test.cjs
           test/server-signin.test.cjs
           test/server-folders.test.cjs
