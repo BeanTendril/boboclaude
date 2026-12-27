@@ -172,8 +172,9 @@
       pill.setAttribute('aria-label', pillLabel({ account: a ? a.label : '', model: txt.model, effort: txt.effort }));
       pill.title = 'Who answers: account, model, effort and mode for this chat';
       pill.setAttribute('aria-expanded', String(isOpen()));
-      const mc = modeChip(lab('#mode') || dot ? 'full' : $('#mode').value); const mb = $('#mode-chip');
-      mb.hidden = !mc; if (mc) { mb.textContent = ''; mb.append(ctx.iconEl(mc.icon, 14), mk('span', null, mc.label)); mb.title = mc.label === 'Plan first' ? 'Plan first: it shows a plan and changes nothing until you approve it. Click to change.' : mc.label === 'Ask only' ? 'Ask only: it may not change anything. Click to change.' : 'Edit files: it may edit files but not run other things on its own. Click to change.'; }
+      const mb = $('#mode-chip'); // in the row under the box the full mode is named too, like the Claude app (Dec 27, 2026)
+      const mc = modeChip(lab('#mode') || dot ? 'full' : $('#mode').value) || (!lab('#mode') && !dot && mb.closest('#under-box') && $('#mode').value === 'full' ? { label: 'Bypass permissions', icon: 'shield' } : null);
+      mb.hidden = !mc; if (mc) { mb.textContent = ''; mb.append(ctx.iconEl(mc.icon, 14), mk('span', null, mc.label)); mb.title = mc.label === 'Plan first' ? 'Plan first: it shows a plan and changes nothing until you approve it. Click to change.' : mc.label === 'Ask only' ? 'Ask only: it may not change anything. Click to change.' : mc.label === 'Edit files' ? 'Edit files: it may edit files but not run other things on its own. Click to change.' : 'Bypass: it works without asking. Click to change.'; }
       const lc = dot ? null : lowChip(a && a.signedIn !== false ? tightest(a.usage) : null); const lb = $('#low-chip');
       lb.hidden = !lc; if (lc) { lb.textContent = lc.text; lb.className = 'low-chip ' + lc.level; lb.title = (a ? a.label : 'This account') + ' is nearly out: ' + lc.text + '. Click to pick another account.'; }
       setSwitchRows();

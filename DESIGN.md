@@ -839,3 +839,7 @@ on Dec 23. The picture he posted (a lead chat at the left, one task at the right
 - A chat row no longer shows its project and worktree under the title (one line, as in the
   reference); both are in the row's tooltip and in the header's breadcrumb, and search still matches
   the folder.
+
+### Rows and the line under the box (Dec 27, 2026)
+
+A chat row is its name, its state and its engine mark: no branch, and no folder line unless Settings > Folder names is turned on (off by default). Paths are never shown in the row or the header, only the folder's name. Under the message box, as in the Claude app: folder and branch at the left; model, effort and mode at the right (the full mode says "Bypass permissions"). Long names shorten, a narrow window wraps. The phone keeps these controls inside the box.

@@ -245,4 +245,17 @@ async function remove(wt, { repo, slug } = {}) {
 // How a gone worktree comes back, in the words shown to the person
 const bringBack = (rec) => `git worktree add "${rec.path}" ${rec.branch}`;
 
-module.exports = { gitTop, mainOf, slugFor, create, findSetup, runSetup, allocPorts, portFree, remove, unlinkLinks, snapshot, bringBack, plain, git, MISSING, BLOCK };
+// The branch a folder is on, for the row under the message box (Dec 27, 2026): read .git/HEAD, no git process.
+function folderBranch(dir) {
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) return '';
+  for (let d = dir; ; d = path.dirname(d)) {
+    try {
+      let git = path.join(d, '.git');
+      if (fs.statSync(git).isFile()) git = path.resolve(d, fs.readFileSync(git, 'utf8').replace(/^gitdir:\s*/, '').trim());
+      const head = fs.readFileSync(path.join(git, 'HEAD'), 'utf8').trim();
+      return head.startsWith('ref: ') ? head.replace(/^ref: (refs\/heads\/)?/, '') : head.slice(0, 7);
+    } catch { if (path.dirname(d) === d) return ''; }
+  }
+}
+
+module.exports = { folderBranch, gitTop, mainOf, slugFor, create, findSetup, runSetup, allocPorts, portFree, remove, unlinkLinks, snapshot, bringBack, plain, git, MISSING, BLOCK };

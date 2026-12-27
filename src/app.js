@@ -126,12 +126,12 @@ function chatFacts(s, where) {
     'Right-click: pin, star, rename, folders, delete. Drag to move.',
   ].filter(Boolean).join('\n');
   const fresh = done && freshDone[s.key] && performance.now() - freshDone[s.key] < 1700 ? freshDone[s.key] : 0; // the done dot's one-time spring
-  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames === false, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
+  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames !== true, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
   return { mt, working, done, draft, tip, sig };
 }
 function chatRow(s, where, facts = chatFacts(s, where)) {
   const { mt, working, done, draft } = facts;
-  const noNames = org.folderNames === false || (where === 'project' && !query); // under its project's heading the row need not say it (Dec 27, 2026)
+  const noNames = org.folderNames !== true; // a row is the chat's name; the folder line only when asked for in Settings (Dec 27, 2026)
   // Dec 21, 2026, round 2: Settings > Folder names off: no project line; the status or time sits at the right of the title
   const b = el('button', 'chat' + (cur && s.key === cur.key ? ' on' : '') + (working ? ' working' : '') + (done ? ' done' : '') + (noNames ? ' no-names' : ''));
   b.type = 'button'; b.draggable = !isPhone(); b.dataset.key = s.key; b.dataset.where = where;
@@ -141,7 +141,6 @@ function chatRow(s, where, facts = chatFacts(s, where)) {
   const pj = project(s.cwd);
   const line1 = el('span', 'c1'); const line2 = el('span', 'c2'); const line3 = el('span', 'c3');
   line2.append(el('span', 'emark ' + s.engine), el('span', 'tt', titleOf(s)));
-  if (s.wt) { const tg = el('span', 'wt-tag' + (s.wt.gone ? ' gone' : '')); tg.append(window.SideUI.iconEl('branch', 12), el('span', 'wt-name', s.wt.branch)); tg.title = s.wt.gone ? `Its worktree folder was removed. Branch ${s.wt.branch} is kept.` : `Own worktree, branch ${s.wt.branch}`; line3.append(tg); } // a chat in its own worktree: its branch (Dec 18, 2026)
   const right = el('span', 'right');
   if (where === 'needs') right.append(el('span', 'need-why', !s.asking && !s.limited ? 'Task' : s.asking ? ({ question: 'Question', plan: 'Plan', permission: 'Permission' }[s.askKind] || 'Question') : 'Limit')); // what it waits for (Dec 18, 2026)
   if (s.agents > 0) { const ag = el('span', 'ag-mark'); ag.append(el('i', 'ag-pulse'), el('span', null, `${s.agents} agent${s.agents === 1 ? '' : 's'}`)); line3.append(ag); } // helper agents working in the background
@@ -1333,13 +1332,14 @@ function renderHead() {
   $('#welcome').hidden = !welcome;
   $('#log').hidden = welcome;
   const p = project(cur?.cwd);
-  $('#crumb-proj').textContent = p.name; $('#crumb-proj').title = cur?.cwd || '';
+  $('#crumb-proj').textContent = p.name; $('#crumb-proj').title = p.name;
   { const cm = $('#crumb-mono'); if (cm.dataset.name !== p.name) { cm.dataset.name = p.name; cm.replaceChildren(window.TMMonogram ? window.TMMonogram.el(p.name, 16) : ''); } } // the project's badge, the same as in the list (Dec 21, 2026)
   $('#title').textContent = cur ? cur.title : 'New chat'; $('#title').title = cur ? cur.title : '';
   renderCrumbMark();
   $('#folder-path').textContent = shortPath(cur?.cwd);
-  $('#folder').title = isNew ? `New chat runs in ${cur?.cwd} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${cur?.cwd}`;
+  $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}`;
   $('#folder').disabled = !isNew; $('#folder').hidden = !isNew && cur?.engine === 'dot';
+  renderUnderBox(isNew);
   $('#reveal').hidden = isNew || cur?.engine === 'dot'; // a Dot's messages live in ChatGPT: no history file here
   if (welcome) renderSeats();
   pushDetails(isNew);
@@ -1351,7 +1351,20 @@ function pushDetails(isNew) {
   const helpers = k && window.TMDetailsCore ? window.TMDetailsCore.helpersAtWork(lives[k] && !lives[k].done ? lives[k] : null, agentView(k), Date.now()) : [];
   window.TMDetails.set({ key: k || null, isNew: !!isNew, dot: cur?.engine === 'dot', noReveal: !!(isNew || cur?.engine === 'dot'), wt: s && s.wt ? s.wt : null, helpers });
 }
-function shortPath(p) { if (!p) return 'folder'; const parts = p.split(/[\\/]/).filter(Boolean); return parts.length > 2 ? `...\\${parts.slice(-2).join('\\')}` : p; }
+function shortPath(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || 'folder'; } // the folder's name, never its path (Dec 27, 2026)
+
+// The row under the message box, like the Claude app (Dec 27, 2026): folder and branch at the left; mode, model and effort at the right.
+if (!isPhone()) { $('#under-box').append($('#low-chip'), $('#who-pill'), $('#mode-chip')); $('#under-box').hidden = false; } // the phone keeps them in the box
+$('#ub-folder').addEventListener('click', () => { if (isNewChat()) M.pickFolder(); });
+let branchAsked = '';
+function renderUnderBox(isNew) {
+  const dot = cur?.engine === 'dot'; const cwd = dot ? '' : cur?.cwd || '';
+  const f = $('#ub-folder'); f.hidden = dot; f.disabled = !isNew; f.title = $('#folder').title; $('#ub-folder-name').textContent = shortPath(cwd);
+  const show = (name) => { $('#ub-branch').hidden = !name; $('#ub-branch').title = name ? `Branch ${name}` : ''; $('#ub-branch-name').textContent = name; };
+  if (cwd !== branchAsked) show('');
+  branchAsked = cwd;
+  if (cwd && M.folderBranch) M.folderBranch(cwd).then((name) => { if (branchAsked === cwd) show(name || ''); }, () => {});
+}
 
 // ---------- composer ----------
 let pickTok = null; // the seat token in the message box: springs when the account changes
@@ -2513,7 +2526,7 @@ $('#phone-more').addEventListener('click', async () => {
   const [info, devices, gh] = await Promise.all([ask('serverInfo'), ask('devices'), ask('ghStatus')]);
   const checkpoints = window.cpUI ? await window.cpUI.settingsSpec().catch(() => null) : null; // how often a copy of the folder is saved (Dec 18, 2026)
   window.tmUI.settings({ server: location.host || (info && info.hostname), rttMs: M.rttMs, build: info && info.build, devices: devices || [], gh, theme: org.theme, checkpoints,
-    folderNames: { on: org.folderNames !== false, set: (on) => M.organise({ kind: 'folder-names', on }) }, // Dec 21, 2026, round 2: the Folder names switch on the phone
+    folderNames: { on: org.folderNames === true, set: (on) => M.organise({ kind: 'folder-names', on }) }, // Dec 21, 2026, round 2: the Folder names switch on the phone
     // scheduled messages and unattended runs open their own screens above the sheet; so do messages when you are away (Dec 18, 2026)
     schedules: window.schedUI ? () => window.schedUI.open() : null, unattended: window.schedUI ? () => window.schedUI.openUnattended() : null,
     memory: window.memUI ? [['Notes for every chat', () => window.memUI.openNotes()], ['Recipes', () => window.memUI.openRecipes()], ['Import chat bundle', () => window.memUI.openImport()]] : null, // package I, Dec 18, 2026
