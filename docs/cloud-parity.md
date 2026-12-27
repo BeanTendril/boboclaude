@@ -170,3 +170,14 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | F10 | A terminal | Tabs with commands and their output | Yes on the desktop. No on the phone: the contract forbids it | - | there (`src/ui/terminal.js`) | none | D |
 | F11 | Look at Word, Excel and PowerPoint files | A preview in the app | No: they open in their own program, and a second view adds little | - | - | none | N |
 
+### Notifications
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| H1 | It is done, and you were not looking | A message from the system | Yes: the main reason to have the phone app | missing: the app is connected only while it is in front and for a minute after (`data/Repo.kt`) | there (`src/main.js`, `notify`) | A L | D, R |
+| H2 | It needs you | The same, with the question | Yes: it stands still until you answer | missing | there (`src/hub/index.js`, `askNotify`) | A L, with H1 | R |
+| H3 | What came out, in the message itself | The first words of the answer | Yes. On a locked phone only if you allow it | missing | partly: says only that the account finished (`src/hub/index.js`) | A S, D S | V |
+| H4 | A press opens that chat | The chat, at its end | Yes | missing | there (`src/main.js`) | A S | V; not seen working: needs access |
+| H5 | Choose what you are told | Switches: finished, needs you | Yes | missing | partly: Telegram and the web phone can be set up, the kinds cannot be chosen (`src/ui/reach.js`) | A S, D S | R |
+| H6 | Nothing while you are looking at it | Silence | Yes | missing, comes with H1 | there (`src/hub/index.js`) | none | D, R |
+
