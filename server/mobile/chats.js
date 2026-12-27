@@ -20,7 +20,7 @@ function createChats({ client, secret, files, marks, sends }) {
       limits: (u.windows || []).map((w) => ({ id: (LIMIT.find(([re]) => re.test(w.label)) || [0, String(w.label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')])[1], label: String(w.label || ''), usedPct: Number.isFinite(w.used) ? w.used : null, resetsAt: Number(w.resetsAt) || 0 })), checkedAt: Number(u.at) || 0 };
   };
   const accounts = () => client.accounts().filter((a) => a.engine === 'claude' || a.engine === 'codex').map(accountOut);
-  const list = () => client.chats().map(chatOut).sort((a, b) => b.updatedAt - a.updatedAt);
+  const list = (from = client.chats()) => from.map(chatOut).sort((a, b) => b.updatedAt - a.updatedAt);
   function folders() { const m = new Map(); for (const c of client.chats().sort((a, b) => b.updatedAt - a.updatedAt)) if (c.cwd && path.isAbsolute(c.cwd) && !m.has(folderId(c.cwd))) m.set(folderId(c.cwd), c.cwd); return m; } // folders of chats, nothing else
 
   const refFor = (key) => (p) => files.refOf(key, p);

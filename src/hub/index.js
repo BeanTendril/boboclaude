@@ -938,7 +938,7 @@ async function changeChat(op) {
       const w = s.engine === 'claude' ? originals.starClaudeRecord(s.id, !!op.on) : null;
       if (w) { await noteClaudeWrite(w); mt.star = false; } else mt.star = !!op.on;
     }
-  } catch (e) { ok = false; host.message({ type: 'error', message: 'Could not change it.', detail: e.message }); }
+  } catch (e) { ok = false; if (op.quiet) usageLog('phone: could not change a chat: ' + e.message); else host.message({ type: 'error', message: 'Could not change it.', detail: e.message }); } // quiet: a phone asked, so no box on the PC (Dec 27, 2026)
   cleanMeta(op.key); savePrefs(); history.forgetAppChats();
   refreshSessions(); pushOrg();
   if (op.kind === 'rename' && view?.key === op.key) openChat(op.key);
@@ -3112,7 +3112,7 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ root, review: () => reviewHub, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ root, review: () => reviewHub, organise: organiseNow, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 function createAppHub({ root: dir, host: h, opts = {} }) {

@@ -92,7 +92,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   const CALLS = {
     async sync(c, a) { const page = a.open !== undefined && a.open !== null ? await open(c, a.open).catch((e) => { if (e.code === 'not-found') return undefined; throw e; }) : (CALLS['chat-close'](c), undefined); if (!shown.size) shown = new Map(chats.list().map((x) => [x.key, text(x)])); else if (listTimer === null) sendList(); const l = chats.list(); return { chats: l.filter((x, i) => i < 100 || x.pinned || x.state !== 'idle'), accounts: chats.accounts(), folders: [...chats.folders()].slice(0, 100).map(([id, cwd]) => ({ id, name: path.basename(cwd) || cwd })), ...(page ? { open: page } : {}) }; },
     async chats(_c, a) {
-      const limit = Math.max(1, Math.min(100, Number(a.limit) || 50)); const l = chats.list(); const q = typeof a.query === 'string' ? a.query.trim().slice(0, 200) : '';
+      const limit = Math.max(1, Math.min(100, Number(a.limit) || 50)); const l = chats.list(a.archived === true ? client.archived() : undefined); const q = typeof a.query === 'string' ? a.query.trim().slice(0, 200) : '';
       if (q) { const low = q.toLowerCase(); const hit = new Set(l.filter((x) => (x.title + ' ' + x.folder).toLowerCase().includes(low)).map((x) => x.key)); const r = await client.search(q).catch(() => null); for (const x of (r && r.results) || []) hit.add(x.key); return { chats: l.filter((x) => hit.has(x.key)).slice(0, limit), more: false }; }
       const from = Number.isFinite(a.before) ? l.filter((x) => x.updatedAt < a.before) : l; return { chats: from.slice(0, limit), more: from.length > limit };
     },
@@ -112,6 +112,12 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       return { ok: client.answer(a.key, String(a.askId), { decision: a.decision, answers: Object.fromEntries(Object.entries(a.answers || {}).slice(0, 20).map(([q, v]) => [q, Array.isArray(v) ? v.join(', ') : String(v)])), message: words(a.message) }) };
     },
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
+    'chat-organise': async (_c, a) => {
+      const put = () => client.archived().find((x) => x.key === a.key); const chat = (a.archived === false && put()) || known(a.key); const op = {};
+      if (a.title !== undefined) { op.title = words(a.title).replace(/\s+/g, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }
+      if (op.archived && chat.state !== 'idle') throw new CallError('busy', 'This chat is still working.');
+      if (!await client.organise(a.key, op)) throw new CallError('failed', 'That did not work on the PC.'); listChanged(); const now = client.chat(a.key) || put(); if (!now) throw gone('That chat is not in the list any more.'); return { chat: chats.chatOut(now) };
+    },
     'usage-refresh': () => { if (Date.now() - usageAt > 60e3) { usageAt = Date.now(); client.refreshUsage(); } return {}; },
     artifacts: async (_c, a) => { if (a.key !== undefined && a.key !== null) known(a.key); return { artifacts: await chats.artifacts(a.key) }; },
     helper: (_c, a) => chats.helper(known(a.key).key, a.id, a.before),

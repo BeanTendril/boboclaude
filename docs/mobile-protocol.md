@@ -72,7 +72,7 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | Call | `a` | `v` |
 |---|---|---|
 | `sync` | `{ open?: key }` | `{ chats: [Chat], accounts: [Account], folders: [Folder], open?: ChatPage }`; also subscribes to `open`. `chats`: the newest 100, and older ones that are pinned or not idle; `chats` brings the rest. No `open` in the answer: that chat is gone |
-| `chats` | `{ query?, before?, limit? }` | `{ chats, more }` newest first, at most 100; `before` is the `updatedAt` of the last one; `query` searches titles and text |
+| `chats` | `{ query?, before?, limit?, archived? }` | `{ chats, more }` newest first, at most 100; `archived: true`: the archived ones in place of the others; `before` is the `updatedAt` of the last one; `query` searches titles and text |
 | `chat-open` | `{ key }` | `ChatPage`; this connection now follows that chat, and only that one |
 | `chat-more` | `{ key, before }` | `{ items, more, before }`; only for the open chat. A page is at most 100 items or 512 KB |
 | `chat-close` | `{}` | `{}` |
@@ -82,6 +82,7 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `unqueue` | `{ key, id }` | `{ removed }` |
 | `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
 | `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
+| `chat-organise` | `{ key, title?, pinned?, archived? }` | `{ chat }`; `busy`: a chat that is not `idle` is not archived |
 | `usage-refresh` | `{}` | `{}` at most once a minute |
 | `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
 | `changes` | `{ key, view?: 'uncommitted'\|'branch'\|'last' }` | `{ state, message?, view, branch, files: [Change], add, del, more }` |
@@ -98,6 +99,10 @@ another Claude account answer `not-allowed` with its name. GPT accounts are not 
 `mode` is `ask` or `edit` (default `edit`); `full` cannot be given from the phone. An existing chat keeps its own mode.
 No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import or developer call.
 
+**Rename, pin, archive** (Dec 27, 2026). `chat-organise` is the PC's own change, so both lists are one and other phones hear it by `chats` (an archived chat comes there under `removed`).
+A name is one line of at most 120 characters. An archived chat answers to no other call than this one with `archived: false`, which takes it back; archiving also unpins it. There is
+no deleting, and the PC shows no Undo for what a phone did.
+
 **Sending once.** `clientId` is a UUID the phone makes when the person presses send, and keeps with the unsent text until a `SendResult` arrives.
 `SendResult = { status: 'sent'|'sent-in'|'queued'|'refused'|'uncertain', key, reason? }`. The host writes `clientId` to
 `<userData>/mobile-sends.json` before it starts anything and the result after it; the same `clientId` again gives the same answer and starts nothing, also while the
@@ -107,7 +112,7 @@ A new chat has its real key (`mixed:...`) in the `SendResult` already; `chat-key
 ## 4. Data
 
 ```ts
-Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned,
+Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned, archived? /* only when it is */,
           state: 'idle'|'working'|'waiting'|'queued'|'background',         // waiting: for the person
           ask?: { id, kind, tool?, text, options?: [label], look? } }      // what it waits for
 Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],

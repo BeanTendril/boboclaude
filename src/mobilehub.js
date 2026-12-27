@@ -11,7 +11,7 @@ function createMobileHub(d) {
   const watchers = new Set();
   const tell = (ch, x) => { for (const f of watchers) { try { f(ch, x); } catch (e) { d.log('phone gateway: ' + (e && e.stack || e)); } } }; // a listener's trouble never reaches a run
   const meta = (key) => d.prefs().meta[key] || {};
-  const listed = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !s.archived && !s.archivedFile && !meta(s.key).archived && !d.facts(s.key).worker;
+  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const ours = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
   const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
 
   // ---------- what a message holds: words, and the files this app attached to it ----------
@@ -36,7 +36,7 @@ function createMobileHub(d) {
   }
   function chat(s, only = d.lock()) { // only: the one Claude account that may run, read once for a whole list
     const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
-    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
+    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s), ...(away(s) ? { archived: true } : {}) };
   }
 
   // ---------- reading a chat for somebody else than the window: the caller keeps `v` and asks what is new ----------
@@ -73,6 +73,14 @@ function createMobileHub(d) {
     watch(f) { watchers.add(f); return () => watchers.delete(f); },
     chats: () => { const only = d.lock(); return d.sessions().filter(listed).map((s) => chat(s, only)); },
     chat: (key) => { const s = find(key); return s && chat(s); },
+    archived: () => { const only = d.lock(); return d.sessions().filter((s) => ours(s) && away(s)).map((s) => chat(s, only)); },
+    // rename, pin, archive: the window's own change (organise), without its Undo and without a box on the PC. false: it did not work
+    async organise(key, { title, pinned, archived }) {
+      const s = d.sessions().find((x) => x.key === key && ours(x)); if (!s) return false;
+      if (title !== undefined && !await d.organise({ kind: 'rename', key, title, quiet: true })) return false;
+      if (pinned !== undefined && pinned !== !!meta(key).pin) await d.organise({ kind: 'pin', key, on: pinned });
+      return archived === undefined || archived === away(s) || d.organise({ kind: 'archive', key, on: archived, quiet: true });
+    },
     accounts: () => d.accounts(),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
     // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
