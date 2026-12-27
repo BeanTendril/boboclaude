@@ -26,6 +26,10 @@ test('archive takes a chat out of the lists and it can be taken back; a chat tha
   const n = a.msgs.length; const back = await a.call('chat-organise', { key: c.key, archived: false }); assert.ok(!back.chat.archived); await a.wait('chats', (d) => d.upsert.some((x) => x.key === c.key), 10000, n); assert.deepEqual(keys(await a.call('chats', {})), [c.key, other.key].sort()); assert.deepEqual((await a.call('chats', { archived: true })).chats, []);
 }));
 
+test('a chat whose file has just gone is not brought back by a new name', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair()); await a.call('sync', {}); fs.rmSync(c.file); assert.match((await a.ret('chat-organise', { key: c.key, title: 'Back' })).e.code, /^(failed|not-found)$/); assert.equal(fs.existsSync(c.file), false);
+}));
+
 test('a chat the phone may not see does not turn up among the archived ones, and cannot be taken back', () => pc({}, async (p) => {
   const c = p.chat('shop', [['hello', 'hi']]); const h = await p.start(); const a = await p.phone(await p.pair()); const side = await h.call('side-new', c.key, 30); assert.ok(side.key, JSON.stringify(side));
   await h.call('organise', { kind: 'archive', key: side.key, on: true }); assert.equal((await a.ret('chat-organise', { key: side.key, archived: false })).e.code, 'not-found');

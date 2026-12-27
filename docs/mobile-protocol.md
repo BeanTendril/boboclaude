@@ -102,8 +102,8 @@ another Claude account answer `not-allowed` with its name. GPT accounts are not 
 No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import or developer call.
 
 **Rename, pin, archive** (Dec 27, 2026). `chat-organise` is the PC's own change, so both lists are one and other phones hear it by `chats` (an archived chat comes there under `removed`).
-A name is one line of at most 120 characters. An archived chat answers to no other call than this one with `archived: false`, which takes it back; archiving also unpins it. There is
-no deleting, and the PC shows no Undo for what a phone did.
+A name is one line of at most 120 characters. An archived chat answers to no other call than this one with `archived: false`, which takes it back; archiving also unpins it. A pin or an
+archive takes the chat out of its folder in the PC's list, as there. There is no deleting, and the PC shows no Undo for what a phone did.
 
 **Commands and skills** (Dec 27, 2026). `commands` is what the PC's "/" menu has for the account that answers this chat next: ask again when that account changes. A pick puts `text` in the box and
 the person sends it as any message; `atStart`: it works only as the first word. `desc` is one line, without the place of any file. Left out: GPT's own prompt files (only the PC's box can fill them in),
@@ -187,12 +187,13 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 
 ### Notifications (Dec 27, 2026)
 There is no push service: the app keeps its own connection open. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
-tests' stand-in for Claude: a reply that ends and a question after it are three `chats` events of about 300 bytes, and steady work in between sends none. `accounts` (about 1 KB) comes at most every
-15 s while a reply runs. So there is no quiet mode.
+tests' stand-in for Claude: a reply that ends and a question after it are three `chats` events of about 300 bytes, and steady work in between sends none. `accounts` (about 1 KB) comes when
+a limit changes, and otherwise at most every 15 s while a reply runs. So there is no quiet mode.
 - **Needs you:** `state` is `waiting`. `ask.id` names the ask: tell it once, also after a reconnect, and take the notification back when the chat comes without this `ask` (answered on the PC or
   another phone). `ask.options` may be buttons of the notification, by the same rule as in the list; with `look` it only opens the chat.
 - **Done:** `unread` becomes true, or `state` goes from `working`, `waiting` or `queued` to `idle` or `background` while `unread` is true. A reply that failed or was stopped counts as done too: open the chat
-  to see how it ended. A reply that ends while its chat is open and in front on the PC is not `unread`: the person has seen it. Take the notification back when `unread` is false again.
+  to see how it ended. A reply that ends while its chat is open in the PC's window and that window has the focus is not `unread`, also when
+  nobody sits there. The change of `state` still comes, so the app may offer to tell that one too. Take the notification back when `unread` is false again.
 - **After a lost connection** nothing is replayed: `sync` (without `open`) has every chat that waits, and the newest 100. Compare `ask.id` and `unread` with what was told before.
 - The host pings each connection every 25 s (WebSocket ping; the library answers by itself), which also keeps proxies from closing it. The app's own `ping` is how it notices a dead one.
 - Back in front: `sync { open }`.
@@ -220,6 +221,7 @@ over, its last `assistant` item is its result. `state` is that of the `Task`, or
 old chats; a command left running in the background is a `Task` with no items. Not in it: thinking, and files (a helper's own files have no id). `not-found`: this chat has no such helper, or
 its log is gone. There is no event for a helper's steps: ask again while it is on the screen (every 3 s is enough). `helper-stop` works on every `Task` that is `running`, helper or command: the
 answer and the other tasks go on, and `live` then tells `stopped`. Claude may start a short reply of its own to say that it ended.
+A helper the answer itself waits for is no `Task`: it has no `helper` id until its result is in, and only `stop` ends it, with the answer.
 
 ## 6. Visuals (`tmviz` 1)
 

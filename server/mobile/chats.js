@@ -38,7 +38,7 @@ function createChats({ client, secret, files, marks, sends }) {
   const canCompact = (key) => client.engineOf(key) === 'claude' && client.asTyped(key, 'claude');
   function memory(key) { const c = client.memory(key); return c && c.window > 0 ? { usedPct: Math.min(100, Math.round((c.tokens / c.window) * 100)), tokens: c.tokens, window: c.window, compact: canCompact(key) } : null; }
   // what "/" offers for the one who answers next. A path in a description is cut to its last part; GPT's own prompts are left out: only the PC's box can open them up
-  const PLACE = /(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|~[\\/]|(?<![\w/.:])\/(?:Users|home|root|mnt|opt|var|tmp)\/)(?:[^\s"'`<>|]| (?=[^\s\\/]*[\\/]))*/g; // a space inside a folder's name does not end it
+  const PLACE = /(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|~[\\/]|(?<![\w/.:])\/(?:[A-Za-z]\/)?(?:Users|home|root|mnt|opt|var|tmp)\/)(?:[^\s"'`<>|]| (?=[^\s\\/:]+[\\/]))*/g; // a space inside a folder's name does not end it
   const oneLine = (t) => String(t || '').replace(PLACE, (p) => p.split(/[\\/]/).filter(Boolean).pop().replace(/^~$/, '')).replace(/\s+/g, ' ').trim().slice(0, 160);
   function commands(key) {
     const engine = client.engineOf(key); const plain = client.asTyped(key, engine); const all = client.commands().filter((c) => c && c.name && (c.engine || 'claude') === engine && c.kind !== 'prompt').map((c) => { const p = present(c); return { name: String(c.name), kind: c.kind === 'skill' ? 'skill' : 'command', text: p.insert, atStart: p.startOnly, desc: oneLine(c.desc) }; });

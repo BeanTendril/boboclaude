@@ -97,7 +97,7 @@ function onUser(text) {
     const pre = ctxTokens; ctxTokens = 12000;
     sys('compact_boundary', { compact_metadata: { trigger: 'manual', pre_tokens: pre } });
     if (WRITE) { const fs = require('fs'); const path = require('path'); fs.mkdirSync(ownDir(), { recursive: true }); fs.appendFileSync(path.join(ownDir(), SID + '.jsonl'), JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual', preTokens: pre }, uuid: require('crypto').randomUUID(), sessionId: SID, timestamp: new Date().toISOString(), isSidechain: false }) + '\n'); }
-    say('Compacted.'); result('Compacted.'); return;
+    setTimeout(() => { say('Compacted.'); result('Compacted.'); }, Number(process.env.TM_FAKE_COMPACT_MS) || 0); return; // a real one takes a while
   }
   // [ARGV]: first says how it was started (its arguments and its own pid), then carries on with the rest of the tags
   if (text.includes('[ARGV]')) say('ARGV ' + JSON.stringify(process.argv.slice(2)) + ' PID ' + process.pid);

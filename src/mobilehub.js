@@ -77,7 +77,7 @@ function createMobileHub(d) {
     archived: () => { const only = d.lock(); return d.sessions().filter((s) => ours(s) && away(s)).map((s) => chat(s, only)); },
     // rename, pin, archive: the window's own change (organise), without its Undo and without a box on the PC. false: it did not work
     async organise(key, { title, pinned, archived }) {
-      const s = d.sessions().find((x) => x.key === key && ours(x)); if (!s) return false;
+      const s = d.sessions().find((x) => x.key === key && ours(x)); if (!s || (s.engine === 'claude' && !fs.existsSync(s.file))) return false; // a new name is written into the chat's file, and would make a deleted one again
       if (title !== undefined && !await d.organise({ kind: 'rename', key, title, quiet: true })) return false;
       if (pinned !== undefined && pinned !== !!meta(key).pin) await d.organise({ kind: 'pin', key, on: pinned });
       return archived === undefined || archived === away(s) || d.organise({ kind: 'archive', key, on: archived, quiet: true });

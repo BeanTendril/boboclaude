@@ -49,13 +49,13 @@ function todoOf(name, input) {
   if (name === 'TaskUpdate') return { id: String(x.taskId), ...(x.status === 'deleted' ? { gone: true } : TODO[x.status] ? { state: TODO[x.status] } : {}), ...(x.subject ? { text: line(x.subject, 300) } : {}) };
   return null;
 }
-// The list as it stands after the raw items it was given, oldest first; a call counts when its result is in and is no error. partial(): a task was
-// changed that was made before these items.
+// The list as it stands after the raw items it was given, oldest first; a call counts when its result is in and is no error. partial(): there are
+// tasks from before these items: one of them was changed, or the first one made here is not number 1.
 function createTodo() {
-  const calls = new Map(); let list = []; let at = 0; let missed = false;
+  const calls = new Map(); let list = []; let at = 0; let missed = false; let begun = false;
   function apply(t, made) {
     if (t.all) list = t.all;
-    else if (t.add) { if (!made) return; if (list.every((x) => !x.id || x.state === 'done')) list = []; const was = list.find((x) => x.id === made); if (was) Object.assign(was, { text: t.add, state: 'next' }); else list.push({ id: made, text: t.add, state: 'next' }); } // all was done: a new list begins
+    else if (t.add) { if (!made) return; if (!begun && Number(made) > 1) missed = true; begun = true; if (list.every((x) => !x.id || x.state === 'done')) list = []; const was = list.find((x) => x.id === made); if (was) Object.assign(was, { text: t.add, state: 'next' }); else list.push({ id: made, text: t.add, state: 'next' }); } // all was done: a new list begins
     else { const x = list.find((y) => y.id === t.id); if (!x) { missed = true; return; } if (t.gone) list = list.filter((y) => y !== x); else Object.assign(x, t); }
   }
   return {

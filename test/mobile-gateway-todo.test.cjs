@@ -30,6 +30,12 @@ test('a list that began before the part a phone opens with is still whole', () =
   call(c, 'TaskUpdate', { taskId: '1', status: 'completed' }); await p.start(); const a = await p.phone(await p.pair()); assert.deepEqual(flat((await a.call('chat-open', { key: c.key })).todo), ['done Read', 'next Write']);
 }));
 
+test('a new task alone in that part does not pass for the whole list', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); make(c, 1, 'Read'); let parent = JSON.parse(fs.readFileSync(c.file, 'utf8').trim().split('\n').pop()).uuid;
+  for (let i = 0; i < 9; i += 1) { const u = uuid(); fs.appendFileSync(c.file, JSON.stringify({ type: 'assistant', message: { role: 'assistant', model: 'fake', content: [{ type: 'text', text: 'x'.repeat(500000) }] }, uuid: u, parentUuid: parent, timestamp: new Date().toISOString(), sessionId: c.id, cwd: c.cwd, isSidechain: false }) + '\n'); parent = u; }
+  make(c, 2, 'Write'); await p.start(); const a = await p.phone(await p.pair()); assert.deepEqual(flat((await a.call('chat-open', { key: c.key })).todo), ['next Read', 'next Write']);
+}));
+
 test('GPT\'s plan is the same list; odd input makes none', () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tm-todo-')); const f = path.join(dir, 'rollout-x.jsonl'); const row = (payload) => JSON.stringify({ timestamp: new Date().toISOString(), type: 'response_item', payload }) + '\n';
   fs.writeFileSync(f, row({ type: 'function_call', name: 'update_plan', call_id: 'c1', arguments: JSON.stringify({ explanation: 'x', plan: [{ step: 'Look', status: 'completed' }, { step: 'Fix', status: 'in_progress' }, { step: 'Check', status: 'pending' }] }) }) + row({ type: 'function_call_output', call_id: 'c1', output: 'Plan updated' }));
