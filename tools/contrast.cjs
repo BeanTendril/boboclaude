@@ -6,9 +6,9 @@ const L = (h) => { const [r, g, b] = hex(h).map(lin); return 0.2126 * r + 0.7152
 const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const themes = {
   dark: {
-    bg: '#262624', side: '#1f1e1d', raise: '#30302e', bubble: '#1a1918', sel: '#3a3936', // the Claude look (Dec 27, 2026)
-    fg: '#faf9f5', fg2: '#c2c0b6', fg3: '#a5a39a', done: '#3fb950', warn: '#d29922', err: '#f57a74',
-    claude: '#d97757', codex: '#a8a4f8', gemini: '#5aa9e6', ink: '#0b0b0d', invert: '#d97757', invertFg: '#1f1e1d',
+    bg: '#191919', side: '#1f1f1f', raise: '#303030', bubble: '#2a2a2a', sel: '#383838', // the Claude look (Dec 27, 2026)
+    fg: '#efefef', fg2: '#c4c4c4', fg3: '#9e9e9e', done: '#3fb950', warn: '#d29922', err: '#f57a74',
+    claude: '#d97757', codex: '#a8a4f8', gemini: '#5aa9e6', ink: '#0b0b0d', invert: '#d97757', invertFg: '#191919',
   },
   light: {
     bg: '#faf9f5', side: '#f5f4ed', raise: '#ffffff', bubble: '#f0eee6', sel: '#e8e6dc',

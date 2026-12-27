@@ -849,3 +849,7 @@ Above the box, the ponytail band (only when the plugin is on for the answering a
 ### The top bar and the name (Dec 27, 2026)
 
 In the desktop window on Windows one 40 px bar spans the window: menu, sidebar, back, forward, the chat's name, the chat's buttons, then the window's own three buttons. The app is shown as "Bobbo connection"; the data folder, the message headers between chats and the tool names keep the old name, so nothing saved is lost.
+
+### Neutral dark (Dec 27, 2026)
+
+The dark theme follows the Claude desktop app as it looks now, read from a picture of it: ground #191919, sidebar #1f1f1f, message box #303030, lines #303030, text #efefef. This replaces the warm dark greys above; the light theme and the accent are unchanged.

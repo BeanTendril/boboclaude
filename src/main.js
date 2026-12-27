@@ -99,11 +99,11 @@ ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stop
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 
 // ---------- window ----------
-const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#1f1e1d', symbolColor: '#c2c0b6' } : { color: '#f5f4ed', symbolColor: '#3d3d3a' }), height: 39 }); // DESIGN.md --side; one short of the bar, to keep its line
+const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#191919', symbolColor: '#c4c4c4' } : { color: '#faf9f5', symbolColor: '#3d3d3a' }), height: 39 }); // DESIGN.md --bg; one short of the bar, to keep its line
 function createWindow() {
   win = new BrowserWindow({
     ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Bobbo connection', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5', autoHideMenuBar: true, // DESIGN.md --bg
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#faf9f5', autoHideMenuBar: true, // DESIGN.md --bg
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: barColors() } : {}), // the top bar is ours (Dec 27, 2026)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },
   });
