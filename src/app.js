@@ -285,11 +285,17 @@ function renderSide() {
   const waitsOn = (s) => !!(s.asking || (s.project && s.project.waits)); // a question of its own, or a task of its project (Dec 24, 2026)
   const needs = filter === 'archived' ? [] : list.filter((s) => !s.worker && (waitsOn(s) || s.limited)).sort((a, b) => (waitsOn(b) ? 1 : 0) - (waitsOn(a) ? 1 : 0) || b.updated - a.updated);
   if (needs.length) {
+    const from = nodes.length;
     const nAsk = needs.filter(waitsOn).length; const nLim = needs.length - nAsk;
     const sub = [nAsk ? `${nAsk} waiting for your answer` : '', nLim ? `${nLim} stopped by a usage limit` : ''].filter(Boolean).join(', ');
     add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub, cls: 'sect' }));
     if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
     for (const s of needs) placed.add(s.key);
+    // Dec 27, 2026: one clay box holds the whole section, instead of a tint on each row
+    const inside = nodes.splice(from); const wrap = kept('needs-box', '', () => el('div', 'needs-box'));
+    inside.forEach((n, i) => { if (wrap.children[i] !== n) wrap.insertBefore(n, wrap.children[i] || null); });
+    while (wrap.children.length > inside.length) wrap.lastElementChild.remove();
+    add(wrap);
   }
   // Pinned (in your order)
   const pinned = org.pinOrder.map((k) => byKey.get(k)).filter((s) => s && !placed.has(s.key));
