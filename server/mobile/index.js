@@ -12,6 +12,7 @@ const { createFiles } = require('./files');
 const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
 const { createChats } = require('./chats');
+const { createChanges } = require('./changes');
 
 const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 4 * 1024;
 const PROOF_MS = 15e3; const PING_MS = 25e3; const GONE_MS = 1000; const FOLLOW_MS = 800; const LIVE_MS = 200; const SLOW_BYTES = 8 * 1024 * 1024;
@@ -30,6 +31,8 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     return v && items.fromHistory(v.items, { key: rec.key, fileId: () => null, live: null }).some((x) => x.type === 'user' && x.at >= rec.at - 5000 && shaOf(x.text) === rec.sha) ? 'sent' : null;
   } });
   const chats = createChats({ client, secret, files: fileIds.create({ secret, dataDir }), marks, sends });
+
+  const changes = createChanges({ client, dataDir, secret });
 
   // ---------- connections ----------
   const conns = new Set(); // proved: { ws, device, key (the open chat), turn }
@@ -51,17 +54,19 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     if (upsert.length || removed.length) tell(conns, 'chats', { upsert, removed });
   }
   function look(key) { // new items of an open chat, to everybody who has it open
-    const r = chats.look(key); if (r.reset) { for (const c of r.who) if (c.key === key) c.key = null; tell(r.who, 'reset', { key }); } else if (r.upsert.length) tell(r.who, 'items', { key, upsert: r.upsert });
+    const r = chats.look(key); if (r.reset) { for (const c of r.who) if (c.key === key) c.key = null; tell(r.who, 'reset', { key }); } else if (r.upsert.length) tell(r.who, 'items', { key, upsert: r.upsert }); return r.upsert ? r.upsert.length : 0;
   }
   const lives = new Map(); // key -> { timer, at, sent }
   function liveSoon(key) { const w = chats.views.get(key); if (!w) return; const l = lives.get(key) || { at: 0, sent: '' }; lives.set(key, l); if (!l.timer) l.timer = setTimeout(() => { l.timer = null; l.at = Date.now(); guard(() => sendLive(key, l)); }, Math.max(0, l.at + LIVE_MS - Date.now())); }
-  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } const d = { key, live: chats.live(key), background: client.background(key) }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
+  // what waits, to each phone that has another picture of it (c.queue): a message sent into a reply is told by `live` alone in the hub (Dec 27, 2026)
+  function sendQueue(key) { const w = chats.views.get(key); if (!w) return; const queue = chats.queue(key); const j = text(queue); const to = [...w.who].filter((c) => c.queue !== j); for (const c of to) c.queue = j; if (to.length) tell(to, 'queue', { key, queue }); }
+  function sendLive(key, l) { look(key); const w = chats.views.get(key); if (!w) { lives.delete(key); return; } sendQueue(key); const d = { key, live: chats.live(key), background: client.background(key), memory: chats.memory(key), todo: w.todo.out() }; const j = text(d); if (j !== l.sent) { l.sent = j; tell(w.who, 'live', d); } } // the items first: words that just became a message are never gone in between
   const guard = (f) => { try { return f(); } catch (e) { log('phone gateway: ' + (e && e.stack || e)); return undefined; } };
   const unwatch = client.watch((ch, d) => guard(() => {
     if (ch === 'live') { const l = d.live; if (l && l.error && !d.key.startsWith('new')) { marks.put(d.key, { id: 'er:' + l.startedAt, at: Date.now(), type: 'error', text: String(l.error).slice(0, 2000) }); } liveSoon(d.key); return; }
     if (ch === 'background') { liveSoon(d.key); listChanged(); return; }
     if (ch === 'switch') { const m = d.moved; marks.put(d.key, { id: 'sw:' + m.at, at: m.at, type: 'switch', from: m.from, to: m.to, why: m.why, resumed: d.resumed }); liveSoon(d.key); listChanged(); return; }
-    if (ch === 'queue') { const w = chats.views.get(d.key); if (w) tell(w.who, 'queue', { key: d.key, queue: chats.queue(d.key) }); listChanged(); return; }
+    if (ch === 'queue') { sendQueue(d.key); listChanged(); return; }
     if (ch === 'accounts') { if (!conns.size) return; const a = chats.accounts(); const j = text(a); if (j !== accountsWere) { accountsWere = j; tell(conns, 'accounts', { accounts: a }); } return; }
     if (ch === 'sessions' || ch === 'org' || ch === 'chat-prefs') listChanged();
   }));
@@ -83,13 +88,13 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   async function open(c, key) {
     known(key); c.turn += 1; const { turn } = c; const page = await chats.open(key, c, look); if (!conns.has(c) || c.turn !== turn) { if (c.key !== key) { const w = chats.views.get(key); if (w && w.who.delete(c) && !w.who.size) chats.views.delete(key); } throw new CallError('busy', 'Another chat was opened meanwhile.'); }
     const l = lives.get(key); if (l) l.sent = ''; // this phone has the page's picture, not the last one sent
-    chats.leave(c, key); c.key = key; client.read(key); page.chat.unread = false; return page;
+    chats.leave(c, key); c.key = key; c.queue = text(page.queue); client.read(key); page.chat.unread = false; return page;
   }
   let usageAt = 0;
   const CALLS = {
     async sync(c, a) { const page = a.open !== undefined && a.open !== null ? await open(c, a.open).catch((e) => { if (e.code === 'not-found') return undefined; throw e; }) : (CALLS['chat-close'](c), undefined); if (!shown.size) shown = new Map(chats.list().map((x) => [x.key, text(x)])); else if (listTimer === null) sendList(); const l = chats.list(); return { chats: l.filter((x, i) => i < 100 || x.pinned || x.state !== 'idle'), accounts: chats.accounts(), folders: [...chats.folders()].slice(0, 100).map(([id, cwd]) => ({ id, name: path.basename(cwd) || cwd })), ...(page ? { open: page } : {}) }; },
     async chats(_c, a) {
-      const limit = Math.max(1, Math.min(100, Number(a.limit) || 50)); const l = chats.list(); const q = typeof a.query === 'string' ? a.query.trim().slice(0, 200) : '';
+      const limit = Math.max(1, Math.min(100, Number(a.limit) || 50)); const l = chats.list(a.archived === true ? client.archived() : undefined); const q = typeof a.query === 'string' ? a.query.trim().slice(0, 200) : '';
       if (q) { const low = q.toLowerCase(); const hit = new Set(l.filter((x) => (x.title + ' ' + x.folder).toLowerCase().includes(low)).map((x) => x.key)); const r = await client.search(q).catch(() => null); for (const x of (r && r.results) || []) hit.add(x.key); return { chats: l.filter((x) => hit.has(x.key)).slice(0, limit), more: false }; }
       const from = Number.isFinite(a.before) ? l.filter((x) => x.updatedAt < a.before) : l; return { chats: from.slice(0, limit), more: from.length > limit };
     },
@@ -109,8 +114,23 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       return { ok: client.answer(a.key, String(a.askId), { decision: a.decision, answers: Object.fromEntries(Object.entries(a.answers || {}).slice(0, 20).map(([q, v]) => [q, Array.isArray(v) ? v.join(', ') : String(v)])), message: words(a.message) }) };
     },
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
+    'chat-organise': async (_c, a) => {
+      const put = () => client.archived().find((x) => x.key === a.key); const chat = (a.archived === false && put()) || known(a.key); const op = {};
+      if (a.title !== undefined) { op.title = words(a.title).replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }
+      if (op.archived && chat.state !== 'idle') throw new CallError('busy', 'This chat is still working.');
+      if (!await client.organise(a.key, op)) throw new CallError('failed', 'That did not work on the PC.'); listChanged(); const now = client.chat(a.key) || put(); if (!now) throw gone('That chat is not in the list any more.'); return { chat: chats.chatOut(now) };
+    },
+    commands: (_c, a) => ({ commands: chats.commands(known(a.key).key) }),
+    compact: (_c, a) => { // as the PC's Compact button: Claude Code's own /compact
+      if (!/^(idle|background)$/.test(known(a.key).state)) throw new CallError('busy', 'Wait until the reply is done.'); if (!chats.canCompact(a.key)) throw new CallError('not-allowed', 'Only when Claude answered last and answers next.');
+      const r = client.send(a.key, '/compact', []); if (r.status === 'refused') throw new CallError('failed', r.reason || 'That did not work on the PC.'); return {};
+    },
     'usage-refresh': () => { if (Date.now() - usageAt > 60e3) { usageAt = Date.now(); client.refreshUsage(); } return {}; },
     artifacts: async (_c, a) => { if (a.key !== undefined && a.key !== null) known(a.key); return { artifacts: await chats.artifacts(a.key) }; },
+    helper: (_c, a) => chats.helper(known(a.key).key, a.id, a.before),
+    'helper-stop': async (_c, a) => ({ ok: await client.stopHelper(known(a.key).key, a.id) }),
+    changes: (_c, a) => changes.list(known(a.key).key, a.view),
+    'change-file': (_c, a) => changes.file(known(a.key).key, a.view, a.id),
     'file-ticket': async (c, a) => { known(a.key); return files.fileTicket(c.device, await chats.found(a.key, String(a.fileId))); },
     'upload-ticket': (c, a) => files.uploadTicket(c.device, a),
     devices: (c) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === c.device })) }),
@@ -171,7 +191,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   srv.on('error', (e) => log('phone gateway: ' + e.message));
   const timers = [
     setInterval(() => guard(() => { for (const id of new Set([...conns].map((c) => c.device))) if (!has(id)) drop(id); }), GONE_MS), // removed on the PC by server/mobile-cli.js
-    setInterval(() => { for (const key of [...chats.views.keys()]) guard(() => look(key)); }, FOLLOW_MS),
+    setInterval(() => { for (const key of [...chats.views.keys()]) guard(() => { if (look(key)) liveSoon(key); }); }, FOLLOW_MS),
     setInterval(() => { for (const c of [...conns, ...waiting]) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; try { c.ws.ping(); } catch { /* closing */ } } }, PING_MS),
   ];
   let over = false;

@@ -72,7 +72,7 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | Call | `a` | `v` |
 |---|---|---|
 | `sync` | `{ open?: key }` | `{ chats: [Chat], accounts: [Account], folders: [Folder], open?: ChatPage }`; also subscribes to `open`. `chats`: the newest 100, and older ones that are pinned or not idle; `chats` brings the rest. No `open` in the answer: that chat is gone |
-| `chats` | `{ query?, before?, limit? }` | `{ chats, more }` newest first, at most 100; `before` is the `updatedAt` of the last one; `query` searches titles and text |
+| `chats` | `{ query?, before?, limit?, archived? }` | `{ chats, more }` newest first, at most 100; `archived: true`: the archived ones in place of the others; `before` is the `updatedAt` of the last one; `query` searches titles and text |
 | `chat-open` | `{ key }` | `ChatPage`; this connection now follows that chat, and only that one |
 | `chat-more` | `{ key, before }` | `{ items, more, before }`; only for the open chat. A page is at most 100 items or 512 KB |
 | `chat-close` | `{}` | `{}` |
@@ -82,8 +82,15 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `unqueue` | `{ key, id }` | `{ removed }` |
 | `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
 | `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
+| `chat-organise` | `{ key, title?, pinned?, archived? }` | `{ chat }`; `busy`: a chat that is not `idle` is not archived |
+| `commands` | `{ key }` | `{ commands: [{ name, kind: 'skill'\|'command', text, atStart, desc }] }` |
+| `compact` | `{ key }` | `{}` Claude makes room: `busy` while it works, `not-allowed` where `memory.compact` is false |
 | `usage-refresh` | `{}` | `{}` at most once a minute |
 | `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
+| `changes` | `{ key, view?: 'uncommitted'\|'branch'\|'last' }` | `{ state, message?, view, branch, files: [Change], add, del, more }` |
+| `change-file` | `{ key, view?, id }` | `Change & { hunks: [{ lines: [Line] }], missing, cut?, note? }` |
+| `helper` | `{ key, id, before? }` | `{ id, type, title, state, startedAt?, endedAt?, items: [Item], more, before }`; `id`: of a `Task`, or `helper` of a step |
+| `helper-stop` | `{ key, id }` | `{ ok }` that one only; `ok:false`: it does not run any more, or Claude Code did not take it |
 | `file-ticket` | `{ key, fileId }` | `{ path, name, mime, size }` |
 | `upload-ticket` | `{ name, size, mime }` | `{ path }`; at most 25 MB each, 10 per message |
 | `devices` / `device-remove` | `{}` / `{ id }` | `{ devices: [{ id, name, pairedAt, lastSeen, current }] }` / `{ removed }` |
@@ -94,6 +101,14 @@ another Claude account answer `not-allowed` with its name. GPT accounts are not 
 `mode` is `ask` or `edit` (default `edit`); `full` cannot be given from the phone. An existing chat keeps its own mode.
 No terminal, no folder browsing, no paths, no push, commit, sign-in, key, import or developer call.
 
+**Rename, pin, archive** (Dec 27, 2026). `chat-organise` is the PC's own change, so both lists are one and other phones hear it by `chats` (an archived chat comes there under `removed`).
+A name is one line of at most 120 characters. An archived chat answers to no other call than this one with `archived: false`, which takes it back; archiving also unpins it. A pin or an
+archive takes the chat out of its folder in the PC's list, as there. There is no deleting, and the PC shows no Undo for what a phone did.
+
+**Commands and skills** (Dec 27, 2026). `commands` is what the PC's "/" menu has for the account that answers this chat next: ask again when that account changes. A pick puts `text` in the box and
+the person sends it as any message; `atStart`: it works only as the first word. `desc` is one line, without the place of any file. Left out: GPT's own prompt files (only the PC's box can fill them in),
+commands that would not reach Claude as one because it has first to hear what GPT did, and the @ search for project files (the PC's owner wants no file browsing from the internet).
+
 **Sending once.** `clientId` is a UUID the phone makes when the person presses send, and keeps with the unsent text until a `SendResult` arrives.
 `SendResult = { status: 'sent'|'sent-in'|'queued'|'refused'|'uncertain', key, reason? }`. The host writes `clientId` to
 `<userData>/mobile-sends.json` before it starts anything and the result after it; the same `clientId` again gives the same answer and starts nothing, also while the
@@ -103,12 +118,15 @@ A new chat has its real key (`mixed:...`) in the `SendResult` already; `chat-key
 ## 4. Data
 
 ```ts
-Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned,
-          state: 'idle'|'working'|'waiting'|'queued'|'background' }        // waiting: for the person
+Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned, archived? /* only when it is */,
+          state: 'idle'|'working'|'waiting'|'queued'|'background',         // waiting: for the person
+          ask?: { id, kind, tool?, text, options?: [label], look? } }      // what it waits for
 Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],
           limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }
 Folder  { id, name }                                                       // folders of existing chats, nothing else
-ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task] }
+ChatPage{ chat: Chat, items: [Item], more, before, live: Live|null, queue: [Queued], background: [Task], memory?: Memory|null, todo?: Todo|null }
+Memory  { usedPct, tokens, window, compact /* `compact` works now */ }     // how full the chat's memory is; null: not known
+Todo    { items: [{ text, state: 'done'|'now'|'next' }], more, at }       // what is left to do; null: the chat keeps no list. more: items not sent (over 100)
 Queued  { id, text, at, by }                                               // also a message sent into this reply that Claude has not read yet
 Task    { id, type, title, state: 'running'|'ok'|'error'|'stopped', startedAt, endedAt? }
 FileRef { id, name, mime, size, kind: 'image'|'svg'|'html'|'visual'|'pdf'|'text'|'other', missing? }
@@ -117,7 +135,7 @@ Artifact{ id, key, chatTitle, file: FileRef, title, summary, at }
 Item = { id, at, type, ... }      // id: unique in the chat and the same after reopening, reconnecting and restarting
   user      { text, files: [FileRef], clientId?, from? }                   // from: the name of the chat that sent it; then these are not the person's words
   assistant { text }                                                       // Markdown
-  step      { kind, name, detail, state: 'running'|'ok'|'error'|'interrupted'|'unknown', exitCode?, endedAt?, output?, parent? }
+  step      { kind, name, detail, state: 'running'|'ok'|'error'|'interrupted'|'unknown', exitCode?, endedAt?, output?, parent?, helper? }
   plan      { text, state: 'open'|'approved'|'rejected'|'unknown' }
   question  { questions: [{ question, header, multi, options: [{ label, description }] }],
               state: 'open'|'answered'|'skipped'|'unknown', answers? /* { [question text]: the answer's text } */ }
@@ -128,7 +146,9 @@ Item = { id, at, type, ... }      // id: unique in the chat and the same after r
 
 Live { runId, phase: 'starting'|'thinking'|'writing'|'preparing'|'tool'|'waiting', accountId, account, startedAt,
        text /* the answer so far */, steps: [step Item], ask: Ask|null }
-Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions? }
+Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?, full?: Full, missing? /* characters that did not fit; none: this is all of it */ }
+Full { command?, file?: { path, inside, exists, hidden? }, hunks?: [{ lines: [Line] }], fields?: [{ name, value }] }   // of a permission: everything the tool is given
+Line = [' '|'+'|'-', number before | null, number after | null, text]
 ```
 - `kind` of a step: `read edit search web shell build test agent browser file other`. `build` and `test` only when the command itself says so. The phone words it.
 - A step's id is `t:` + the tool call's id, live and from history alike, so the two merge. `state` comes from the tool's own result; `exitCode` only when the runner gave one.
@@ -139,7 +159,20 @@ Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?
 - GPT: a running turn calls its steps `item_0`, `item_1` ... and begins again at each turn; the history file has other ids. So `live` alone shows a GPT step that runs, and it
   joins `items` under its lasting id when its result is in.
 - `detail` of a step on a file has the last two parts of its path only. A `switch` from history alone (`carried`) comes from the app's own "carry on" message.
+- **Seeing all of what you allow** (Dec 27, 2026). `full` holds the whole command, or the file with its old and new lines, and in `fields` every other thing the tool is given, so nothing
+  is left out in silence: over 60 000 characters in all, `missing` counts the rest, and the phone must say so next to the button. `detail` alone is honest too (the whole command, or the
+  file, with "[N more characters]" at its end). `file.path` is relative inside the chat's folder; outside it (`inside: false`, also through a link) it is the whole path: the one place
+  where a path of the PC is shown, as that is what the person must see. `exists`: a `Write` replaces a file; `hidden`: its old lines are not shown (a login or a key, too big, no text).
+  Numbers are null when the place in the file is not known. Characters that hide or turn text are written `<U+202E>`.
+- `memory` (Dec 27, 2026) is what Claude Code or Codex itself wrote last, never a guess: show it from 80%, as the PC does. `compact` sends Claude Code's `/compact`: it is a short reply of its own
+  (`live`), after it the number is small or null. It cannot be taken back, so ask once. `compact: false`: GPT answers next (Codex makes room by itself), or Claude has first to hear what GPT did.
+- `todo` (Dec 27, 2026) is the chat's own list, from the calls that keep it (Claude's tasks or to-do list, GPT's plan), in the chat's order; the one touched last counts. Nothing is made up: a
+  list that was last touched far back in a very long chat may be null. When a reply was stopped, `now` stays where it was: read it together with `Chat.state`.
 - `thinking` text is never sent: the phase is all the phone gets.
+
+- **Answering from the list.** With `options` the ask is one short question: `text` is the whole question, and a press sends `answer { key, askId: ask.id, decision: 'allow', answers: { [text]: label } }`.
+  With `look: true` it must be opened: several or long questions, a plan, and every permission. A permission has only the tool's name there, never a part of the command, and must not
+  get a button in the list.
 
 ### Events
 | `ch` | `d` | to |
@@ -149,8 +182,21 @@ Ask  { id, kind: 'permission'|'question'|'plan', tool, detail, plan?, questions?
 | `chat-key` | `{ from, to }` | everyone (never sent in API 1) |
 | `items` | `{ key, upsert: [Item] }` | who has the chat open |
 | `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
-| `live` | `{ key, live, background }` at most 5 a second | who has the chat open |
-| `queue` | `{ key, queue }` | who has the chat open |
+| `live` | `{ key, live, background, memory?, todo? }` at most 5 a second | who has the chat open |
+| `queue` | `{ key, queue }` all that waits, also when a message went into the running reply (`sent-in`), when Claude has read it, and when it was taken back | who has the chat open |
+
+### Notifications (Dec 27, 2026)
+There is no push service: the app keeps its own connection open. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
+tests' stand-in for Claude: a reply that ends and a question after it are three `chats` events of about 300 bytes, and steady work in between sends none. `accounts` (about 1 KB) comes when
+a limit changes, and otherwise at most every 15 s while a reply runs. So there is no quiet mode.
+- **Needs you:** `state` is `waiting`. `ask.id` names the ask: tell it once, also after a reconnect, and take the notification back when the chat comes without this `ask` (answered on the PC or
+  another phone). `ask.options` may be buttons of the notification, by the same rule as in the list; with `look` it only opens the chat.
+- **Done:** `unread` becomes true, or `state` goes from `working`, `waiting` or `queued` to `idle` or `background` while `unread` is true. A reply that failed or was stopped counts as done too: open the chat
+  to see how it ended. A reply that ends while its chat is open in the PC's window and that window has the focus is not `unread`, also when
+  nobody sits there. The change of `state` still comes, so the app may offer to tell that one too. Take the notification back when `unread` is false again.
+- **After a lost connection** nothing is replayed: `sync` (without `open`) has every chat that waits, and the newest 100. Compare `ask.id` and `unread` with what was told before.
+- The host pings each connection every 25 s (WebSocket ping; the library answers by itself), which also keeps proxies from closing it. The app's own `ping` is how it notices a dead one.
+- Back in front: `sync { open }`.
 
 ## 5. Files
 
@@ -161,6 +207,21 @@ tidied). The very words of a message with a file from the PC are refused (`bad-r
 `Content-Disposition: attachment`. A file that is gone, or that the phone may not have, has `missing: true` and size 0; its name and summary stay.
 Never served: network and device paths, second streams (`a.txt:x`), links that lead to one of these, and in the app's data folder anything but `attachments`, and all under a folder `.tasmeer-android` (the signing key).
 An artifact is a file or visual a chat showed (`send_user_file`): the link to its chat is the chat's history itself.
+
+### Changes (Dec 27, 2026)
+Read only: there is no call to commit, push or discard. `Change = { id, path /* inside the project */, from? /* its name before */, status: 'M'|'A'|'D'|'R'|'T'|'same'|'gone', add, del, binary?, hidden? }`.
+`view` is as in the PC's Changes list: not committed yet (the default), the whole branch, or what the last reply did. `state`: `ok`, or `no-folder`, `no-repo`, `no-git`, `error` with a `message`
+for the person. `more`: files not listed. An `id` counts for its chat and view, and only while that file is in the list (`not-found`: ask for the list again). `hidden`: a login, a key,
+an `.env` file, or something that leads out of the project; it is named, and `change-file` answers `not-allowed`. At most 4000 lines or 512 KB: `missing` counts the lines that are not
+there, `cut` says that a line (at 2000 characters) or a new file was shortened. There is no event for changes: ask when the person opens them, and again when a reply ends.
+
+### One helper (Dec 27, 2026)
+A helper agent has a log of its own: `helper` gives it as items (the task it got as `user`, its steps, its words), the newest page first and older ones by `before`, as `chat-more`. When it is
+over, its last `assistant` item is its result. `state` is that of the `Task`, or `unknown` when nobody can tell any more. A step of kind `agent` has `helper` as soon as its id is known, also in
+old chats; a command left running in the background is a `Task` with no items. Not in it: thinking, and files (a helper's own files have no id). `not-found`: this chat has no such helper, or
+its log is gone. There is no event for a helper's steps: ask again while it is on the screen (every 3 s is enough). `helper-stop` works on every `Task` that is `running`, helper or command: the
+answer and the other tasks go on, and `live` then tells `stopped`. Claude may start a short reply of its own to say that it ended.
+A helper the answer itself waits for is no `Task`: it has no `helper` id until its result is in, and only `stop` ends it, with the answer.
 
 ## 6. Visuals (`tmviz` 1)
 

@@ -8,6 +8,9 @@ const { makePc, sleep, until, uuid } = require('./helpers/mobile-rig.cjs');
 async function pc(o, f) { const p = makePc(o); try { await f(p); } finally { await p.stop(); } }
 const show = (files, caption = '') => ({ type: 'tool_use', id: 'toolu_' + uuid().slice(0, 8), name: 'mcp__tasmeer_multi__send_user_file', input: { files, caption } });
 
+// the calls of Dec 27, 2026, each with an argument that would do something in a chat the phone may use
+const NEW = [['changes', {}], ['change-file', { id: 'x' }], ['helper', { id: 'x' }], ['helper-stop', { id: 'x' }], ['chat-organise', { title: 'Mine now' }], ['chat-organise', { archived: true }], ['chat-organise', { pinned: true }], ['compact', {}], ['commands', {}]];
+
 test('unpaired, unconfirmed and removed phones get nothing, also on a socket already open', () => pc({}, async (p) => {
   const c = p.chat('shop', [['secret words', 'hi']]); await p.start(); const good = await p.pair();
   const no = await p.phone({ deviceId: 'ffffffffffff', key: good.key }, { expectReady: false }); assert.equal(no.closed, 4401);
@@ -27,16 +30,23 @@ test('a call right after the removal is not answered with data, and tickets of a
   assert.equal((await p.request('GET', tk.path)).status, 404); assert.equal((await p.request('POST', up.path, { body: 'abc' })).status, 404);
 }));
 
+test('the newer calls are doors of the same house: nothing before the proof, without the yes on the PC, or after the removal', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['secret words', 'hi']]); await p.start(); const mute = await p.phone(null, { auth: false }); NEW.forEach(([m, more], i) => mute.raw({ t: 'call', id: i + 1, m, a: { key: c.key, ...more } })); await sleep(300); assert.deepEqual(mute.msgs.map((m) => m.t), ['hello']);
+  const w = await p.phone(await p.pair({ confirm: false }), { expectReady: false }); assert.equal(w.closed, 4425);
+  for (const [i, [m, more]] of NEW.entries()) { const dev = await p.pair({ name: 'P' + i }); const a = await p.phone(dev); p.auth().remove(dev.deviceId); const r = await a.ret(m, { key: c.key, ...more }); assert.equal(r.ok, false, m); await until(() => a.closed !== null, 3000, 'the cut'); assert.ok(!a.msgs.some((x) => x.t === 'ret' && x.ok), m); }
+  const good = await p.phone(await p.pair()); const { chats } = await good.call('sync', {}); assert.deepEqual(chats.map((x) => [x.title, x.pinned]), [['secret words', false]], 'nothing of it was done');
+}));
+
 test('a phone can remove another one, which is cut off at once', () => pc({}, async (p) => {
   p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair({ name: 'A' })); const devB = await p.pair({ name: 'B' }); const b = await p.phone(devB);
   assert.deepEqual(await a.call('device-remove', { id: devB.deviceId }), { removed: true }); await until(() => b.closed !== null, 2000, 'the cut'); assert.equal(b.closed, 4403); assert.deepEqual(await a.call('device-remove', { id: devB.deviceId }), { removed: false });
 }));
 
 test('chats that are not in the list are refused in every call: made up, archived, another engine, the new-chat box', () => pc({}, async (p) => {
-  const c = p.chat('shop', [['hello', 'hi']]); const arch = p.chat('old', [['put away', 'yes']]); const h = await p.start(); await h.call('organise', { kind: 'archive', key: arch.key, on: true }); const a = await p.phone(await p.pair()); assert.deepEqual((await a.call('sync', {})).chats.map((x) => x.key), [c.key]);
-  for (const key of ['new', 'claude:' + uuid(), 'codex:x', '__proto__', arch.key, '', null, 5, {}]) for (const [m, more] of [['chat-open', {}], ['send', { clientId: uuid(), text: 'x' }], ['stop', {}], ['set-chat', { accountId: 'c-two' }], ['chat-more', { before: 'x' }], ['unqueue', { id: 'x' }], ['answer', { askId: 'x', decision: 'allow' }], ['file-ticket', { fileId: 'x' }], ['artifacts', {}]]) {
+  const c = p.chat('shop', [['hello', 'hi']]); const arch = p.chat('old', [['put away', 'yes']]); const h = await p.start(); await h.call('organise', { kind: 'archive', key: arch.key, on: true }); const dev = await p.pair(); const first = await p.phone(dev); assert.deepEqual((await first.call('sync', {})).chats.map((x) => x.key), [c.key]);
+  for (const key of ['new', 'claude:' + uuid(), 'codex:x', '__proto__', arch.key, '', null, 5, {}]) { const a = await p.phone(dev); for (const [m, more] of [['chat-open', {}], ['send', { clientId: uuid(), text: 'x' }], ['stop', {}], ['set-chat', { accountId: 'c-two' }], ['chat-more', { before: 'x' }], ['unqueue', { id: 'x' }], ['answer', { askId: 'x', decision: 'allow' }], ['file-ticket', { fileId: 'x' }], ['artifacts', {}], ...NEW]) {
     if (m === 'artifacts' && key === null) continue; const r = await a.ret(m, { key, ...more }); assert.equal(r.ok, false, `${m} ${JSON.stringify(key)}`); assert.match(r.e.code, /^(not-found|bad-request)$/);
-  }
+  } }
   await sleep(200); assert.equal(p.starts().length, 0);
 }));
 

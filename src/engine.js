@@ -592,6 +592,9 @@ function runOnce(root, { acct, chat, prompt }, on) {
     _stdin: child.stdin, // tests only: break the pipe
     rebind: (on2) => { emit = on2; },
     bgTasks: () => bg.slice(),
+    // Stop one background task (a helper agent, a command left running) and nothing else: the Agent SDK's stopTask (Dec 27, 2026).
+    // Resolves true when Claude Code took it, false when it refused or gave no answer.
+    stopTask: (id) => (twoWay ? ask({ subtype: 'stop_task', task_id: id }, 10000).then((a) => !!a && !a.error) : Promise.resolve(false)),
     stop() {
       stopping = true; idle = false; clearTimeout(graceTimer); clearTimeout(quiet); quiet = null;
       // Messages sent into the reply that Claude has not read: Claude Code drops them with the interrupt (cancel_queued)

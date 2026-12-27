@@ -8,7 +8,7 @@ const codexsegs = require('./codexsegs'); // Dec 21, 2026, round 2: a Codex chat
 const branch = require('./branch'); // Dec 21, 2026, round 2: only the branch Claude Code continues (src/branch.js)
 const { createChatFiles } = require('./chatfiles'); // which chat files there are (Dec 22, 2026)
 const { stripCatchUp } = require('./mixed'); // a mixed chat's messages carry a catch-up block in front (mixed.js)
-const { stepOf, resultOf } = require('./mobile/items'); // what the phone shows of a step (Dec 27, 2026)
+const { stepOf, todoOf, resultOf } = require('./mobile/items'); // what the phone shows of a step (Dec 27, 2026)
 
 const CLAUDE_DIR = path.join(MAIN.claude, 'projects');
 const CODEX_DIR = path.join(MAIN.codex, 'sessions');
@@ -256,14 +256,14 @@ function normalizeFull(engine, e) {
     if (e.isSidechain || e.isMeta) return items; base = e.uuid || ''; const c = e.message && Array.isArray(e.message.content) ? e.message.content.filter(Boolean) : [];
     if (e.type === 'assistant') {
       const calls = c.filter((x) => x.type === 'tool_use'); let n = 0; // normalize makes exactly one item of each, in this order
-      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); if (it.role === 'ask') it.full = x.input.questions.slice(0, 4); }
+      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); const todo = todoOf(x.name, x.input); if (todo) it.todo = todo; if (it.role === 'ask') it.full = x.input.questions.slice(0, 4); }
     } else if (e.type === 'user') {
       const back = c.filter((x) => x.type === 'tool_result' && x.tool_use_id); const more = back.length === 1 ? e.toolUseResult : null; const said = items.find((x) => x.role === 'answered');
       for (const x of back) { const answers = more && more.answers && typeof more.answers === 'object' ? more.answers : back.length === 1 && said && said.pairs.length ? Object.fromEntries(said.pairs) : null; items.push({ role: 'result', id: String(x.tool_use_id), ts, ...resultOf(x, more), ...(answers ? { answers } : {}) }); }
     }
   } else if (e.type === 'response_item' && e.payload) {
     const p = e.payload; base = p.id ? `${p.id}:${ts}` : ''; const call = items.find((x) => x.role === 'tool');
-    if (call) { call.id = p.call_id || p.id || ''; call.step = stepOf(p.type === 'web_search_call' ? 'web search' : p.name || 'shell', p.arguments ?? p.input ?? p.action); if (p.type === 'web_search_call' && p.status && call.id) items.push({ role: 'result', id: call.id, ts, ...resultOf({ status: p.status }) }); }
+    if (call) { call.id = p.call_id || p.id || ''; call.step = stepOf(p.type === 'web_search_call' ? 'web search' : p.name || 'shell', p.arguments ?? p.input ?? p.action); const todo = p.type === 'function_call' && todoOf(p.name, p.arguments); if (todo) call.todo = todo; if (p.type === 'web_search_call' && p.status && call.id) items.push({ role: 'result', id: call.id, ts, ...resultOf({ status: p.status }) }); }
     if (/_output$/.test(p.type || '') && p.call_id) items.push({ role: 'result', id: p.call_id, ts, ...resultOf(p) });
   }
   if (base) items.forEach((it, i) => { it.uid = base + ':' + i; });
@@ -639,6 +639,13 @@ function agentLogTimes(file, ids) {
   }
   return out;
 }
+// What one helper agent did, from that log, as { full: true } gives a chat (Dec 27, 2026, for the phone): its last 30 MB. null: no such log.
+function agentItems(file, id) {
+  if (!/^[\w-]{1,64}$/.test(String(id))) return null; // an id, never a path
+  const log = path.join(path.dirname(file), path.basename(file, '.jsonl'), 'subagents', 'agent-' + id + '.jsonl');
+  let size; try { size = fs.statSync(log).size; } catch { return null; }
+  return linesIn(log, Math.max(0, size - 30 * 1024 * 1024), size, size).flatMap((e) => normalizeFull('claude', { ...e, isSidechain: false }));
+}
 // every way a message's words may come back out of a history file (src/mobile/attached.js asks before a phone's words go in)
 function readAs(text) { const t = stripCatchUp(text).text; return [String(text || ''), t, commandText(t)].filter(Boolean); }
-module.exports = { readAs, codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };
+module.exports = { readAs, codexSays, setCodex, unfollow, segsOf, readTail, agentLogTimes, agentItems, lastTalk, rename, readAll, claudeModelsSeen, list, forgetAppChats, readBefore, readAfter, itemsUpTo, findFile, loadCache, saveCache, toolItem, normalize };

@@ -97,7 +97,7 @@ function onUser(text) {
     const pre = ctxTokens; ctxTokens = 12000;
     sys('compact_boundary', { compact_metadata: { trigger: 'manual', pre_tokens: pre } });
     if (WRITE) { const fs = require('fs'); const path = require('path'); fs.mkdirSync(ownDir(), { recursive: true }); fs.appendFileSync(path.join(ownDir(), SID + '.jsonl'), JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual', preTokens: pre }, uuid: require('crypto').randomUUID(), sessionId: SID, timestamp: new Date().toISOString(), isSidechain: false }) + '\n'); }
-    say('Compacted.'); result('Compacted.'); return;
+    setTimeout(() => { say('Compacted.'); result('Compacted.'); }, Number(process.env.TM_FAKE_COMPACT_MS) || 0); return; // a real one takes a while
   }
   // [ARGV]: first says how it was started (its arguments and its own pid), then carries on with the rest of the tags
   if (text.includes('[ARGV]')) say('ARGV ' + JSON.stringify(process.argv.slice(2)) + ' PID ' + process.pid);
@@ -161,6 +161,13 @@ function onUser(text) {
     return;
   }
   // [PERM] (Dec 18, 2026): asks for a permission (Bash: echo hi) and answers 'PERM <allow or deny>: <the app's words>' once the app replies
+  // [PERM={"tool_name":...,"input":...}]: the same with that tool and input; [ASK={"questions":[...]}]: the same with those questions (Dec 27, 2026)
+  const own = /\[(PERM|ASK)=(\{[^]*\})\]/.exec(text);
+  if (own) {
+    const req = JSON.parse(own[2]); out({ type: 'control_request', request_id: 'own-' + Date.now(), request: { subtype: 'can_use_tool', ...(own[1] === 'ASK' ? { tool_name: 'AskUserQuestion', input: req } : req) } });
+    waitingAsk = (resp) => { const r = (resp && resp.response) || {}; say('OWN ' + r.behavior + ' ' + JSON.stringify((r.updatedInput && r.updatedInput.answers) || {})); result('OWN'); };
+    return;
+  }
   if (text.includes('[PERM]')) {
     const rid = 'perm-' + Date.now();
     out({ type: 'control_request', request_id: rid, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'echo hi' } } });
@@ -187,6 +194,14 @@ function onUser(text) {
       setTimeout(() => { sys('init', { cwd: process.cwd(), model: 'fake' }); say('HELPER DONE'); result('HELPER DONE'); maybeExit(); }, 50);
     }, HELPER_MS);
     return;
+  }
+  // [TWO] (Dec 27, 2026): two helper agents at once, agent1 and agent3; both end after HELPER_MS, unless stop_task took one before
+  if (text.includes('[TWO]')) {
+    const two = [T1, { ...T1, task_id: 'agent3', run_id: 'r3', description: 'reader' }]; msgStart();
+    for (const t of two) out({ type: 'assistant', session_id: SID, parent_tool_use_id: null, message: { role: 'assistant', model: 'fake', content: [{ type: 'tool_use', id: 'toolu_' + t.task_id, name: 'Agent', input: { run_in_background: true, description: t.description } }] } });
+    setTasks(two);
+    for (const t of two) { sys('task_started', { ...t, tool_use_id: 'toolu_' + t.task_id, is_backgrounded: true }); out({ type: 'user', session_id: SID, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_' + t.task_id, content: 'Async agent launched successfully.' }] }, tool_use_result: { isAsync: true, status: 'async_launched', agentId: t.task_id } }); }
+    say('LAUNCHED'); result('LAUNCHED'); setTimeout(() => setTasks([]), HELPER_MS); return;
   }
   if (text.includes('[STEP]')) return step(text);
   // TM_FAKE_ANSWER (Dec 18, 2026, "Write it for me"): every plain message is answered with exactly this text (\n for a new line)
@@ -275,6 +290,10 @@ process.stdin.on('data', (d) => {
     else if (sub === 'cancel_async_message') { // withdraw a waiting message
       const i2 = queued.findIndex((q) => q.uuid && q.uuid === m.request.message_uuid); if (i2 >= 0) queued.splice(i2, 1);
       out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { cancelled: i2 >= 0 } } });
+    } else if (sub === 'stop_task') { // the Agent SDK's stopTask: that one ends, the rest goes on. The list first: how it ended is told after it
+      const t = tasks.find((x) => x.task_id === m.request.task_id);
+      out({ type: 'control_response', response: t ? { subtype: 'success', request_id: m.request_id, response: {} } : { subtype: 'error', request_id: m.request_id, error: 'No task found with ID: ' + m.request.task_id } });
+      if (t) { setTasks(tasks.filter((x) => x !== t)); sys('task_notification', { task_id: t.task_id, run_id: t.run_id, status: 'stopped', output_file: 'x' }); }
     } else if (sub === 'set_model' && m.request.model === 'refuse-me') { // a model Claude Code will not switch to
       out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'refuse-me needs usage-credits consent: run /model first' } });
     } else if (sub === 'set_model' || sub === 'set_permission_mode' || sub === 'apply_flag_settings') {

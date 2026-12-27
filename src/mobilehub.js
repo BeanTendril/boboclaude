@@ -11,7 +11,7 @@ function createMobileHub(d) {
   const watchers = new Set();
   const tell = (ch, x) => { for (const f of watchers) { try { f(ch, x); } catch (e) { d.log('phone gateway: ' + (e && e.stack || e)); } } }; // a listener's trouble never reaches a run
   const meta = (key) => d.prefs().meta[key] || {};
-  const listed = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !s.archived && !s.archivedFile && !meta(s.key).archived && !d.facts(s.key).worker;
+  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const ours = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
   const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
 
   // ---------- what a message holds: words, and the files this app attached to it ----------
@@ -19,11 +19,12 @@ function createMobileHub(d) {
   const marked = (items) => items.map((x) => (x && x.role === 'user' ? { ...x, attached: attached.of(x.text, Date.parse(x.ts || '')) } : x));
 
   // ---------- background tasks: what runs, and how the last ones ended (kept in memory only) ----------
+  const stopped = new Set(); // ids the phone stopped: Claude Code may say how a task ended only after it left the list
   const tasks = new Map(); // chat key -> Map(task id -> { id, type, title, state, startedAt, endedAt })
   function onBackground(key, list, { statusOf = () => '', over = false } = {}) {
     const mine = tasks.get(key) || new Map(); tasks.set(key, mine); const now = Date.now();
     for (const t of list) if (!mine.has(t.id) || mine.get(t.id).state !== 'running') mine.set(t.id, { id: String(t.id), type: String(t.type || ''), title: String(t.description || ''), state: 'running', startedAt: now });
-    for (const t of mine.values()) if (t.state === 'running' && !list.some((x) => x.id === t.id)) { t.state = ENDED[statusOf(t.id)] || (over ? 'stopped' : 'ok'); t.endedAt = now; }
+    for (const t of mine.values()) if (t.state === 'running' && !list.some((x) => x.id === t.id)) { t.state = stopped.delete(t.id) ? 'stopped' : ENDED[statusOf(t.id)] || (over ? 'stopped' : 'ok'); t.endedAt = now; }
     for (const [id, t] of mine) if (mine.size > 20 && t.state !== 'running') mine.delete(id);
     tell('background', { key });
   }
@@ -35,7 +36,7 @@ function createMobileHub(d) {
   }
   function chat(s, only = d.lock()) { // only: the one Claude account that may run, read once for a whole list
     const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
-    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s) };
+    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s), ...(away(s) ? { archived: true } : {}) };
   }
 
   // ---------- reading a chat for somebody else than the window: the caller keeps `v` and asks what is new ----------
@@ -65,6 +66,7 @@ function createMobileHub(d) {
     async all(key) { const s = find(key) && await d.withFiles(find(key)); if (!s) return []; return marked(s.engine === 'mixed' ? d.readMixed(s, FULL).items : await d.history.readAll(s.engine, s.file, FULL)); },
   };
 
+  const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
@@ -72,11 +74,30 @@ function createMobileHub(d) {
     watch(f) { watchers.add(f); return () => watchers.delete(f); },
     chats: () => { const only = d.lock(); return d.sessions().filter(listed).map((s) => chat(s, only)); },
     chat: (key) => { const s = find(key); return s && chat(s); },
+    archived: () => { const only = d.lock(); return d.sessions().filter((s) => ours(s) && away(s)).map((s) => chat(s, only)); },
+    // rename, pin, archive: the window's own change (organise), without its Undo and without a box on the PC. false: it did not work
+    async organise(key, { title, pinned, archived }) {
+      const s = d.sessions().find((x) => x.key === key && ours(x)); if (!s || (s.engine === 'claude' && !fs.existsSync(s.file))) return false; // a new name is written into the chat's file, and would make a deleted one again
+      if (title !== undefined && !await d.organise({ kind: 'rename', key, title, quiet: true })) return false;
+      if (pinned !== undefined && pinned !== !!meta(key).pin) await d.organise({ kind: 'pin', key, on: pinned });
+      return archived === undefined || archived === away(s) || d.organise({ kind: 'archive', key, on: archived, quiet: true });
+    },
     accounts: () => d.accounts(),
+    // how full the chat's memory is ({ tokens, window } or null), read again only when its file grew; the window's own reading stays as it is
+    memory(key) {
+      const s = find(key); if (!s) return null; const sig = [d.chatPrefs(key, s.engine).model, ...(s.engine === 'mixed' ? s.parts || [] : [s]).map((x) => { try { const t = fs.statSync(x.file); return t.size + ':' + t.mtimeMs; } catch { return ''; } })].join('|');
+      const was = full.get(key); if (was && was.sig === sig) return was.c; let c = null; try { c = d.contextOf(key); } catch { /* busy: at the next look */ } full.set(key, { sig, c }); return c;
+    },
+    commands: () => d.commands(),
+    // does a slash command reach the one who answers next as one? Not when he is first told what another agent did meanwhile
+    engineOf: (key) => { const s = find(key); const acct = s && d.getAcct(chat(s).accountId); return acct ? acct.engine : ''; }, asTyped: (key, engine) => d.asTyped(key, engine),
     run: (key) => { const r = d.runs.get(key); return r && r.acct && !r.done ? { live: r.live, accountId: r.acct.id } : null; },
     // what waits: messages for the next reply, and the ones sent into this reply that Claude has not read yet
     waiting: (key) => { const r = d.runs.get(key); return [...((r && !r.done && r.live.said) || []).filter((x) => !x.taken).map((x) => ({ id: x.id, prompt: x.text, at: x.at, by: 'you' })), ...d.queueOf(key).map((x) => ({ id: x.id, prompt: x.prompt, at: x.at, by: x.by }))].map(({ prompt, ...x }) => ({ ...x, text: attached.of(prompt, x.at).text })); },
     background: (key) => [...(tasks.get(key) || new Map()).values()].map((t) => ({ ...t })),
+    // what one helper agent of this chat did (raw items), or null; and stopping that one: false when it does not run (any more)
+    async helper(key, id) { const s = find(key) && await d.withFiles(find(key)); if (!s || typeof id !== 'string') return null; for (const x of s.engine === 'mixed' ? s.parts || [] : [s]) { const l = x.engine === 'claude' && x.file ? d.history.agentItems(x.file, id) : null; if (l) return l; } return null; },
+    async stopHelper(key, id) { const t = find(key) && (tasks.get(key) || new Map()).get(id); if (!t || t.state !== 'running') return false; stopped.add(id); const ok = await d.stopTask(key, id); if (!ok) stopped.delete(id); return ok; },
     reader,
     // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
     send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files)); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
@@ -90,6 +111,9 @@ function createMobileHub(d) {
     read: (key) => { if (find(key)) d.markRead(key); },
     refreshUsage: () => { d.handlers['refresh-usage'](); },
     search: (q) => d.search(q, 50),
+    // what changed in the chat's folder, as the window's Changes panel reads it; nothing here can change a file
+    changes: (key, view) => (find(key) ? d.review().changesOf(key, view) : null),
+    changedFile: (key, view, rel, from) => (find(key) ? d.review().changedFile(key, view, rel, from) : null),
   };
   return { client, tell, onBackground, attached: attached.add };
 }
