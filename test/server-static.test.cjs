@@ -134,7 +134,7 @@ test('serves the real manifest: standalone, the right colours, the four icons', 
     assert.equal(r.status, 200);
     assert.match(r.headers['content-type'], /application\/manifest\+json/);
     const m = JSON.parse(r.body.toString('utf8'));
-    assert.equal(m.name, 'Bobbo connection'); assert.equal(m.short_name, 'Bobbo');
+    assert.equal(m.name, 'Bobo Claude'); assert.equal(m.short_name, 'Bobo');
     assert.equal(m.start_url, '/'); assert.equal(m.scope, '/'); assert.equal(m.display, 'standalone');
     assert.equal(m.background_color, '#070709'); assert.equal(m.theme_color, '#070709');
     assert.deepEqual(m.icons.map((i) => [i.src, i.sizes, i.purpose || 'any']), [

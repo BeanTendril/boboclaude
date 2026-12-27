@@ -1545,3 +1545,6 @@ html.phone #chats.selecting .chat { padding-left: 40px; } html.phone .chat .pick
 .tm-item.danger, .tm-item.danger .tm-ic { color: var(--err); }
 .tm-item .tm-note { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--fg-3); }
 .tm-headrow { padding: 10px 12px 6px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+
+.acct .acct-on { flex: none; align-self: flex-start; margin-left: auto; } /* an account's on/off switch (Dec 27, 2026) */
+.acct.is-off > :not(.acct-on) { opacity: .45; }

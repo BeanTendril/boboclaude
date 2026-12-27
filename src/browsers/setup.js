@@ -1,4 +1,4 @@
-// Plugging a browser profile into Bobbo connection (Nov 30, 2026). Chrome never lets an app install an extension
+// Plugging a browser profile into Bobo Claude (Nov 30, 2026). Chrome never lets an app install an extension
 // by itself, so the person loads it once per profile ("Load unpacked"). Each profile gets its own copy of the
 // extension, under the app's data folder, holding pairing.json: a key that only this profile has, the ports the
 // app may listen on, and the profile's name. When the extension connects, its key tells the app which browser

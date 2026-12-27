@@ -1,4 +1,4 @@
-// Frames for Bobbo connection's extension (Dec 2, 2026): loaded by background.js with importScripts, so it shares that
+// Frames for Bobo Claude's extension (Dec 2, 2026): loaded by background.js with importScripts, so it shares that
 // worker's names (VERSION, tabInfo, protectedSentence, scales). Chromium runs a frame from another site in a process
 // of its own, which the top page cannot see into; every frame has its own page.js, and this file talks to each one.
 // - inPage / callIn: one call into one frame (or one document) of a tab; the script goes in only when it is missing.
@@ -34,7 +34,7 @@ const vanished = (e) => /No (document|frame) with id|was removed|tab .*(closed|N
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A page that does not answer a call in 3 s is showing a dialog it opened while nothing was attached (a dialog blocks the
 // page's scripts and is not announced to a debugger that comes later) or is busy: said so, never waited for.
-const NOT_ANSWERING = 'The page is not answering: it may be showing a dialog that Bobbo connection did not see open (the user can answer it in the browser window) or be busy.';
+const NOT_ANSWERING = 'The page is not answering: it may be showing a dialog that Bobo Claude did not see open (the user can answer it in the browser window) or be busy.';
 function watchdog(work) {
   let timer;
   const stuck = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error(NOT_ANSWERING)), 3000); });

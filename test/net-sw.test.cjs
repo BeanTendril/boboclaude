@@ -40,7 +40,7 @@ test('a push with nothing readable still shows something (a browser requires it)
   await w.fire('push', { data: { json: () => { throw new Error('not json'); } } });
   await w.fire('push', {});
   await w.fire('push', pushOf({ title: 'T'.repeat(500), body: 'b'.repeat(2000), key: 7 }));
-  assert.equal(w.shown.length, 3); assert.equal(w.shown[0].title, 'Bobbo connection'); assert.equal(w.shown[1].title, 'Bobbo connection');
+  assert.equal(w.shown.length, 3); assert.equal(w.shown[0].title, 'Bobo Claude'); assert.equal(w.shown[1].title, 'Bobo Claude');
   assert.ok(w.shown[2].title.length <= 80 && w.shown[2].body.length <= 240); assert.equal(w.shown[2].data.key, null, 'a key that is not text is dropped');
 });
 

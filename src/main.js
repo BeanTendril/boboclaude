@@ -8,7 +8,7 @@ const engine = require('./engine');
 const voice = require('./voice');
 const { createAppHub } = require('./hub');
 
-app.setName('Tasmeer Multi'); // the old name stays here: it names the data folder, and the app is shown as Bobbo connection (Dec 27, 2026)
+app.setName('Tasmeer Multi'); // the old name stays here: it names the data folder, and the app is shown as Bobo Claude (Dec 27, 2026)
 // Settings from when this app was called Claude Multi move over once.
 (() => { try { const oldDir = path.join(app.getPath('appData'), 'Claude Multi'); const newDir = path.join(app.getPath('appData'), 'Tasmeer Multi'); if (!process.env.CLAUDE_MULTI_DATA && fs.existsSync(path.join(oldDir, 'prefs.json')) && !fs.existsSync(path.join(newDir, 'prefs.json'))) { fs.mkdirSync(newDir, { recursive: true }); fs.copyFileSync(path.join(oldDir, 'prefs.json'), path.join(newDir, 'prefs.json')); } } catch { /* first run */ } })();
 if (process.env.CLAUDE_MULTI_DATA) app.setPath('userData', process.env.CLAUDE_MULTI_DATA);
@@ -76,7 +76,7 @@ const desktopHost = {
     }
     if (win && !win.isFocused()) win.flashFrame(true);
   },
-  attention({ waiting: q, done: n }) { if (win && !win.isDestroyed()) win.setTitle(q ? `Bobbo connection (${q} waiting for you)` : n ? `Bobbo connection (${n} done)` : 'Bobbo connection'); },
+  attention({ waiting: q, done: n }) { if (win && !win.isDestroyed()) win.setTitle(q ? `Bobo Claude (${q} waiting for you)` : n ? `Bobo Claude (${n} done)` : 'Bobo Claude'); },
   setTheme: (t) => { nativeTheme.themeSource = t; },
   isLooking: () => !!(win && win.isFocused()),
   isShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), // on the screen at all (Dec 22, 2026): nothing is counted for a window nobody can see
@@ -103,7 +103,7 @@ const ZOOM = 1.2;
 const barColors = () => ({ ...(nativeTheme.shouldUseDarkColors ? { color: '#191919', symbolColor: '#c4c4c4' } : { color: '#faf9f5', symbolColor: '#3d3d3a' }), height: Math.round(44 * ZOOM) - 1 }); // DESIGN.md --bg; one short of the bar, to keep its line
 function createWindow() {
   win = new BrowserWindow({
-    ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Bobbo connection', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
+    ...(hub.windowBounds.get() || { width: 1320, height: 880 }), show: !process.env.CLAUDE_MULTI_SHOT, minWidth: 760, minHeight: 480, title: 'Bobo Claude', ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#faf9f5', autoHideMenuBar: true, // DESIGN.md --bg
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: barColors() } : {}), // the top bar is ours (Dec 27, 2026)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },

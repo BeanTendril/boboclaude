@@ -461,3 +461,16 @@ test('the switcher saves a rule and the on/off; it keeps values in range and ref
   assert.equal(got.on, false);
   assert.deepEqual(got.orgAuto, { on: false, rules: { 'main-claude': { fiveHour: 50, weekly: 3, to: 'c-two' } }, range: { fiveHour: [0, 50], weekly: [0, 25] }, defaults: { fiveHour: 2, weekly: 2, to: 'any' } });
 });
+
+test('an account turned off is never used: not by auto-switch, not by hand, not for a message', () => {
+  // c-two has room but is off: the low chat stays; picking it by hand is refused; turning main off moves new messages away
+  const got = inChild(`await hub.handlers.organise(null, { kind: 'account-off', id: 'c-two', on: false });
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'c-two' }); await settled();
+    const picked = state().draft;
+    await hub.handlers.send(null, 'new', 'hello there'); await until(ended, 10000, 'the end'); await settled(); return { picked, ...state() };`,
+  { usage: { 'main-claude': use(win('5-hour', 98), win('Weekly', 40, 50)) } });
+  assert.equal(got.picked, 'main-claude', 'a hand pick of an off account is refused');
+  assert.deepEqual(got.runs, ['claude:main'], 'auto-switch leaves the off account alone');
+  const off = inChild(sendAndWait('hello there') + 'return state();', { more: [], prefs: { accounts: ACCOUNTS.map((a) => (a.id === 'main-claude' ? { ...a, off: true } : a)) } });
+  assert.deepEqual(off.runs, ['claude:c-two'], 'a message for an off account goes to one that is on');
+});

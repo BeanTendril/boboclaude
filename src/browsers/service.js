@@ -126,7 +126,7 @@ function createBrowsers({ userData, srcExtDir, findProfiles, clipboard, launch, 
       for (const id of [...stopped]) {
         const label = labelFor(id);
         const off = `${label} is switched off for chats; the user can switch it on in the Browsers panel.`;
-        if (r.error.includes(off)) { r.error = r.error.replace(off, `The user stopped Bobbo connection in ${label} (Cancel on the browser's bar), so it is switched off. Ask the user before using it again.`); stopped.delete(id); }
+        if (r.error.includes(off)) { r.error = r.error.replace(off, `The user stopped Bobo Claude in ${label} (Cancel on the browser's bar), so it is switched off. Ask the user before using it again.`); stopped.delete(id); }
       }
     }
     return r;

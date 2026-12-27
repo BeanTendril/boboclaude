@@ -162,7 +162,7 @@ test('chat bundle round trip in a temp home: export a chat, import it under a NE
   assert.equal(got.ex.ok, true); assert.match(got.saveName, /\.chat\.json$/); assert.equal(got.kind, 'tasmeer-multi-chat'); assert.match(got.mdName, /\(secrets hidden\)\.md$/);
   assert.equal(got.imp.ok, true); assert.notEqual(got.imp.key, CHAT); assert.match(got.imp.key, /^claude:[0-9a-f-]{36}$/);
   assert.equal(got.newFile, true); assert.equal(got.origSame, true); assert.equal(got.opened, got.imp.key, 'it is opened'); assert.equal(got.viewKey, got.imp.key);
-  assert.match(got.bad.error, /not a Bobbo connection chat bundle/); assert.equal(got.files, 3, 'the two chats that were there, and the one imported');
+  assert.match(got.bad.error, /not a Bobo Claude chat bundle/); assert.equal(got.files, 3, 'the two chats that were there, and the one imported');
 });
 
 test('recipes: create (with a schedule through the schedules package), start (the settings reach the run), edit, delete (the schedule is said to stay)', () => {

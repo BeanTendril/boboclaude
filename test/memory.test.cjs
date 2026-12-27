@@ -111,7 +111,7 @@ test('bundle: a file that is not a bundle is refused in plain words', () => {
   for (const bad of ['', 'plain text', '{"a":1}', JSON.stringify({ kind: 'something-else' }), JSON.stringify({ kind: B.KIND, version: 9, engine: 'claude' }), JSON.stringify({ kind: B.KIND, version: 1, engine: 'claude', file: { content: 'x' } })]) {
     const r = B.importBundle(bad, dirs); assert.ok(r.error && !r.file, JSON.stringify(bad)); assert.ok(!/SyntaxError|undefined|Unexpected/.test(r.error), r.error);
   }
-  assert.match(B.importBundle('plain text', dirs).error, /not a Bobbo connection chat bundle/);
+  assert.match(B.importBundle('plain text', dirs).error, /not a Bobo Claude chat bundle/);
   assert.deepEqual(fs.readdirSync(dirs.claude), [], 'nothing was written');
 });
 test('markdown export hides secrets', () => {

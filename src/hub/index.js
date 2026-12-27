@@ -130,7 +130,7 @@ handle('telegram-token', async (_e, token) => { const r = telegram ? await teleg
 handle('telegram-link', () => { const r = telegram ? telegram.startLink() : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : reachStatus(); });
 handle('telegram-unlink', () => { if (telegram) telegram.unlink(); return reachStatus(); });
 handle('telegram-forget', () => { if (telegram) telegram.forget(); return reachStatus(); });
-handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Bobbo connection. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
+handle('telegram-test', async () => { const r = telegram ? await telegram.send('Test message from Bobo Claude. If you can read this, Telegram works.') : { error: 'Not ready yet.' }; return r.error ? { error: r.error } : { ok: true }; });
 
 let sessions = [];          // from history files
 const runs = new Map();     // chat key -> { handle, live }
@@ -139,6 +139,9 @@ let view = null;            // the open chat: { key, engine, id, file, start, en
 
 const send = (ch, d) => { if (host) host.emit(ch, d); if (phone) phone.tell(ch, d); };
 const getAcct = (id) => prefs.accounts.find((a) => a.id === id);
+// An account turned off (Dec 27, 2026) is never used: not by hand, not by auto-switch, not by a helper.
+const usable = (a) => !!a && !a.off && engine.isSignedIn(root(), a);
+const standIn = (a) => (a && a.off ? prefs.accounts.find((x) => x.engine === a.engine && usable(x)) || a : a);
 // Accounts are shown by the email their login really uses. A Dot answers as itself (its name).
 const label = (a) => (a && a.engine === 'dot' ? a.name || 'Dot' : (a && (engine.accountEmail(root(), a) || a.name || (a.byok ? byok.labelOf(a.byok, '') : ''))) || '');
 let seenModels = [];
@@ -165,10 +168,12 @@ function chatPrefs(key, eng) {
   if (isMixed(key)) { // any Claude or Codex account answers a mixed chat
     let a = getAcct(p.accountId);
     if (!a || !mixed.ENGINES.includes(a.engine)) a = getAcct(prefs.lastAccount.claude) || getAcct('main-claude');
+    a = standIn(a);
     return { accountId: a.id, mode: p.mode || 'full', model: p.model || '', effort: p.effort || '', browsers: p.browsers !== false };
   }
   let acct = getAcct(p.accountId);
   if (!acct || acct.engine !== eng) acct = getAcct(prefs.lastAccount[eng]) || getAcct(`main-${eng}`);
+  acct = standIn(acct);
   return { accountId: acct.id, mode: p.mode || 'full', model: p.model || '', effort: p.effort || '', browsers: p.browsers !== false };
 }
 // Two logins reporting the exact same limits at the same moment are almost certainly one account.
@@ -866,6 +871,7 @@ handle('more', () => {
 const freshPicks = (was, now) => !was || !now || was.engine !== now.engine || ((!!was.byok || !!now.byok) && was.id !== now.id);
 const cleanEffort = (v) => String(v || '').replace(/[^a-z]/g, '').slice(0, 12);
 handle('set-prefs', (_e, key, patch) => {
+  if (patch.accountId && getAcct(patch.accountId)?.off) { const { accountId, ...rest } = patch; patch = rest; const s = sessions.find((x) => x.key === key); if (s || key === 'new') pushPrefsFor(key, s && s.engine); }
   if (key === 'new') {
     if ('accountId' in patch && getAcct(patch.accountId)) { if (freshPicks(getAcct(prefs.draft.accountId), getAcct(patch.accountId))) { prefs.draft.model = ''; prefs.draft.effort = ''; } prefs.draft.accountId = patch.accountId; view = { key: 'new', engine: getAcct(patch.accountId).engine }; }
     if ('mode' in patch) prefs.draft.mode = patch.mode;
@@ -960,6 +966,15 @@ async function changeChat(op) {
 function organiseNow(op) {
   const { key } = op;
   if (op.kind === 'rename' || op.kind === 'archive' || op.kind === 'star') return changeChat(op);
+  if (op.kind === 'account-off') { // the switch on an account's row (Dec 27, 2026)
+    const a = getAcct(op.id); if (!a) return false;
+    if (op.on) delete a.off; else a.off = true;
+    const next = standIn(a);
+    if (next !== a) { if (prefs.draft.accountId === a.id) prefs.draft.accountId = next.id; if (prefs.lastAccount[a.engine] === a.id) prefs.lastAccount[a.engine] = next.id; }
+    savePrefs(); pushAccounts(); pushPrefsFor('new');
+    for (const s of sessions) if (s.engine !== 'dot' && (prefs.chat[s.key] || {}).accountId === a.id) pushPrefsFor(s.key, s.engine);
+    return true;
+  }
   if (op.kind === 'pin') setPin(key, op.on, op.index);
   else if (op.kind === 'move') { // drop target: 'pinned', a folder id, or 'project' (back to its folder group)
     if (op.to === 'pinned') setPin(key, true, op.index);
@@ -1821,14 +1836,14 @@ function claudeAccountPolicy(acct) {
 const preferredClaude = (acct) => autoSwitchOn() && !acct.byok ? claudeAccountPolicy(acct)?.accountId || '' : '';
 function lockedClaudeAccount(policy) {
   const acct = getAcct(policy.accountId);
-  if (!acct || acct.engine !== 'claude' || acct.byok || !engine.isSignedIn(root(), acct)) return null;
+  if (!acct || acct.engine !== 'claude' || acct.byok || !usable(acct)) return null;
   const u = (prefs.usage || {})[acct.id];
   return u?.extra !== 'not on a subscription' && autoswitch.roomOf(u) > 0 && !autoswitch.lowWindow(u, Date.now(), ruleFor(acct)) ? acct : null;
 }
 function roomiest(from, exclude) {
   const policy = claudeAccountPolicy(from);
   const accounts = policy?.only ? prefs.accounts.filter((a) => a.id === policy.accountId) : prefs.accounts;
-  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: (a) => engine.isSignedIn(root(), a),
+  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: usable,
     exclude: exclude || [], rules: prefs.autoSwitchRules || {}, prefer: policy?.accountId || ruleFor(from).to });
 }
 // Where a run on `acct` should go instead before it starts: { to, low } or null.
@@ -1906,7 +1921,7 @@ function startRun(key, prompt, opts = {}) {
   if (fresh) { /* p is set above: a new chat has no chat in the list yet (round 1 had cut this chain in two, so start_chat and every new: chat said "not in the list"; fixed Dec 18, 2026) */ }
   else if (isMixed(key)) { mx = mixedOf(key); if (!mx) return { error: 'That chat is not in the list any more.' }; p = chatPrefs(key, 'mixed'); }
   else { s = sessions.find((x) => x.key === key); if (!s) return { error: 'That chat is not in the list any more.' }; if (s.engine === 'dot') return startDotRun(key, s, prompt, opts); p = chatPrefs(key, s.engine); }
-  let acct = getAcct(p.accountId); if (!acct) return { error: 'No account is set for this chat.' };
+  let acct = standIn(getAcct(p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
   const policy = claudeAccountPolicy(acct);
   const locked = policy?.only ? lockedClaudeAccount(policy) : null;
   if (policy?.only && !locked) {
@@ -1954,6 +1969,7 @@ function startRun(key, prompt, opts = {}) {
   const live = { user: prompt, text: '', thinking: '', phase: 'starting', prep: '', account: label(acct), engine: acct.engine, error: null, suggest: null, startedAt: Date.now(), step: null, running: [], sub: null, steps: 0, subSteps: 0, said: [], from: opts.from ? { key: opts.from.key, title: opts.from.title } : null, moved };
   const fail = (msg) => { live.error = msg; runs.set(key, { live, handle: null, key }); pushLive(key); runs.delete(key); return { error: msg }; };
   if (s && s.legacyPb) return fail('This older Antigravity chat can only be continued in Antigravity itself.');
+  if (acct.off) return fail(`${label(acct)} is turned off. Turn it on under Accounts or pick another.`);
   if (!engine.isSignedIn(root(), acct)) return fail(`${label(acct)} is not signed in yet. Right-click it under Accounts and choose "Sign in".`);
   if (mx && !mixed.ENGINES.includes(acct.engine)) return fail(`${label(acct)} cannot answer a chat that Claude and GPT share yet: pick a Claude or Codex account.`);
   // a side chat's first message on an engine it has no session of its own for: a copy of the main chat's (Claude, Dec 3, 2026)
@@ -2267,7 +2283,7 @@ function finishRun(entry, ev) {
       if (after) live.moved = after.moved;
       else if (!pickedOther) { // nowhere with room (or switched off): the old button, for an account this message has not tried
         const tried = [...(entry.tried || []), acct.id];
-        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && engine.isSignedIn(root(), a));
+        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && usable(a));
         if (next) live.suggest = { accountId: next.id, name: label(next) };
       }
     }
@@ -2363,7 +2379,7 @@ function startBridge() {
     req.on('end', async () => {
       let m; try { m = JSON.parse(body); } catch { reply(400, { error: 'bad request' }); return; }
       const entry = runTokens.get(String(m.token || ''));
-      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Bobbo connection.' }); return; }
+      if (!entry || (entry.done && !entry.keepToken)) { reply(403, { error: 'This run is no longer running in Bobo Claude.' }); return; }
       try { reply(200, await bridgeTool(entry, String(m.tool || ''), m.args || {})); }
       catch (e) { reply(200, { error: String(e && e.message || e) }); }
     });
@@ -2479,7 +2495,7 @@ function sendMessageTool(entry, args) {
 function findAccount(ref) {
   const r = String(ref || '').trim().toLowerCase(); if (!r) return null;
   const byEngine = { claude: 'claude', codex: 'codex', gemini: 'antigravity', antigravity: 'antigravity' }[r];
-  if (byEngine) return getAcct(prefs.lastAccount[byEngine]) || prefs.accounts.find((a) => a.engine === byEngine) || null;
+  if (byEngine) return standIn(getAcct(prefs.lastAccount[byEngine]) || prefs.accounts.find((a) => a.engine === byEngine) || null);
   return prefs.accounts.find((a) => a.id.toLowerCase() === r || label(a).toLowerCase() === r || String(a.name || '').toLowerCase() === r) || null;
 }
 async function startChatTool(entry, args) {
@@ -2487,6 +2503,7 @@ async function startChatTool(entry, args) {
   const why = relayCheck(entry); if (why) return { error: why };
   let acct = entry.acct;
   if (args.account) { acct = findAccount(args.account); if (!acct) return { error: `No account "${args.account}". The accounts are: ${prefs.accounts.map((a) => `${label(a)} (${ENGINE_LABEL[a.engine] || a.engine})`).join(', ')}; or say claude, codex or gemini.` }; }
+  if (acct.off) return { error: `${label(acct)} is turned off.` };
   if (!engine.isSignedIn(root(), acct)) return { error: `${label(acct)} is not signed in.` };
   const cwd = String(args.folder || entry.cwd || os.homedir());
   if (!fs.existsSync(cwd)) return { error: 'That folder does not exist: ' + cwd };
@@ -2520,7 +2537,7 @@ function planHelper(entry, args) {
   const named = args.account ? findAccount(args.account) : null; const want = String(args.engine || '').toLowerCase();
   const eng = /claude|anthropic/.test(want) ? 'claude' : /codex|gpt|openai/.test(want) ? 'codex' : named ? named.engine : 'codex';
   if (eng !== 'codex' && eng !== 'claude') return { error: 'A helper can be GPT (Codex) or Claude.' };
-  let acct = args.account ? named : getAcct(prefs.lastAccount[eng]) || prefs.accounts.find((a) => a.engine === eng);
+  let acct = args.account ? named : standIn(getAcct(prefs.lastAccount[eng]) || prefs.accounts.find((a) => a.engine === eng));
   if (!acct || acct.engine !== eng) return { error: `No ${eng === 'codex' ? 'Codex (GPT)' : 'Claude'} account${args.account ? ' "' + args.account + '"' : ''}. The accounts are: ${prefs.accounts.map((a) => label(a) + ' (' + (ENGINE_LABEL[a.engine] || a.engine) + ')').join(', ')}.` };
   const restriction = claudeAccountPolicy(acct);
   if (restriction?.only) {
@@ -2528,6 +2545,7 @@ function planHelper(entry, args) {
     if (!acct) return { error: 'The only enabled Claude account is waiting for its usage reset.' };
   }
   if (!args.account) { const mv = moveBeforeRun(acct); if (mv) acct = mv.to; } // none named: near a limit, the one of its kind with room (Dec 6, 2026)
+  if (acct.off) return { error: `${label(acct)} is turned off.` };
   if (!engine.isSignedIn(root(), acct)) return { error: `${label(acct)} is not signed in.` };
   const parentMode = (entry.p && entry.p.mode) || 'edit';
   const mode = args.read_only || parentMode === 'ask' ? 'ask' : parentMode; // never more than this chat may do
@@ -3054,6 +3072,7 @@ function oneOffReply(key, prompt, { ms = 180000 } = {}) {
   const s = sessions.find((x) => x.key === key); const acct = getAcct(chatAccountOf(key));
   if (!s || !s.cwd || !acct) return Promise.resolve({ error: 'This chat has no account to ask.' });
   if (acct.engine !== 'claude' && acct.engine !== 'codex') return Promise.resolve({ error: '"Write it for me" works with Claude and GPT accounts. Write the text yourself, or switch this chat to one of them.' });
+  if (acct.off) return Promise.resolve({ error: `${label(acct)} is turned off.` });
   if (!engine.isSignedIn(root(), acct)) return Promise.resolve({ error: `${label(acct)} is not signed in.` });
   const p = chatPrefs(key, s.engine);
   const chat = { cwd: s.cwd, mode: 'ask', model: byok.cleanModel(p.model), sessionId: null, chrome: false, effort: '', ephemeral: true };
@@ -3106,7 +3125,7 @@ function startProjects() {
     account: (ref) => getAcct(ref) || findAccount(ref), label, envFor: (acct) => engine.envFor(root(), acct),
     claudeRoute: (acct) => { const p = claudeAccountPolicy(acct); return p?.only ? { account: lockedClaudeAccount(p) } : null; },
     // the account of the same kind with the most of its plan left (the one asked for when nothing is known, or switching is off)
-    roomy: (from) => { if (!autoSwitchOn() || !from || from.byok) return from; const room = (a) => autoswitch.roomOf((prefs.usage || {})[a.id]); let best = from; for (const a of prefs.accounts) if (a.engine === from.engine && !a.byok && engine.isSignedIn(root(), a) && room(a) != null && (room(best) == null || room(a) > room(best))) best = a; return best; },
+    roomy: (from) => { if (!autoSwitchOn() || !from || from.byok) return from; const room = (a) => autoswitch.roomOf((prefs.usage || {})[a.id]); let best = from; for (const a of prefs.accounts) if (a.engine === from.engine && !a.byok && usable(a) && room(a) != null && (room(best) == null || room(a) > room(best))) best = a; return best; },
     isRepo: (f) => { const r = repos.get(f); if (r && Date.now() - r.at < 30000) return r.is; const is = !!wt.draftState(f).repo; repos.set(f, { is, at: Date.now() }); return is; },
     onGitHub: (f) => { try { const top = treesLib.gitTop(f); return !!top && /github\.com[:/]/.test(fs.readFileSync(path.join(treesLib.mainOf(top), '.git', 'config'), 'utf8')); } catch { return false; } },
     nameChat: (key, name) => { const m = metaOf(key); if (!m.title) { m.title = name; savePrefs(); pushOrg(); } },

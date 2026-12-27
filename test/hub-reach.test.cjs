@@ -124,7 +124,7 @@ test('the window links Telegram: token, code, /start, status, test message, unli
   assert.equal(o.unlinked.telegram.state, 'token'); assert.equal(o.again.telegram.state, 'waiting');
   assert.ok(o.events.includes('linked') && o.events.includes('waiting'), 'the window is told when the state changes: ' + o.events);
   assert.equal(o.leak, false, 'the token is in no result and no event: ' + o.leakAt);
-  assert.ok(fake.sent().some((s) => /^Test message from Bobbo connection/.test(s)));
+  assert.ok(fake.sent().some((s) => /^Test message from Bobo Claude/.test(s)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(run.data, 'telegram.json'), 'utf8')).token, TOKEN, 'it is kept in the data folder');
 });
 

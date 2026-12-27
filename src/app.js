@@ -376,6 +376,11 @@ function renderAccounts() {
     }
     if (a.sameAs) { const w = el('span', 'same-warn', 'Same limits as ' + a.sameAs + ': probably the same login. Sign this one in again.'); w.title = 'Both logins report identical usage at the same time, so one of them is really the other account. Right-click > Sign in again.'; nm.append(w); }
     row.append(tokenFor(tokens.side, a, 26), nm);
+    const sw = el('button', 'switch acct-on'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!a.off)); sw.setAttribute('aria-label', 'Use ' + a.label);
+    sw.title = a.off ? 'Turned off: nothing switches to it. Click to use it again.' : 'In use. Click to turn it off.';
+    sw.onclick = (e) => { e.stopPropagation(); M.organise({ kind: 'account-off', id: a.id, on: !!a.off }); }; sw.ondblclick = (e) => e.stopPropagation();
+    if (a.off) row.classList.add('is-off');
+    row.append(sw);
     row.title = `${a.label}  (${a.engine === 'codex' ? 'Codex' : a.engine === 'antigravity' ? 'Gemini (Antigravity)' : 'Claude Code'}${a.main ? ', your normal login' : a.byok ? ', your API key' : ''})\nRight-click: ${a.byok ? 'change key or model' : 'sign in'}, remove`;
     row.oncontextmenu = (e) => { e.preventDefault(); if (!isPhone()) M.accountMenu(a.id); };
     row.addEventListener('click', () => { if (isPhone()) M.accountMenu(a.id); }); // the phone: a tap opens the account's menu
@@ -525,7 +530,7 @@ $('#chats').addEventListener('drop', (e) => { if (!drag || e.defaultPrevented) r
 function renderSeats() {
   const box = $('#seats'); if ($('#welcome').hidden) return;
   box.textContent = '';
-  for (const a of accounts) {
+  for (const a of accounts.filter((x) => !x.off)) {
     const c = el('button', 'seat-card' + (prefs && prefs.accountId === a.id ? ' on' : '')); c.type = 'button';
     const l = T.left(a);
     const name = el('span', 'sc-name'); name.append(el('span', 'emark ' + a.engine), el('span', 'sc-nm', a.label));
@@ -802,7 +807,7 @@ function buildSite(card, a, reply) { // the app asks: may this chat use a site i
   const box = el('div', 'ask-q'); box.append(el('div', 'ask-text', `${a.who || 'Claude'} wants to use ${a.site} in ${a.label}`));
   const row = el('div', 'ask-actions');
   const no = el('button', 'ghost-btn', "Don't allow"); no.type = 'button'; no.onclick = () => reply({ decision: 'deny' });
-  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Bobbo connection restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
+  const chat = el('button', 'ghost-btn', 'Allow for this chat'); chat.type = 'button'; chat.title = 'This chat may use the site until Bobo Claude restarts.'; chat.onclick = () => reply({ decision: 'allow', answer: 'chat' });
   const always = el('button', 'primary', 'Always allow'); always.type = 'button'; always.title = `Every chat may use ${a.site} in ${a.label}. Remove it later in the Browsers panel.`; always.onclick = () => reply({ decision: 'allow', answer: 'always' });
   row.append(no, chat, always); card.append(box, row);
 }
@@ -861,7 +866,7 @@ function blockNode(b, mixedChat = !!(cur && cur.engine === 'mixed')) { // mixedC
     { // Dec 21, 2026 (the clean layout): the time and Copy under your message, shown on hover (always on the phone)
       const words = [b.ts ? when(b.ts) : '', b.midRun ? 'sent while it worked' : via ? 'sent from ' + via : '', told].filter(Boolean).join(', ');
       const st = el('div', 'stamp'); if (words) st.append(el('span', 'stamp-text', words));
-      if (told) st.title = 'Bobbo connection put a short account of the turns this agent did not see in front of your message';
+      if (told) st.title = 'Bobo Claude put a short account of the turns this agent did not see in front of your message';
       if (String(text || '').trim()) { const c = el('button', 'icon-btn reply-copy user-copy'); c.type = 'button'; c.title = 'Copy your message'; c.setAttribute('aria-label', 'Copy your message'); c.append(iconEl('copy', 14)); c._text = String(text); st.append(c); }
       if (st.childNodes.length) w.append(st);
     }
@@ -1408,10 +1413,10 @@ function renderPicker() {
   for (const eng of engs) {
     const g = document.createElement('optgroup');
     g.label = { claude: 'Claude Code accounts', codex: 'Codex accounts', antigravity: 'Gemini (Antigravity)' }[eng];
-    for (const a of accounts.filter((x) => x.engine === eng)) {
+    for (const a of accounts.filter((x) => x.engine === eng && (!x.off || (prefs && prefs.accountId === x.id)))) {
       const l = T.left(a); const pct = l ? Math.round(l.frac * 100) : null;
       const o = el('option', null, a.label); o.value = a.id; o.dataset.short = a.label; o.dataset.swatch = T.hueOf(a);
-      o.dataset.meta = !a.signedIn ? 'not signed in' : pct == null ? '' : `${pct}% left`;
+      o.dataset.meta = a.off ? 'turned off' : !a.signedIn ? 'not signed in' : pct == null ? '' : `${pct}% left`;
       o.dataset.level = !a.signedIn ? 'low' : pct == null ? '' : pct <= 10 ? 'crit' : pct <= 30 ? 'low' : '';
       g.append(o);
     }
@@ -2083,12 +2088,12 @@ function browserRow(r) {
   const mark = el('span', 'bmark', (r.browser || '?').slice(0, 1)); mark.setAttribute('aria-hidden', 'true');
   const n = el('span', 'bn');
   const st = el('span', 'bstate' + (r.update ? ' warn' : ''), r.update ? 'update: click Reload on the extensions page' : `${r.browser}, ${BROWSER_WORDS[r.state] || r.state}`);
-  if (r.update) st.title = `${r.label} runs an older Bobbo connection extension. Open its extensions page and click Reload on Bobbo connection.`;
+  if (r.update) st.title = `${r.label} runs an older Bobo Claude extension. Open its extensions page and click Reload on Bobo Claude.`;
   n.append(el('span', 'bname', r.profile), st);
   row.append(mark, n);
   if (r.state === 'new') {
     const b = el('button', 'ghost-btn bconnect', 'Connect'); b.type = 'button';
-    b.title = `Plug ${r.label} into Bobbo connection: it opens that profile's extensions page and walks you through three steps, once.`;
+    b.title = `Plug ${r.label} into Bobo Claude: it opens that profile's extensions page and walks you through three steps, once.`;
     b.onclick = () => connectBrowser(r);
     row.append(b);
     row.title = r.label;

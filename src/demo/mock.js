@@ -508,6 +508,7 @@
     if (op.kind === 'theme') org.theme = op.theme;
     else if (op.kind === 'side') { if ('width' in op) org.sideWidth = op.width; if ('hidden' in op) org.sideHidden = op.hidden; }
     else if (op.kind === 'chrome') org.chrome = op.on;
+    else if (op.kind === 'account-off') { const a = accounts.find((x) => x.id === op.id); if (a) { a.off = !op.on; emit('accounts', { accounts: accounts.map((x) => ({ ...x })) }); } }
     else if (op.kind === 'folder-names') org.folderNames = !!op.on; // round 2, the LIST (Dec 21, 2026)
     else if (op.kind === 'default-effort') { efforts.default = op.effort; emit('accounts', { accounts }); } // "Make High the default" (Dec 22, 2026)
     else if (op.kind === 'read-aloud') org.readAloud = op.on;

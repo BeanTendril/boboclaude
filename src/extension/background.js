@@ -1,4 +1,4 @@
-// Bobbo connection's browser extension (Nov 30, 2026): lets the person's chats in the Bobbo connection app see and use
+// Bobo Claude's browser extension (Nov 30, 2026): lets the person's chats in the Bobo Claude app see and use
 // this browser profile. It talks to nothing but the app on this PC: a WebSocket to 127.0.0.1 on the ports in
 // pairing.json, with this profile's key (the app made both when the profile was plugged in).
 // - Visible: the icon says "AI" while a chat is acting, "off" while not connected, and Chrome shows its own
@@ -13,14 +13,14 @@ importScripts('logs.js'); // console messages and network requests (consoleCmd, 
 importScripts('jsrun.js'); // browser_js: JavaScript in the page after the user's OK (jsCmd)
 const VERSION = chrome.runtime.getManifest().version;
 const BACKOFF = [1000, 2000, 5000, 10000];
-const GROUP = 'Bobbo connection';
+const GROUP = 'Bobo Claude';
 const RESTRICTED = ['chrome://', 'edge://', 'brave://', 'chrome-extension://', 'view-source:', 'devtools://', 'chrome-search://', 'https://chromewebstore.google.com', 'https://chrome.google.com/webstore', 'https://microsoftedge.microsoft.com/addons'];
 const SECRET = { // the boxes a chat never types into or reads (page.js refuses them too, with the same sentences)
-  password: 'That is a password field: Bobbo connection never types into or reads password fields.',
-  code: 'That is a one-time code box: Bobbo connection never types or reads one-time codes; ask the user to type it.',
-  card: 'That is a card box: Bobbo connection never types or reads card numbers or codes; ask the user to type it.',
+  password: 'That is a password field: Bobo Claude never types into or reads password fields.',
+  code: 'That is a one-time code box: Bobo Claude never types or reads one-time codes; ask the user to type it.',
+  card: 'That is a card box: Bobo Claude never types or reads card numbers or codes; ask the user to type it.',
 };
-const CANNOT_CHECK = 'Bobbo connection could not check whether the focus is in a password, one-time code or card box (the page changed or did not answer), so it did not act; try again.';
+const CANNOT_CHECK = 'Bobo Claude could not check whether the focus is in a password, one-time code or card box (the page changed or did not answer), so it did not act; try again.';
 const MAX_SIDE = 1568; // the longer side of a screenshot, in pixels
 
 let ws = null; let connected = false; let connecting = false; let pairing = null;
@@ -127,7 +127,7 @@ function badge() {
   const text = busy > 0 ? 'AI' : connected ? '' : 'off';
   chrome.action.setBadgeText({ text });
   if (text) chrome.action.setBadgeBackgroundColor({ color: busy > 0 ? '#1a1a1e' : '#84848f' });
-  chrome.action.setTitle({ title: busy > 0 ? 'Bobbo connection: working' : connected ? 'Bobbo connection: connected' : 'Bobbo connection: not connected' });
+  chrome.action.setTitle({ title: busy > 0 ? 'Bobo Claude: working' : connected ? 'Bobo Claude: connected' : 'Bobo Claude: not connected' });
 }
 // The key never leaves this browser: the address names it by its id, and each side signs the other's random
 // challenge with it, naming the port in use (so a program on another port cannot relay the proofs). Nothing

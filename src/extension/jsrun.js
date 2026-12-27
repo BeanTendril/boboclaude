@@ -1,4 +1,4 @@
-// browser_js for Bobbo connection's extension (Dec 2, 2026), loaded by background.js with importScripts (so it shares that
+// browser_js for Bobo Claude's extension (Dec 2, 2026), loaded by background.js with importScripts (so it shares that
 // worker's names: attach, cdp, guard, tabInfo, inFrames, cleanText ...). The app has already shown the user the code and
 // got a yes for this one run. The code runs in the page's own context, top frame only, through the debugger's
 // Runtime.evaluate; what comes back is JSON text, cleaned of secrets (the page's own password, one-time code and card

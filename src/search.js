@@ -51,7 +51,7 @@ function createSearch({ dbFile, onStatus = () => {}, log = () => {} }) {
       for (const [, w] of waiting) w({ ok: false, error: 'The search stopped.' }); waiting.clear();
       if (closed || dead) return;
       const now = Date.now(); crashes = crashes.filter((t) => now - t < 120000); crashes.push(now);
-      if (crashes.length >= 3) { unavailable('Search stopped working. Restart Bobbo connection to try again.'); return; }
+      if (crashes.length >= 3) { unavailable('Search stopped working. Restart Bobo Claude to try again.'); return; }
       set({ state: 'starting' });
       setTimeout(() => { if (!closed) { start(); if (files) push(); } }, 1500);
     });

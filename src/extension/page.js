@@ -1,4 +1,4 @@
-// The page reader Bobbo connection's extension puts into a page (Nov 30, 2026), run in the extension's own
+// The page reader Bobo Claude's extension puts into a page (Nov 30, 2026), run in the extension's own
 // isolated world, so the page's scripts can neither see nor change it. It turns the page into what a chat can
 // work with: its text, and a numbered list of what can be clicked or typed into ("click 3").
 // - A password's value never leaves the page: a password box is listed by its name only, and typing into one
@@ -24,9 +24,9 @@
   const MAX_COMPONENT_TEXT = 2000; const MAX_COMPONENTS = 40; const MAX_OPTIONS = 20;
   const MAX_FIND_ELEMENTS = 20; const MAX_FIND_LINES = 10; const MAX_CANDIDATES = 8;
   const SECRET = {
-    password: 'That is a password field: Bobbo connection never types into or reads password fields.',
-    code: 'That is a one-time code box: Bobbo connection never types or reads one-time codes; ask the user to type it.',
-    card: 'That is a card box: Bobbo connection never types or reads card numbers or codes; ask the user to type it.',
+    password: 'That is a password field: Bobo Claude never types into or reads password fields.',
+    code: 'That is a one-time code box: Bobo Claude never types or reads one-time codes; ask the user to type it.',
+    card: 'That is a card box: Bobo Claude never types or reads card numbers or codes; ask the user to type it.',
   };
   const ERR = {
     changed: 'The page changed since it was read; read it again (browser_read) for new numbers.',
