@@ -138,9 +138,9 @@ function openSignIn(root, acct) {
 // Claude "Ask only" = default mode: in -p anything needing approval (edits, commands) is refused.
 // Not plan mode: plan mode swaps in its own model and ignores the one you picked.
 const MODES = {
-  claude: { ask: ['--permission-mode', 'default'], edit: ['--permission-mode', 'acceptEdits'], full: ['--permission-mode', 'bypassPermissions'] },
+  claude: { ask: ['--permission-mode', 'default'], edit: ['--permission-mode', 'acceptEdits'], full: ['--permission-mode', 'bypassPermissions'], plan: ['--permission-mode', 'plan'] },
   // -c sandbox_mode works for both a new run and "exec resume" (resume does not take -s).
-  codex: { ask: ['-c', 'sandbox_mode="read-only"'], edit: ['-c', 'sandbox_mode="workspace-write"'], full: ['--dangerously-bypass-approvals-and-sandbox'] },
+  codex: { ask: ['-c', 'sandbox_mode="read-only"'], edit: ['-c', 'sandbox_mode="workspace-write"'], full: ['--dangerously-bypass-approvals-and-sandbox'], plan: ['-c', 'sandbox_mode="read-only"'] },
 };
 
 // ---------- the two-way channel (Claude Code) ----------

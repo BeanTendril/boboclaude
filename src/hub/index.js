@@ -2664,6 +2664,8 @@ handle('answer', (_e, key, id, reply = {}) => {
   }
   const ok = r.handle.answer(id, response);
   if (ok) askSlot(r).claudeDone(id);
+  // Dec 27, 2026: an approved plan ends Plan mode, or the next message would only be planned again
+  if (ok && a.kind === 'plan' && reply.decision === 'allow' && prefs.chat[k]?.mode === 'plan') { prefs.chat[k].mode = 'edit'; savePrefs(); pushPrefsFor(k, sessions.find((x) => x.key === k)?.engine); }
   return !!ok;
 });
 function askNotify(key, live) {

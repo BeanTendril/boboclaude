@@ -17,6 +17,7 @@
   function modeChip(value) {
     if (value === 'edit') return { label: 'Edit files', icon: 'edit' };
     if (value === 'ask') return { label: 'Ask only', icon: 'shield' };
+    if (value === 'plan') return { label: 'Plan first', icon: 'shield' };
     return null;
   }
   // how much is left of the tightest window; a window whose reset time has passed counts as full again
@@ -99,7 +100,7 @@
       b.disabled = rowData.disabled || sel.disabled; if (rowData.title) b.title = rowData.title;
       b.dataset.value = rowData.value;
       if (kind === 'acct') { const a = ctx.acctById(rowData.value); const slot = mk('span', 'who-tok'); if (a) slot.append(ctx.T.make(a, 16)); b.append(slot); }
-      if (kind === 'mode') { const m = rowData.value === 'edit' ? 'edit' : rowData.value === 'ask' ? 'shield' : 'spark'; const slot = mk('span', 'who-ico'); slot.append(ctx.iconEl(m, 14)); b.append(slot); }
+      if (kind === 'mode') { const m = rowData.value === 'edit' ? 'edit' : rowData.value === 'ask' || rowData.value === 'plan' ? 'shield' : 'spark'; const slot = mk('span', 'who-ico'); slot.append(ctx.iconEl(m, 14)); b.append(slot); }
       const t = mk('span', 'who-name', kind === 'mode' || kind === 'effort' ? rowData.short : clean(rowData.label)); t.title = rowData.label; b.append(t);
       const own = kind === 'acct' ? ctx.acctById(rowData.value) : null; const limits = own && own.signedIn !== false ? limitWords(own.usage) : [];
       if (limits.length) { const m = mk('span', 'who-meta who-limits'); for (const l of limits) m.append(mk('span', l.level || null, l.text)); b.append(m); } // which limit, not just "22% left" (Dec 22, 2026)
@@ -172,7 +173,7 @@
       pill.title = 'Who answers: account, model, effort and mode for this chat';
       pill.setAttribute('aria-expanded', String(isOpen()));
       const mc = modeChip(lab('#mode') || dot ? 'full' : $('#mode').value); const mb = $('#mode-chip');
-      mb.hidden = !mc; if (mc) { mb.textContent = ''; mb.append(ctx.iconEl(mc.icon, 14), mk('span', null, mc.label)); mb.title = mc.label === 'Ask only' ? 'Ask only: it may not change anything. Click to change.' : 'Edit files: it may edit files but not run other things on its own. Click to change.'; }
+      mb.hidden = !mc; if (mc) { mb.textContent = ''; mb.append(ctx.iconEl(mc.icon, 14), mk('span', null, mc.label)); mb.title = mc.label === 'Plan first' ? 'Plan first: it shows a plan and changes nothing until you approve it. Click to change.' : mc.label === 'Ask only' ? 'Ask only: it may not change anything. Click to change.' : 'Edit files: it may edit files but not run other things on its own. Click to change.'; }
       const lc = dot ? null : lowChip(a && a.signedIn !== false ? tightest(a.usage) : null); const lb = $('#low-chip');
       lb.hidden = !lc; if (lc) { lb.textContent = lc.text; lb.className = 'low-chip ' + lc.level; lb.title = (a ? a.label : 'This account') + ' is nearly out: ' + lc.text + '. Click to pick another account.'; }
       setSwitchRows();
