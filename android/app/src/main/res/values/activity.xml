@@ -96,4 +96,12 @@
     <string name="task_unknown">end not known</string>
     <string name="tasks_more">Show %1$d more</string>
     <string name="tasks_less">Show fewer</string>
+    <string name="todo">What is left</string>
+    <string name="todo_count">%1$d of %2$d done</string>
+    <string name="todo_done">done</string>
+    <string name="todo_now">now</string>
+    <string name="todo_left">not finished</string>
+    <string name="todo_next">next</string>
+    <string name="todo_rest">%1$d more are only on your PC</string>
+    <string name="memory_full">The chat\'s memory is %1$d%% full</string>
 </resources>

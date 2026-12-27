@@ -194,6 +194,18 @@ class ActivityTest {
         assertEquals(listOf("d", "b", "c", "a"), tasksInOrder(l).map { it.id })
     }
 
+    // ---- what is left ----
+
+    @Test fun `a long list shows what it is at and what comes next, a short one all of it`() {
+        fun l(vararg s: String) = s.mapIndexed { i, x -> TodoItem("$i", x) }
+        fun at(vararg s: String) = todoInSight(l(*s)).joinToString("") { it.text }
+        assertEquals("012", at("done", "now", "next"))
+        assertEquals("2345", at("done", "done", "now", "next", "next", "next", "next"))
+        assertEquals("1234", at("done", "next", "next", "next", "next", "next")) // nothing is begun
+        assertEquals("4", at("done", "done", "next", "done", "now"))
+        assertEquals("", at("done", "done", "done", "done", "done"))
+    }
+
     // ---- the place of what is being read ----
 
     @Test fun `what is read stays, whatever grows below it`() {

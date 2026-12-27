@@ -1,14 +1,18 @@
 package app.tasmeer.multi.ui.activity
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +30,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,7 +93,39 @@ fun LiveEntry(live: Live, account: Account?, actions: ItemActions) = Row(
             if (more > 0) Text(stringResource(R.string.doing_more, more), color = tm.fg3, style = Type.meta, maxLines = 1)
         }
     }
+    val now by rememberNow(1000) // tells slow from stuck; the clocks of phone and PC may differ a little
+    if (live.startedAt > 0) Text(DateUtils.formatElapsedTime(((now - live.startedAt) / 1000).coerceAtLeast(0)), Modifier.testTag("clock"), color = tm.fg3, style = Type.meta, maxLines = 1)
 }
+
+/** What the chat still has to do, by its own list: what it is at and what comes next, all of it on a tap. */
+@Composable
+fun TodoEntry(todo: Todo, running: Boolean) = Card(
+    stringResource(R.string.todo), if (todo.more > 0) null else stringResource(R.string.todo_count, todo.items.count { it.state == "done" }, todo.items.size), "todo",
+) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val few = todoInSight(todo.items)
+    (if (all) todo.items else few).forEach { t ->
+        val now = t.state == "now"
+        val word = stringResource(when { t.state == "done" -> R.string.todo_done; !now -> R.string.todo_next; running -> R.string.todo_now; else -> R.string.todo_left })
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).semantics(mergeDescendants = true) { stateDescription = word }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (t.state == "done" || now) StateMark(if (!now) "ok" else if (running) "running" else "stopped")
+            else Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(12.dp).border(1.5.dp, tm.fg3, CircleShape)) }
+            Column(Modifier.weight(1f)) {
+                Text(visible(t.text), color = if (now) tm.fg else tm.fg2, style = Type.control.copy(fontWeight = if (now) FontWeight.W600 else FontWeight.W400))
+                if (now && !running) Text(word, color = tm.fg3, style = Type.meta)
+            }
+        }
+    }
+    if (all && todo.more > 0) Text(stringResource(R.string.todo_rest, todo.more), Modifier.padding(top = 6.dp), color = tm.fg3, style = Type.meta)
+    if (todo.items.size > few.size) QuietButton(if (all) stringResource(R.string.tasks_less) else stringResource(R.string.tasks_more, todo.items.size - few.size), Modifier.padding(top = 6.dp)) { all = !all }
+}
+
+/** As on the PC: nothing below 80 percent, a warning from 90. */
+@Composable
+fun MemoryEntry(memory: Memory) = Text(
+    stringResource(R.string.memory_full, memory.usedPct.toInt()), Modifier.fillMaxWidth().testTag("memory").padding(vertical = 8.dp),
+    color = if (memory.usedPct >= 90) tm.warn else tm.fg3, style = Type.meta, textAlign = TextAlign.Center,
+)
 
 /** The chat went on with another account: from which to which, why, and what became of what broke off. */
 @Composable

@@ -112,6 +112,25 @@ class ActivityUiTest {
             act("start", "kind" to kind, "detail" to "something/$kind"); see(s(words)); act("end"); see(s(R.string.phase_thinking))
         }
         act("ask", "kind" to "short"); see(s(R.string.doing_approval))
+        fun clock() = tag("clock").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+        val was = clock(); assertTrue(was, Regex("\\d\\d:\\d\\d").matches(was)); until("the clock goes on") { clock() != was }
+    }
+
+    @Test fun m23_whatIsLeftToDo() {
+        openLive(); assertEquals("no list, no box", 0, tags("todo"))
+        act("start"); act("todo", "n" to "7", "done" to "2"); seeTag("todo"); see(s(R.string.todo_count, 2, 7)); see("Send only once"); assertEquals("folded", 0, count("Read the failing test"))
+        fun state(text: String, word: Int) = ui.onNode(hasText(text) and androidx.compose.ui.test.hasStateDescription(s(word))).assertExists()
+        state("Send only once", R.string.todo_now); state("Run it 200 times", R.string.todo_next)
+        ui.onNodeWithText(s(R.string.tasks_more, 3)).performScrollTo().performClick(); see("Read the failing test"); state("Read the failing test", R.string.todo_done); see("Close the issue")
+        ctl("/offline?on=1"); until("offline") { repo.link.value !is LinkState.Online }; act("todo", "n" to "7", "done" to "3"); ctl("/offline?on=0"); online(); see(s(R.string.todo_count, 3, 7)) // also from the whole picture
+        act("end"); act("finish"); see(s(R.string.todo_left)) // a stopped reply leaves its step where it was
+        act("todo", "n" to "7", "done" to "7"); until("all done and nothing runs: no box") { tags("todo") == 0 }
+        act("todo", "n" to "3", "done" to "0", "more" to "30"); seeTag("todo"); act("todo", "n" to "0"); until("the list is gone") { tags("todo") == 0 }
+    }
+
+    @Test fun m24_theMemoryFromEightyPercent() {
+        openLive(); act("memory", "pct" to "79.9"); act("start"); seeTag("live"); ui.waitForIdle(); assertEquals("quiet below 80", 0, tags("memory"))
+        act("memory", "pct" to "84.6"); see(s(R.string.memory_full, 84)); act("memory", "pct" to "12"); until("room was made") { tags("memory") == 0 }
     }
 
     @Test fun m04_aStepIsThereOnceFromBeginningToEnd() {

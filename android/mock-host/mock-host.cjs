@@ -24,11 +24,12 @@ const real = (key) => alias.get(key) || key;
 const chatOf = (key) => { const c = db.chats.find((x) => x.key === real(key)); if (!c) throw new No('not-found', 'No such chat'); return c; };
 const itemsOf = (key) => (db.items[key] ||= []);
 const page = (key, before) => { const all = itemsOf(key); const end = before == null ? all.length : Number(before); const from = Math.max(0, end - 40); return { items: all.slice(from, end), more: from > 0, before: from > 0 ? from : null }; };
-const chatPage = (c, p) => { p.open = c.key; return { chat: c, ...page(c.key), live: db.live[c.key] || null, queue: queues[c.key] || [], background: db.background[c.key] || [] }; };
+const chatPage = (c, p) => { p.open = c.key; return { chat: c, ...page(c.key), live: db.live[c.key] || null, queue: queues[c.key] || [], background: db.background[c.key] || [], ...more(c.key) }; };
+const more = (key) => ({ memory: db.memory?.[key] || null, todo: db.todo?.[key] || null });
 const ev = (ch, d, key) => { for (const c of conns) if (c.ready && (!key || c.open === key)) c.ws.send(JSON.stringify({ t: 'ev', ch, d })); };
 const touch = (c, more) => { Object.assign(c, more); ev('chats', { upsert: [c], removed: [] }); };
 const push = (key, item) => { const l = itemsOf(key); const i = l.findIndex((x) => x.id === item.id); if (i < 0) l.push(item); else l[i] = item; ev('items', { key, upsert: [item] }, key); };
-const live = (key, l) => { if (l) db.live[key] = l; else delete db.live[key]; ev('live', { key, live: l || null, background: db.background[key] || [] }, key); };
+const live = (key, l) => { if (l) db.live[key] = l; else delete db.live[key]; ev('live', { key, live: l || null, background: db.background[key] || [], ...more(key) }, key); };
 const queueEv = (key) => ev('queue', { key, queue: queues[key] || [] }, key);
 
 const freshActs = () => { act = makeActivity({ db, push, live, touch, id, ev, wait }); }; freshActs();
@@ -51,7 +52,8 @@ async function run(c, m) { // one answer, streamed
   const words = ('Here is the answer to "' + m.text.slice(0, 60) + '". It comes **word by word**, as it does from the PC, and it ends with `done`.\n\n```js\nconsole.log("done");\n```').split(/(?<= )/);
   l.phase = 'writing';
   for (const w of words) { if (me.stopped) break; l.text += w; live(c.key, l); await wait(60 * slow); }
-  for (const x of me.into || []) push(c.key, { id: id('u'), at: Date.now(), type: 'user', text: x.text, files: [], clientId: x.clientId });
+  const into = (queues[c.key] || []).filter((x) => x.into); if (into.length) { queues[c.key] = queues[c.key].filter((x) => !x.into); queueEv(c.key); }
+  for (const { m: x } of into) push(c.key, { id: id('u'), at: Date.now(), type: 'user', text: x.text, files: [], clientId: x.clientId });
   if (l.text) push(c.key, { id: id('a'), at: Date.now(), type: 'assistant', text: l.text });
   if (me.stopped) push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: 'Stopped' });
   running.delete(c.key); live(c.key, null); touch(c, { state: 'idle', updatedAt: Date.now(), unread: ![...conns].some((x) => x.open === c.key) });
@@ -59,7 +61,7 @@ async function run(c, m) { // one answer, streamed
 }
 function start(c, m) {
   if (!running.has(c.key)) { run(c, m); return { status: 'sent', key: c.key }; }
-  if (take('steer')) { (running.get(c.key).into ||= []).push(m); return { status: 'sent-in', key: c.key }; } // Claude reads it in this answer; until then nothing says so
+  if (take('steer')) { (queues[c.key] ||= []).push({ id: id('q'), text: m.text, at: Date.now(), by: 'phone', m, into: true }); queueEv(c.key); return { status: 'sent-in', key: c.key }; } // Claude reads it in this answer; until then it waits and can be taken back
   (queues[c.key] ||= []).push({ id: id('q'), text: m.text, at: Date.now(), by: 'phone', m }); queueEv(c.key); return { status: 'queued', key: c.key };
 }
 const filesOf = (a) => (a.attachments || []).map((x) => { const u = uploads.get(typeof x === 'string' ? x : x?.id); if (!u) throw new No('not-found', 'The upload is gone'); return { id: x.id || x, name: u.name, mime: u.mime, size: u.bytes.length, kind: u.mime.startsWith('image/') ? 'image' : 'other' }; });

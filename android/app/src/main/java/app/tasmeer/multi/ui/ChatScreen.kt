@@ -55,6 +55,8 @@ import app.tasmeer.multi.data.Repo
 import app.tasmeer.multi.preview.Preview
 import app.tasmeer.multi.ui.activity.AskEntry
 import app.tasmeer.multi.ui.activity.BackgroundEntry
+import app.tasmeer.multi.ui.activity.MemoryEntry
+import app.tasmeer.multi.ui.activity.TodoEntry
 import app.tasmeer.multi.ui.activity.LiveEntry
 import app.tasmeer.multi.ui.activity.ClosedEntry
 import app.tasmeer.multi.ui.activity.Folds
@@ -205,11 +207,14 @@ private fun lines(open: OpenChat, mine: List<Outgoing>, echoes: List<Echo>, acco
     told { true } // that entry is not there any more
     for (e in echoes) if (open.queue.none { it.text.trim() == e.message.text.trim() }) out += Line("e:" + e.message.clientId, "user") { UserBubble(e.message.text, e.at) { Names(e.message.files) } }
     answer(now.liveKey, Merge.liveText(open))
+    // a list that is all done has nothing left to say once the answer is over
+    open.todo?.takeIf { t -> t.items.isNotEmpty() && (open.live != null || t.items.any { it.state != "done" }) }?.let { out += Line("todo", "todo") { TodoEntry(it, open.live != null) } }
     open.live?.let { l ->
         out += Line("live", "live") { LiveEntry(l, accounts.find { it.id == l.accountId }, actions) }
         l.ask?.let { ask -> out += Line("ask:" + ask.id, "ask") { AskEntry(ask, actions) } }
     }
     if (open.background.isNotEmpty()) out += Line("background", "background") { BackgroundEntry(open.background, actions) }
+    open.memory?.takeIf { it.usedPct >= 80 }?.let { out += Line("memory", "memory") { MemoryEntry(it) } }
     for (q in open.queue) out += Line("q:" + q.id, "user") {
         UserBubble(q.text, q.at, under = { Under(stringResource(R.string.queue_title), R.string.take_back) { repo.unqueue(q) } })
     }

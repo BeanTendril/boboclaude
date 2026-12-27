@@ -12,6 +12,8 @@ data class OpenChat(
     val live: Live? = null,
     val queue: List<Queued> = emptyList(),
     val background: List<Task> = emptyList(),
+    val memory: Memory? = null,
+    val todo: Todo? = null,
     val loaded: Boolean = false,
     val loadingMore: Boolean = false,
     /** the PC does not know this chat (any more) */
@@ -58,6 +60,8 @@ object Merge {
         live = page.live,
         queue = page.queue,
         background = page.background,
+        memory = page.memory,
+        todo = page.todo,
         loaded = true,
     )
 

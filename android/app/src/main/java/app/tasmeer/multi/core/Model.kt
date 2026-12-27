@@ -307,7 +307,21 @@ data class ChatPage(
     val live: Live? = null,
     val queue: List<Queued> = emptyList(),
     val background: List<Task> = emptyList(),
+    val memory: Memory? = null,
+    val todo: Todo? = null,
 )
+
+/** How full the chat's memory is, as the engine itself wrote it. */
+@Serializable
+data class Memory(val usedPct: Double = 0.0)
+
+/** The list the chat keeps of what it has to do. [more]: how many the PC did not send. */
+@Serializable
+data class Todo(val items: List<TodoItem> = emptyList(), val more: Int = 0)
+
+/** [state]: done, now, next */
+@Serializable
+data class TodoItem(val text: String = "", val state: String = "next")
 
 @Serializable
 data class MoreItems(
@@ -369,7 +383,7 @@ data class KeyEvent(val from: String, val to: String)
 data class ItemsEvent(val key: String, @Serializable(with = Items::class) val upsert: List<Item> = emptyList())
 
 @Serializable
-data class LiveEvent(val key: String, val live: Live? = null, val background: List<Task>? = null)
+data class LiveEvent(val key: String, val live: Live? = null, val background: List<Task>? = null, val memory: Memory? = null, val todo: Todo? = null)
 
 @Serializable
 data class QueueEvent(val key: String, val queue: List<Queued> = emptyList())

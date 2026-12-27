@@ -269,7 +269,7 @@ class Repo(private val context: Context) {
                 "chat-key" -> renamed(Wire.decodeFromJsonElement<KeyEvent>(d))
                 "items" -> { val e = Wire.decodeFromJsonElement<ItemsEvent>(d); mine(e.key) { it.copy(items = Merge.items(it.items, e.upsert, it.more)) }; settle() }
                 "reset" -> { val e = Wire.decodeFromJsonElement<ResetEvent>(d); if (_open.value?.key == e.key) scope.launch { load(e.key) } }
-                "live" -> { val e = Wire.decodeFromJsonElement<LiveEvent>(d); mine(e.key) { it.copy(live = e.live, background = e.background ?: it.background) } }
+                "live" -> { val e = Wire.decodeFromJsonElement<LiveEvent>(d); mine(e.key) { it.copy(live = e.live, background = e.background ?: it.background, memory = e.memory, todo = e.todo) } } // the PC sends both each time; null: there is none
                 "queue" -> { val e = Wire.decodeFromJsonElement<QueueEvent>(d); mine(e.key) { it.copy(queue = e.queue) } }
             }
         } catch (_: IllegalArgumentException) { /* one event this version cannot read; the next whole picture has it */ }

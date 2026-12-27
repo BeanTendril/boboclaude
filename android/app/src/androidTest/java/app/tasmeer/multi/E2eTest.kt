@@ -214,6 +214,7 @@ class E2eTest {
         ctl("/next?do=steer"); send("Into it"); until("it has left") { repo.outbox.value.isEmpty() }; ui.waitForIdle()
         assertTrue("still running", repo.open.value?.live != null); assertEquals(0, mine("Into it"))
         ui.onNodeWithText("Into it").assertExists() // not read yet, and still to be seen
+        ui.onNodeWithText(s(R.string.take_back)).assertExists() // the PC says at once that it waits
         until("the end", 40_000) { repo.open.value?.live == null && mine("Into it") == 1 }; ui.waitForIdle()
         ui.onNodeWithText("Into it").assertExists() // once: two would throw
     }

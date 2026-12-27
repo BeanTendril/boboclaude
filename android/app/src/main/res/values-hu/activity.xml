@@ -96,4 +96,12 @@
     <string name="task_unknown">nem tudni, mi lett vele</string>
     <string name="tasks_more">Még %1$d mutatása</string>
     <string name="tasks_less">Kevesebb mutatása</string>
+    <string name="todo">Teendők</string>
+    <string name="todo_count">%1$d / %2$d kész</string>
+    <string name="todo_done">kész</string>
+    <string name="todo_now">most</string>
+    <string name="todo_left">félbemaradt</string>
+    <string name="todo_next">ezután</string>
+    <string name="todo_rest">További %1$d csak a gépeden látható</string>
+    <string name="memory_full">A csevegés memóriája %1$d%%-ban megtelt</string>
 </resources>

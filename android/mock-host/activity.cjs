@@ -41,7 +41,7 @@ module.exports = function activity({ db, push, live, touch, id, ev, wait }) {
   const leave = (key) => { const l = run(key); const s = l.steps[0]; l.steps = l.steps.slice(1); if (!l.steps.length) l.phase = 'thinking'; live(key, l); return s; };
   const ended = (key, s, state = 'ok', more = {}) => put(key, { ...s, state, endedAt: Date.now(), ...more });
   const finish = (key) => { const l = run(key); if (l.text) push(key, { id: 'm:' + id('a'), at: Date.now(), type: 'assistant', text: l.text }); live(key, null); touch(db.chats.find((c) => c.key === key), { state: 'idle', updatedAt: Date.now() }); };
-  const task = (key, t) => { const l = (db.background[key] ||= []); const i = l.findIndex((x) => x.id === t.id); if (i < 0) l.push(t); else l[i] = { ...l[i], ...t }; ev('live', { key, live: db.live[key] || null, background: l }, key); };
+  const task = (key, t) => { const l = (db.background[key] ||= []); const i = l.findIndex((x) => x.id === t.id); if (i < 0) l.push(t); else l[i] = { ...l[i], ...t }; live(key, db.live[key]); };
   let gone = null;
 
   const acts = {
@@ -57,6 +57,8 @@ module.exports = function activity({ db, push, live, touch, id, ev, wait }) {
     'pc-answers': (k) => { settle(k, { decision: 'allow', answers: {} }); const l = run(k); l.ask = null; l.steps = []; l.phase = 'thinking'; live(k, l); },
     'run-over': (k) => { run(k).ask = null; live(k, null); },
     task: (k, q) => task(k, { id: q.get('id') || 'bg', type: 'shell', title: q.get('title') || 'npm run watch', state: q.get('state') || 'running', ...(q.get('state') ? { endedAt: Date.now() } : { startedAt: Date.now() }) }),
+    todo: (k, q) => { const n = Number(q.get('n') || 7); const done = Number(q.get('done') || 0); (db.todo ||= {})[k] = n ? { items: Array.from({ length: n }, (_, i) => ({ text: ['Read the failing test', 'Find where it waits', 'Send only once', 'Run it 200 times', 'Write the release note', 'Tell the others', 'Close the issue'][i] || `Job ${i + 1}`, state: i < done ? 'done' : i === done ? 'now' : 'next' })), more: Number(q.get('more') || 0), at: Date.now() } : null; live(k, db.live[k]); },
+    memory: (k, q) => { (db.memory ||= {})[k] = { usedPct: Number(q.get('pct')), tokens: 1000, window: 200000, compact: true }; live(k, db.live[k]); },
     // the helper ends while no phone is there, and Claude writes about it by itself
     'task-reply': (k) => { task(k, { id: 'bg', state: 'ok', endedAt: Date.now() }); push(k, { id: 'n:' + id(''), at: Date.now(), type: 'note', text: 'npm run watch ended' }); push(k, { id: 'm:late', at: Date.now() + 1, type: 'assistant', text: 'The watcher has ended, all files are built.' }); },
     // five pictures a second: words, and now and then a step, as a long answer does it

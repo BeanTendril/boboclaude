@@ -156,6 +156,13 @@ fun answersOf(questions: List<Question>, picked: List<Set<String>>, own: List<St
     return JsonObject(out.mapValues { (q, l) -> if (questions.any { it.question == q && it.multi }) l else l.last() })
 }
 
+/** The part of the list that counts now: what it is at, else the first that is not done, and what comes after it. A short list is there whole. */
+fun todoInSight(l: List<TodoItem>): List<TodoItem> {
+    if (l.size <= 4) return l
+    val from = l.indexOfFirst { it.state == "now" }.takeIf { it >= 0 } ?: l.indexOfFirst { it.state != "done" }
+    return if (from < 0) emptyList() else l.drop(from).take(4)
+}
+
 /** What runs, the longest first, then what ended, the newest first. */
 fun tasksInOrder(l: List<Task>): List<Task> = l.filter { it.state == "running" }.sortedBy { it.startedAt } + l.filter { it.state != "running" }.sortedByDescending { it.endedAt ?: it.startedAt }
 

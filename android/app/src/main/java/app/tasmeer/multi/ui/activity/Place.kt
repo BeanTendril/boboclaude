@@ -6,7 +6,7 @@ import androidx.compose.foundation.lazy.LazyListState
 data class Seen(val key: String, val offset: Int, val size: Int)
 
 /** These grow or go while an answer runs, so what is being read cannot hang on them. Of the words that come in only the newest block grows. */
-private fun moves(key: String, was: List<String>) = key == "live" || key.startsWith("ask:") || key == "background" || (key.startsWith("live:") && key == was.firstOrNull { it.startsWith("live:") })
+private fun moves(key: String, was: List<String>) = key == "live" || key.startsWith("ask:") || key == "background" || key == "todo" || key == "memory" || (key.startsWith("live:") && key == was.firstOrNull { it.startsWith("live:") })
 
 /**
  * Where the list has to stand so that nothing moves under the reader's eyes: the place of a line in [now] and its distance from the list's start.
