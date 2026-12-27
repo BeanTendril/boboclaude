@@ -13,7 +13,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-mock-'));
 const epoch = crypto.randomBytes(4).toString('hex');
 let auth = createAuth({ dataDir }); let db = makeData();
 let sends = new Map(); let runs = []; let queues = {}; let tickets = new Map(); let uploads = new Map(); let running = new Map(); let alias = new Map();
-let offline = false; let deaf = false; let next = new Set(); let refusedOrigin = 0; let calls = []; let answered = []; let act;
+let offline = false; let deaf = false; let next = new Set(); let refusedOrigin = 0; let calls = []; let answered = []; let act; let files = 0;
 const conns = new Set();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / SPEED));
 const id = (p) => p + crypto.randomBytes(5).toString('hex');
@@ -93,7 +93,7 @@ const api = {
   },
   'set-chat': (a) => { locked(); const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
   'usage-refresh': () => { for (const x of db.accounts) if (x.signedIn) x.checkedAt = Date.now(); ev('accounts', { accounts: db.accounts }); return {}; },
-  artifacts: () => ({ artifacts: [] }),
+  artifacts: (a) => ({ artifacts: db.artifacts(a.key && chatOf(a.key).key) }),
   'file-ticket': (a) => { const all = itemsOf(chatOf(a.key).key).flatMap((i) => [...(i.files || []), ...(i.file ? [i.file] : [])]); const f = all.find((x) => x.id === a.fileId && !x.missing); if (!f) throw new No('not-found', 'No such file'); const t = id('f'); tickets.set(t, { file: f }); return { path: '/m/file/' + t, name: f.name, mime: f.mime, size: f.size }; },
   'upload-ticket': (a) => { if (a.size > 25 * 1024 * 1024) throw new No('too-big', 'More than 25 MB'); const t = id('up'); tickets.set(t, { up: a }); return { path: '/m/upload/' + t }; },
   devices: (a, p) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === p.device })) }),
@@ -128,7 +128,7 @@ const server = http.createServer(async (req, res) => {
   }
   const t = req.url.match(/^\/m\/(file|upload)\/(\w+)$/); const k = t && tickets.get(t[2]);
   if (k?.up && t[1] === 'upload' && req.method === 'POST') { tickets.delete(t[2]); const u = id('at'); uploads.set(u, { ...k.up, bytes: await body(req) }); return json(res, 200, { id: u }); }
-  if (k?.file && t[1] === 'file' && req.method === 'GET') { res.writeHead(200, { 'content-type': k.file.mime, 'content-disposition': 'attachment' }); return res.end(k.file.kind === 'image' ? PNG : 'made-up file\n'); }
+  if (k?.file && t[1] === 'file' && req.method === 'GET') { res.writeHead(200, { 'content-type': k.file.mime, 'content-disposition': 'attachment' }); const b = db.bytes.get(k.file.id); if (b && b.length > 1e6) { files++; for (let i = 0; i < b.length && !res.destroyed; i += 5e4) { res.write(b.subarray(i, i + 5e4)); await wait(60); } return res.end(); } files++; return res.end(b || (k.file.kind === 'image' ? PNG : 'made-up file\n')); }
   json(res, 404, {});
 });
 const wss = new WebSocketServer({ noServer: true });
@@ -161,9 +161,9 @@ http.createServer((req, res) => { // the test's own hand, never part of the cont
     '/pair': () => auth.newPairing(), '/confirm': () => ({ confirmed: auth.pending().map((d) => { auth.confirm(d.id); return d.check; }) }), '/pending': () => auth.pending(),
     '/remove': () => ({ removed: auth.devices().map((d) => auth.remove(d.id)).length }), '/drop': () => { for (const c of conns) c.ws.terminate(); return {}; },
     '/offline': () => { offline = q.get('on') === '1'; if (offline) for (const c of conns) c.ws.terminate(); return { offline }; }, '/deaf': () => { deaf = q.get('on') === '1'; return { deaf }; }, '/next': () => { next.add(q.get('do')); return { next: [...next] }; },
-    '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, conns: conns.size, devices: auth.devices().length, calls, answered }),
+    '/stats': () => ({ runs, sends: sends.size, uploads: [...uploads.values()].map((x) => ({ name: x.name, bytes: x.bytes.length })), refusedOrigin, files, conns: conns.size, devices: auth.devices().length, calls, answered }),
     '/act': () => act.act(q),
-    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; answered = []; freshActs(); offline = false; deaf = false; for (const c of conns) c.ws.terminate(); return {}; },
+    '/reset': () => { for (const r of running.values()) { r.stopped = true; r.answered?.(); } db = makeData(); sends = new Map(); runs = []; queues = {}; uploads = new Map(); running = new Map(); alias = new Map(); next = new Set(); calls = []; answered = []; files = 0; freshActs(); offline = false; deaf = false; for (const c of conns) c.ws.terminate(); return {}; },
   }[u.pathname];
   if (!out || req.method !== 'POST') return json(res, 404, {}); json(res, 200, out());
 }).listen(PORT + 1, '127.0.0.1');

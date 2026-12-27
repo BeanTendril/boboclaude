@@ -48,5 +48,11 @@ object Icons {
     val picture by icon("picture", P("M4.25 3h7.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z"), P("M4.75 6.25a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z"), P("M2.75 11.5l3.5-3 2.25 2 2-1.75 3 2.75"))
     val arrowDown by icon("arrowDown", P("M8 3v9.75M4.25 9L8 12.75 11.75 9"))
     val shield by icon("shield", P("M8 2.5l4.75 1.75v3.5c0 3-2.1 4.9-4.75 5.75-2.65-.85-4.75-2.75-4.75-5.75v-3.5z"))
+    val minus by icon("minus", P("M3.25 8h9.5"))
+    val expand by icon("expand", P("M9.5 2.75h3.75V6.5M13 3L9.25 6.75M6.5 13.25H2.75V9.5M3 13l3.75-3.75"))
+    val outside by icon("outside", P("M6.5 3.5H4A1.25 1.25 0 0 0 2.75 4.75V12A1.25 1.25 0 0 0 4 13.25h7.25A1.25 1.25 0 0 0 12.5 12V9.5M9.25 2.75h4v4M13 3L7.5 8.5"))
+    val save by icon("save", P("M8 2.75v7.5M4.75 7.25L8 10.5l3.25-3.25M2.75 11v1.25a1 1 0 0 0 1 1h8.5a1 1 0 0 0 1-1V11"))
+    val list by icon("list", P("M5.75 4.25h7.5M5.75 8h7.5M5.75 11.75h7.5M2.85 4.25v.01M2.85 8v.01M2.85 11.75v.01"))
+    val chart by icon("chart", P("M2.75 2.75v9.5a1 1 0 0 0 1 1h9.5M6 10.5V8M9 10.5V4.75M12 10.5V6.75"))
     val terminal by icon("terminal", P("M4.25 3h7.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z"), P("M5 6.5L7 8l-2 1.5M8.75 10h2.5"))
 }

@@ -46,12 +46,16 @@ interface ItemActions {
     val sent: StateFlow<Map<String, Answers.State>> get() = NOTHING_SENT
     /** Loads one file of this chat into the app's cache. Throws CallError or NoAnswer. */
     suspend fun file(ref: FileRef): File
+    /** The files on their way: a file's id -> how many bytes are here. */
+    val loading: StateFlow<Map<String, Long>> get() = NOTHING_LOADS
+    fun cancel(ref: FileRef) {}
     /** The person tapped a file. */
     fun open(ref: FileRef)
     /** Puts words into the message box. Nothing is ever sent by an entry. */
     fun suggest(text: String)
     fun stop()
 }
+private val NOTHING_LOADS = MutableStateFlow(emptyMap<String, Long>())
 
 private val NOTHING_SENT = MutableStateFlow(emptyMap<String, Answers.State>())
 

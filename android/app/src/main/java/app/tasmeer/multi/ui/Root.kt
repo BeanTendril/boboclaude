@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,7 +41,7 @@ fun Root(repo: Repo) {
             val text = when (n) {
                 Notice.NoPreview -> R.string.notice_no_preview; Notice.Offline -> R.string.notice_offline; Notice.Failed -> R.string.notice_failed
                 Notice.TooBig -> R.string.notice_too_big; Notice.TooMany -> R.string.notice_too_many
-                Notice.Unreadable -> R.string.notice_unreadable; Notice.KeptOnPc -> R.string.notice_kept
+                Notice.Unreadable -> R.string.notice_unreadable; Notice.KeptOnPc -> R.string.notice_kept; Notice.FileTooBig -> R.string.notice_file_too_big
             }
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
@@ -57,7 +58,8 @@ fun Root(repo: Repo) {
         // the screens may be new while the process is not (the app was swiped away): a chat nobody sees must not count as read on the PC
         LaunchedEffect(Unit) { if (screen == Screen.Chat) key?.let(repo::openChat) else repo.closeChat() }
         fun show(k: String) { key = k; repo.openChat(k); screen = Screen.Chat }
-        fun back() { if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
+        var filesOf by rememberSaveable { mutableStateOf<String?>(null) } // the chat whose files are shown; it stays open below them
+        fun back() { val of = filesOf; filesOf = null; if (screen == Screen.Artifacts && of != null) return show(of); if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
         LaunchedEffect(open?.key) {
             when (val k = open?.key) {
                 null -> {}
@@ -78,11 +80,11 @@ fun Root(repo: Repo) {
         ) { s ->
             Box(Modifier.fillMaxSize().background(tm.bg)) {
                 when (s) {
-                    Screen.List -> ChatListScreen(repo, ::show, onNew = { screen = Screen.New }, onSettings = { screen = Screen.Settings }, onArtifacts = { screen = Screen.Artifacts })
-                    Screen.Chat -> ChatScreen(repo, ::back)
+                    Screen.List -> ChatListScreen(repo, ::show, onNew = { screen = Screen.New }, onSettings = { screen = Screen.Settings }, onArtifacts = { filesOf = null; screen = Screen.Artifacts })
+                    Screen.Chat -> ChatScreen(repo, { filesOf = it; screen = Screen.Artifacts }, ::back)
                     Screen.New -> NewChatScreen(repo, onBack = ::back, onSent = ::show)
                     Screen.Settings -> SettingsScreen(repo, ::back)
-                    Screen.Artifacts -> ArtifactsScreen(repo::artifacts, ::show, ::back)
+                    Screen.Artifacts -> ArtifactsScreen(repo, remember { filesOf }, { filesOf = null; show(it) }, ::back)
                 }
             }
         }

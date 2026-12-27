@@ -12,6 +12,23 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Tasmeer">
+        <!-- What others made is shown in processes that cannot open a socket (Android 11 and later; LockedWeb.netless looks whether it is so). -->
+        <processes>
+            <process android:process="app.tasmeer.multi" />
+            <process android:process=":page"><deny-permission android:name="android.permission.INTERNET" /></process>
+            <process android:process=":drawing"><deny-permission android:name="android.permission.INTERNET" /></process>
+        </processes>
+        <activity android:name=".ui.visual.VisualActivity" android:exported="false" />
+        <activity android:name=".preview.FileActivity" android:exported="false" />
+        <activity android:name=".preview.PageActivity" android:exported="false" android:process=":page" />
+        <service android:name=".preview.DrawingService" android:exported="false" android:process=":drawing" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="app.tasmeer.multi.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"
