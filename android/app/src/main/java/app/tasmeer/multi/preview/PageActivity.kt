@@ -3,16 +3,19 @@ package app.tasmeer.multi.preview
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Process
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,7 +36,13 @@ class PageActivity : FileActivity() {
         if (broken) NotShown(summary, if (walled) R.string.file_not_shown else R.string.page_no_wall)
         else Column(Modifier.fillMaxSize()) {
             Text(stringResource(R.string.page_note), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), color = tm.fg2, style = Type.meta)
-            AndroidView({ c -> LockedWeb.nameFolder(); LockedWeb(c, file.readBytes(), script = true, onDone = {}, onBroken = { broken = true }).also { web = it; it.setBackgroundColor(Color.WHITE) } }, Modifier.weight(1f).fillMaxWidth().testTag("page"))
+            // Dec 27, 2026: the first WebView of this new process takes seconds on the main thread, so the bar and "Opening" are on the screen before it is made
+            var make by remember { mutableStateOf(false) }; var done by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { repeat(2) { withFrameNanos {} }; make = true }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (make) AndroidView({ c -> LockedWeb.nameFolder(); LockedWeb(c, file.readBytes(), script = true, onDone = { done = true }, onBroken = { broken = true }).also { web = it; it.setBackgroundColor(Color.WHITE) } }, Modifier.fillMaxSize().testTag("page"))
+                if (!done) Text(stringResource(R.string.file_loading), Modifier.padding(16.dp), color = tm.fg3, style = Type.control)
+            }
         }
     }
 

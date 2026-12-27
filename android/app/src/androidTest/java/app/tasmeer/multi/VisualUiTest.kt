@@ -61,7 +61,9 @@ class VisualUiTest {
     private fun box() = repo.drafts.value[chat]?.text.orEmpty()
     private fun runs() = JSONObject(ctl("/stats")).getJSONArray("runs").length()
 
+    private var sentBefore = 0 // the pretend PC counts what earlier tests sent too
     private fun open(title: String = "Everything that can be drawn") {
+        sentBefore = runs()
         until("a connection and the list") { repo.link.value is LinkState.Online && repo.chats.value != null }
         repo.typed(chat, ""); files.deleteRecursively(); seeTag("chats")
         ui.onNodeWithTag("chats").performScrollToNode(hasText(title)); ui.onNodeWithText(title).performClick()
@@ -93,7 +95,7 @@ class VisualUiTest {
         ui.onNodeWithText("linux").performClick(); until("the picked value went with the filter") { !there("121 s") }; assertFalse("Windows:" in said("Build time by day"))
         ui.onNodeWithTag("show-all").performClick(); see("121 s")
         ui.onNodeWithTag("ask-about").performScrollTo().performClick()
-        until("the question is in the box") { "Windows at Wed (121 s)" in box() }; assertEquals("and nothing was sent", 0, runs())
+        until("the question is in the box") { "Windows at Wed (121 s)" in box() }; assertEquals("and nothing was sent", sentBefore, runs())
     }
 
     @Test fun v3_rangeInFullScreen() {
@@ -105,7 +107,7 @@ class VisualUiTest {
         repeat(3) { ui.onNodeWithTag("zoom-in").performScrollTo().performClick() }; ui.onNodeWithTag("zoom-out").performClick()
         ui.onNodeWithTag("values").performClick(); seeTag("value-list"); ui.onNodeWithText("940 ms").performClick() // every value can be reached without a finger on a dot
         see("first request after a restart"); ui.onNodeWithTag("ask-about").performScrollTo().performClick()
-        until("the question of the file, filled in") { box() == "Why did the request of 2 KB in Requests take 940 ms?" }; until("back in the chat") { "MainActivity" in front() }; assertEquals(0, runs())
+        until("the question of the file, filled in") { box() == "Why did the request of 2 KB in Requests take 940 ms?" }; until("back in the chat") { "MainActivity" in front() }; assertEquals(sentBefore, runs())
     }
 
     @Test fun v4_picturesAndPreviews() {
@@ -137,7 +139,7 @@ class VisualUiTest {
         tap("artifacts-all"); seeTag("artifacts"); ui.onNodeWithTag("artifacts").performScrollToNode(hasText("report.txt")); ui.onNodeWithTag("artifacts").performScrollToNode(hasText("Answer time and size"))
         // the raw file is read on the phone, asked about, and that leads to its chat
         ui.onNodeWithText("scatter.tmviz.json").performClick(); until("drawn") { "FileActivity" in front() }; seeTag("chart"); tap("values"); ui.onNodeWithText("940 ms").performClick(); ui.onNodeWithTag("ask-about").performScrollTo().performClick()
-        until("in its chat, with the question") { repo.open.value?.key == chat && "Why did the request of 2 KB" in box() }; seeTag("message"); assertEquals(0, runs()); tap("back")
+        until("in its chat, with the question") { repo.open.value?.key == chat && "Why did the request of 2 KB" in box() }; seeTag("message"); assertEquals(sentBefore, runs()); tap("back")
     }
 
     @Test fun v7_theWayBackAfterADropAndTheCacheAfterForget() {

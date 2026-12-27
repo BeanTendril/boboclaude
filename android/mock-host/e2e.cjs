@@ -30,16 +30,19 @@ host.stdout.once('data', () => {
     adb('install', '-r', '-t', apk('debug/app-debug.apk')); adb('install', '-r', '-t', apk('androidTest/debug/app-debug-androidTest.apk'));
     for (const n of [0, 1]) adb('reverse', 'tcp:' + (7899 + n), 'tcp:' + (PC + n)); // the phone always finds it at 7899
     if (!only.length || only.includes('a2')) adb('shell', 'pm', 'clear', APP);
-    // all in one run, but the app is killed after k1
-    const groups = []; for (const t of tests) { if (!groups.length || t.startsWith('k2')) groups.push([]); groups.at(-1).push(t); }
+    // one run for each stretch of one class (the runner takes a mixed list class by class, not in our order), and the app is killed after k1
+    const groups = []; for (const t of tests) { if (!groups.length || t.startsWith('k2') || home.get(t) !== home.get(groups.at(-1)[0])) groups.push([]); groups.at(-1).push(t); }
+    // the removal tests end with no PC: each stretch of them, and the pictures, starts from a fresh pairing
+    const pair = () => { adb('shell', 'pm', 'clear', APP); adb('shell', 'am', 'instrument', '-w', '-e', 'class', `${APP}.E2eTest#a2_pairCompareConfirm`, `${APP}.test/androidx.test.runner.AndroidJUnitRunner`); };
     for (const g of groups) {
+      if (g[0].startsWith('z')) pair();
       adb('shell', 'am', 'force-stop', APP);
       const out = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'class', g.map((t) => `${APP}.${home.get(t)}#${t}`).join(','), `${APP}.test/androidx.test.runner.AndroidJUnitRunner`);
       const seen = new Map(); const ran = new Set(); /* only what reported its own end counts */ let name = '';
       for (const block of out.split('INSTRUMENTATION_STATUS_CODE:')) { if (/^ 0\s/.test(block) && name) ran.add(name); const n = /test=(\w+)/.exec(block); if (n) name = n[1]; const st = /stack=([\s\S]*?)\nINSTRUMENTATION/.exec(block); if (st) seen.set(name, st[1].split('\n').slice(0, 3).join('\n   ')); }
       for (const t of g) { const why = seen.get(t) || (ran.has(t) ? '' : 'it did not run: not in the test APK, or the run broke off'); if (why) bad++; console.log((why ? 'FAIL ' : 'ok   ') + t + (why ? '\n   ' + why : '')); }
     }
-    if (shots) bad += takeShots();
+    if (shots) { pair(); bad += takeShots(); }
   } catch (e) { bad++; console.error(e.message); }
   host.kill(); console.log(bad ? `${bad} failed` : `all ${tests.length} passed`); process.exitCode = bad ? 1 : 0;
 });
