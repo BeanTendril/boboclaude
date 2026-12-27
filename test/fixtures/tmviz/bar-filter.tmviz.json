@@ -1,0 +1,23 @@
+{
+  "tmviz": 1,
+  "title": "Build time by day",
+  "summary": "Windows builds take about twice as long as Linux ones; Wednesday's was slow because its cache was empty.",
+  "chart": {
+    "type": "bar",
+    "x": { "label": "Day", "type": "category" },
+    "y": { "label": "Build time", "unit": "s" },
+    "series": [
+      { "name": "Linux", "points": [
+        { "x": "Mon", "y": 41, "tags": { "os": "linux" } },
+        { "x": "Tue", "y": 39, "tags": { "os": "linux" } },
+        { "x": "Wed", "y": 74, "note": "cold cache", "tags": { "os": "linux" } }
+      ] },
+      { "name": "Windows", "points": [
+        { "x": "Mon", "y": 83, "tags": { "os": "windows" } },
+        { "x": "Tue", "y": 80, "tags": { "os": "windows" } },
+        { "x": "Wed", "y": 121, "note": "cold cache", "tags": { "os": "windows" } }
+      ] }
+    ]
+  },
+  "controls": [{ "type": "filter", "tag": "os", "label": "System" }]
+}

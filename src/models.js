@@ -79,7 +79,7 @@ function defaultLabel(official, setting) {
   const list = official || []; if (!list.length) return '';
   const want = String(setting || ''); const big = /\[1m\]$/.test(want); const base = want.replace(/\[1m\]$/, '');
   if (!base) { const d = list.find((m) => m.value === 'default'); return d ? niceId(d.resolvedModel) || String(d.description || '').split(' \u00b7 ')[0].trim() || d.displayName || '' : ''; }
-  const hit = list.find((m) => m.value === base) || list.find((m) => m.resolvedModel === base);
+  const hit = list.find((m) => m.value === base) || list.find((m) => m.value !== 'default' && m.resolvedModel === base);
   return hit ? nameOf(hit).replace(BIG, '') + (big || BIG.test(nameOf(hit)) ? ' (1M context)' : '') : niceId(want) || want;
 }
 
