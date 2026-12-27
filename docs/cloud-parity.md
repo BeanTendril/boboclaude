@@ -61,3 +61,18 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | C8 | A start that fails gives your words back | The text is in the box again, with the reason | Yes: rule 2 of PRODUCT.md | there (`core/Outbox.kt`) | there (`src/hub/index.js`) | none | W |
 | C9 | Go on with a chat that began in the terminal | It is in the list like any other | Yes: our chats are the real ones | there | there (`src/history.js`) | none | D |
 
+### Message box, attachments, commands
+
+| ID | Function or state | What the person sees | Fits local chats, and why | Android | Desktop | Gap | Source |
+|---|---|---|---|---|---|---|---|
+| B1 | Send, stop, and correct it while it works | The button changes; your words show as sent and then as read | Yes | there (`ui/Composer.kt`) | there (`src/app.js`, `saidNodes`) | none | D |
+| B2 | Take a waiting message back | It leaves the queue and is in the box again | Yes | there | there (`src/app.js`, `queueNodes`) | none | W |
+| B3 | Attach photos and files | Chips over the box, a small picture for a photo | Yes | partly: chips with names, no small pictures, no camera button | there (`src/app.js`, `attachments`) | A S | M, D |
+| B4 | Name a project file with @ | A list of files as you type | Yes: the most exact way to say "this file" | missing; needs a call that gives names inside the chat's own folder only | missing (nothing in `src/app.js` or `src/ui/slash-core.js`) | A M, D M | D, R |
+| B5 | Commands and skills with / | A list with a line about each | Yes | missing; needs the list from the PC | there (`src/ui/slash.js`) | A M | D, R |
+| B6 | Speak instead of type | It listens, then the words stand in the box | Yes | missing as a button; a keyboard with a microphone does it | there (`src/voice.js`) | A S | V |
+| B7 | A spoken conversation | You talk, it answers aloud | With a change: the Claude app uses its own service; we can read a finished reply aloud with the device's voice | missing | partly: reads replies aloud (`src/voice.js`) | A S | D, M |
+| B8 | A suggestion for the next message | Grey words in the empty box, taken with one key | With a change: off until you turn it on, because each one uses some of your limit | missing | missing (`src/app.js`) | A S, D S | D |
+| B9 | See and change the keyboard shortcuts | A list, with your own keys | Yes on the desktop | - | there (`src/ui/keys.js`, `src/ui/palette.js`) | none | D, N |
+| B10 | Add a second folder to a chat | The folder is listed with the chat | Yes: work often spans two projects | missing | missing: extra folders are only passed for a worktree (`src/engine.js`) | A S, D M | D |
+
