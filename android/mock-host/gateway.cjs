@@ -35,7 +35,8 @@ const ok = (s) => console.log('ok   ' + s);
     const at = /- ([^\n]*tm-note[^\n]*)/.exec(pc.userTexts(shed).at(-1)); assert(at, 'the message names the file'); assert.equal(require('fs').readFileSync(at[1].trim(), 'utf8'), NOTE); ok("a file picked in the phone's own picker arrives whole");
     if (web) { // the line between the phone and the proxy goes while an answer is being made
       await say('[STEP].line'); await see('Stop'); await web.proxy(false); await see('cannot be reached'); await say('while cut'); await see('Goes out when'); assert.equal(said('while cut'), 0);
-      await web.proxy(true); await see('STEP DONE, while cut', 90e3); assert.equal(said('[STEP].line'), 1); assert.equal(JSON.stringify(pc.linesOf(shed)).split('STEP DONE, while cut').length, 2); ok('the line was cut and restored: the answer came, and the waiting message went out once');
+      // back in time it joins the running answer, later it gets one of its own: once either way
+      await web.proxy(true); await see(/(STEP DONE, |ANSWER )while cut/, 90e3); await see('STEP DONE'); assert.equal(said('[STEP].line'), 1); assert.equal(JSON.stringify(pc.linesOf(shed)).match(/(STEP DONE, |ANSWER )while cut/g).length, 1); ok('the line was cut and restored: the answer came, and the waiting message went out once');
     }
     await see('Attach'); await pc.host.do('quit').catch(() => {}); await pc.host.gone(); await see('cannot be reached'); await say('while away'); await see('Goes out when'); assert.equal(said('while away'), 0);
     await pc.start(); if (!web) adb('reverse', 'tcp:7899', 'tcp:' + pc.host.port); await see('ANSWER while away', 60e3); assert.equal(said('while away'), 1); ok('the PC went away and came back: the waiting message went out once');
