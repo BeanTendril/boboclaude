@@ -1,7 +1,8 @@
 // The app on the test device driven from outside, by what a person sees (Dec 27, 2026). For smoke.cjs, gateway.cjs and e2e.cjs, which empty the
-// app there: so they only ever talk to the device made for that, tasmeer-test2 on port 5586, and stop when another one answers.
+// app there: so they only ever talk to the device made for that, tasmeer-test2 on port 5586 (or the one in TM_PHONE, see emulator.ps1), and stop when another one answers.
 const { spawnSync } = require('child_process'); const path = require('path');
-const adbExe = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'); const APP = 'app.tasmeer.multi'; const SERIAL = 'emulator-5586'; const AVD = 'tasmeer-test2';
+const adbExe = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'); const APP = 'app.tasmeer.multi'; const [AVD, PORT] = (process.env.TM_PHONE || 'tasmeer-test2:5586').split(':'); const SERIAL = 'emulator-' + PORT;
+if (!/^tasmeer-test\d+$/.test(AVD) || PORT === '5584') throw new Error(`${AVD} on ${PORT} is no phone for these tests`);
 const adb = (...a) => { const r = spawnSync(adbExe, ['-s', SERIAL, ...a], { encoding: 'utf8', windowsHide: true }); if (r.status) throw new Error(`adb ${a.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
 const is = adb('emu', 'avd', 'name').split(/\r?\n/)[0].trim(); if (is !== AVD) throw new Error(`${SERIAL} is "${is}", not ${AVD}: nothing done`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
