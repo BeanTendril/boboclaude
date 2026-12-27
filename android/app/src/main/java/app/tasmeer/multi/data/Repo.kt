@@ -412,11 +412,14 @@ class Repo(private val context: Context) {
         scope.launch {
             val o = box.takeBack(clientId) ?: run { _notices.emit(Notice.Offline); return@launch }
             giveBack(o.key.ifEmpty { NEW }, o.text, o.files.map { it.copy(uploadId = null) })
+            leave(o, NEW)
         }
     }
 
     /** The person says it did arrive. */
-    fun drop(clientId: String) { scope.launch { box.remove(clientId) } }
+    fun drop(clientId: String) { scope.launch { box.remove(clientId)?.let { leave(it, "") } } }
+    /** A new chat that was never made is an empty screen without its message: [to] is [NEW], where its text went, or "", the list. */
+    private fun leave(o: Outgoing, to: String) { if (o.key.isEmpty() && _open.value?.key == o.shownIn) _open.value = OpenChat(to) }
 
     fun unqueue(q: Queued) {
         val key = _open.value?.key ?: return

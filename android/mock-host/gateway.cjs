@@ -1,10 +1,11 @@
 // The app against the PC's real gateway (server/mobile) instead of the mock (Dec 27, 2026): a made-up PC in the Temp folder with the fake
 // Claude Code, from the PC side's own test helper. No real chat or account is touched.
-//   node gateway.cjs [folder of a copy of this repository that has server/mobile]      (emulator.ps1 start and the debug APK)
+//   node gateway.cjs [folder of a copy of this repository that has server/mobile]      (emulator.ps1 start, the debug APK, and npm ci in that folder)
 const path = require('path'); const assert = require('assert');
 const { adb, screen, see, tap, fresh, say, wait } = require('./outside.cjs');
 process.env.TEMP = process.env.TMP = require('fs').realpathSync.native(require('os').tmpdir()); // a short path (NAME~1) crashes Node's file watching on Windows
 const { makePc, until } = require(path.join(path.resolve(process.argv[2] || path.join(__dirname, '..', '..')), 'test', 'helpers', 'mobile-rig.cjs'));
+const shot = (n) => { const to = path.join(__dirname, 'shots'); require('fs').mkdirSync(to, { recursive: true }); adb('shell', 'screencap -p /sdcard/s.png'); adb('pull', '/sdcard/s.png', path.join(to, n + '.png')); };
 const ok = (s) => console.log('ok   ' + s);
 (async () => {
   const pc = makePc({ env: { TM_FAKE_STEP_MS: '40000' } });
@@ -28,9 +29,12 @@ const ok = (s) => console.log('ok   ' + s);
     await see('Attach'); await pc.host.do('quit').catch(() => {}); await pc.host.gone(); await see('cannot be reached'); await say('while away'); await see('Goes out when'); assert.equal(said('while away'), 0);
     await pc.start(); adb('reverse', 'tcp:7899', 'tcp:' + pc.host.port); await see('ANSWER while away', 60e3); assert.equal(said('while away'), 1); ok('the PC went away and came back: the waiting message went out once');
     await tap('Back'); await tap('question 0'); await see('answer 129'); ok('a long chat opens at its end'); await tap('Back');
-    await tap('New chat'); await tap('shop'); await tap('Who answers'); await tap('Claude two'); await tap('Sonnet'); while (/Drag handle/.test(screen())) { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await wait(700); } await see('Who answers: Claude two, Sonnet'); const before = pc.starts().length; await say('a new one'); await see('ANSWER a new one', 30e3);
+    await tap('New chat'); await tap('shop'); await tap('Who answers'); await tap('Claude two'); await tap('Sonnet'); await tap('Close'); await see('Who answers: Claude two, Sonnet'); const before = pc.starts().length; await say('a new one', 'What should be done'); await see('ANSWER a new one', 30e3);
     const st = pc.starts().slice(before); assert.equal(st.length, 1); assert.match(st[0].env.CLAUDE_CONFIG_DIR || '', /c-two$/); assert.match(st[0].cwd, /shop$/); assert.equal(st[0].argv[st[0].argv.indexOf('--model') + 1], 'sonnet'); ok('new chat in the picked folder, on the picked account and model'); await tap('Back');
-    await tap('Accounts'); await see('Claude two'); await see('90% left'); ok('accounts and limits'); adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await tap('Accounts'); await see('Claude two'); await see('90% left'); ok('accounts and limits'); await tap('Close');
+    const pref = path.join(pc.data, 'claude-preference.json'); require('fs').writeFileSync(pref, JSON.stringify({ accountId: 'main-claude', only: true })); await tap('Plan the shed'); await tap('Who answers'); await tap('Claude two'); await wait(500); shot('locked'); await tap('Close'); await see('Who answers: Claude, ');
+    await say('who is it'); await see('ANSWER who is it'); assert(!/c-two$/.test(pc.starts().at(-1).env.CLAUDE_CONFIG_DIR || '')); ok("one locked account: the picker stays on it, and it answers (the sentence is in shots/locked.png)"); await tap('Back');
+    await tap('New chat'); await tap('Who answers'); await tap('Claude two'); await tap('Close'); await say('on the wrong one', 'What should be done'); await see('Only the account'); await tap('Take back'); await see('on the wrong one'); ok('a new chat on another account: refused in the words of the PC, the text is kept'); require('fs').unlinkSync(pref); await tap('Back');
     for (const d of pc.auth().devices()) pc.auth().remove(d.id || d.deviceId); await see('removed on your PC', 45e3); ok('removed on the PC: the phone is out');
     assert(!/FATAL EXCEPTION/.test(adb('logcat', '-d'))); ok('no crash');
   } catch (e) { const t = [...screen().matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(' | '); console.error('FAIL ' + e.message + '\non the screen: ' + t.slice(0, 900) + '\nhost: ' + (pc.host ? pc.host.err.slice(-600) : '')); process.exitCode = 1; } finally { await pc.stop(); await wait(100); }

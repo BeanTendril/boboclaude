@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -246,6 +247,7 @@ class E2eTest {
         assertEquals("On the wrong account", repo.outbox.value.single().text); assertEquals(emptyList<String>(), runs())
         ui.onNodeWithText(s(R.string.take_back)).performClick()
         until("the text is back") { repo.outbox.value.isEmpty() && repo.drafts.value[Repo.NEW]?.text == "On the wrong account" }
+        seeTag("folders"); tag("message").assertTextContains("On the wrong account") // and the person is where that text is
         repo.typed(Repo.NEW, "")
     }
 
@@ -260,6 +262,12 @@ class E2eTest {
         fresh(); ctl("/next?do=lose"); tag("new-chat").performClick(); ui.onNodeWithText("maps").performClick(); send("A new thing")
         finished("claude:")
         assertEquals(listOf("A new thing"), runs()); assertEquals("maps", repo.open.value?.chat?.folder); assertEquals(1, mine("A new thing"))
+    }
+
+    @Test fun f3_newChatThatDidArrive() {
+        fresh(); ctl("/next?do=uncertain"); tag("new-chat").performClick(); ui.onNodeWithText("maps").performClick(); send("Did it?")
+        see(s(R.string.uncertain_title)); ui.onNodeWithText(s(R.string.uncertain_there)).performClick()
+        seeTag("chats") // it is in the list, if anywhere
     }
 
     @Test fun g1_attachments() {

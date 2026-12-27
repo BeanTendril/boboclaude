@@ -19,5 +19,5 @@ async function fresh(apk, port, code) {
   adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
   await tap('Address of your PC'); type('http://127.0.0.1:7899'); await tap('Pairing code'); type(await code()); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); await see('Compare the number');
 }
-const say = async (words) => { await tap('Message'); type(words); await tap('Send'); };
+const say = async (words, box = 'Message') => { await tap(box); type(words); await tap('Send'); };
 module.exports = { APP, adb, wait, screen, see, tap, type, fresh, say };
