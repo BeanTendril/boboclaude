@@ -1,5 +1,6 @@
 package app.tasmeer.multi.ui
 
+import app.tasmeer.multi.core.Around
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -167,9 +168,12 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onBack: () -> Uni
 
         if (open?.gone != true && key.isNotEmpty() && !key.startsWith("out:")) {
             val fit = accounts.filter { chat?.engine != "claude" || it.engine == "claude" } // a Claude Code chat only goes on with Claude
+            val working = open?.live != null || chat?.state == "working"
+            var around by remember(key) { mutableStateOf(Around()) }
+            LaunchedEffect(key, working, chat?.accountId) { around = repo.around(key) } // again when a reply ends: it writes ponytail's numbers
             Composer(
                 repo, key, fit, chat?.accountId.orEmpty(), chat?.model.orEmpty(), chat?.effort.orEmpty(), mode = null,
-                working = open?.live != null || chat?.state == "working", hint = R.string.message_hint, folder = chat?.folder.orEmpty(),
+                working = working, hint = R.string.message_hint, folder = chat?.folder.orEmpty(), around = around,
                 onAccount = { repo.setChat(key, accountId = it) }, onModel = { repo.setChat(key, model = it) }, onEffort = { repo.setChat(key, effort = it) },
                 onSend = { text, files -> repo.send(key, text, files) },
             )

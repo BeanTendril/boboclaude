@@ -170,4 +170,6 @@
     <string name="notice_too_many">Egy üzenettel legfeljebb 10 fájl mehet</string>
     <string name="notice_unreadable">Egy fájlt nem sikerült beolvasni</string>
     <string name="notice_kept">Ez már elindult</string>
+    <string name="voice">Diktálás</string>
+    <string name="voice_none">Ezen a telefonon nincs beszédfelismerés.</string>
 </resources>

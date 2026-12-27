@@ -17,7 +17,7 @@ function createChats({ client, secret, files, marks, sends }) {
   const chatOut = ({ cwd, ...c }) => { const r = c.state === 'waiting' ? client.run(c.key) : null; return { ...c, folder: nameOf(cwd), ...(r && r.live.ask ? { ask: askShort(r.live.ask) } : {}) }; };
   const accountOut = (a) => {
     const m = a.models || {}; const u = a.usage || {}; const options = (m.options || []).filter((o) => !o.disabled).map((o) => ({ id: String(o.value), label: String(o.label || o.value) }));
-    return { id: a.id, label: String(a.label || a.name || ''), engine: a.engine, signedIn: !!a.signedIn, models: [{ id: '', label: m.defaultLabel ? `Default (${m.defaultLabel})` : 'Default' }, ...options], efforts: ((m.efforts && m.efforts.options) || []).map((e) => e.value),
+    return { id: a.id, label: String(a.label || a.name || ''), engine: a.engine, signedIn: !!a.signedIn, ...(a.off ? { off: true } : {}), models: [{ id: '', label: m.defaultLabel ? `Default (${m.defaultLabel})` : 'Default' }, ...options], efforts: ((m.efforts && m.efforts.options) || []).map((e) => e.value),
       limits: (u.windows || []).map((w) => ({ id: (LIMIT.find(([re]) => re.test(w.label)) || [0, String(w.label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')])[1], label: String(w.label || ''), usedPct: Number.isFinite(w.used) ? w.used : null, resetsAt: Number(w.resetsAt) || 0 })), checkedAt: Number(u.at) || 0 };
   };
   const accounts = () => client.accounts().filter((a) => a.engine === 'claude' || a.engine === 'codex').map(accountOut);

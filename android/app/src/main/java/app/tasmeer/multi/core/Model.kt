@@ -44,6 +44,12 @@ data class Chat(
 @Serializable
 data class Named(val id: String, val label: String = "")
 
+/** What the window shows around a chat's message box. */
+@Serializable
+data class Pony(val level: String = "", val cost: Double = 0.0, val minutes: Double = 0.0)
+@Serializable
+data class Around(val branch: String = "", val pony: Pony? = null)
+
 @Serializable
 data class Limit(val id: String, val label: String = "", val usedPct: Double? = null, val resetsAt: Long = 0) {
     val leftPct: Int? get() = usedPct?.let { (100 - it).coerceIn(0.0, 100.0).toInt() }
@@ -55,6 +61,7 @@ data class Account(
     val label: String = "",
     val engine: String = "claude",
     val signedIn: Boolean = true,
+    val off: Boolean = false, // switched off: it answers nothing (Dec 27, 2026)
     val models: List<Named> = emptyList(),
     val efforts: List<String> = emptyList(),
     val limits: List<Limit> = emptyList(),

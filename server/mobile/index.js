@@ -75,7 +75,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   const known = (key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c) throw gone('That chat is not in the list any more.'); return c; };
   const words = (t) => { if (t !== undefined && typeof t !== 'string') throw bad('The text is not a text.'); if ((t || '').length > TEXT_MAX) throw new CallError('too-big', 'That message is too long.'); return tidy(t); };
   function pick(accountId, engine, { model, effort }) { // an account that may answer, and only models and levels it has
-    const a = chats.accounts().find((x) => x.id === accountId); if (!a || !a.signedIn || (engine === 'claude' && a.engine !== 'claude')) throw bad('That account cannot answer this chat.');
+    const a = chats.accounts().find((x) => x.id === accountId); if (!a || !a.signedIn || a.off || (engine === 'claude' && a.engine !== 'claude')) throw bad('That account cannot answer this chat.');
     const only = a.engine === 'claude' && client.lock(); if (only && only !== a.id) throw new CallError('not-allowed', `Only the account ${(chats.accounts().find((x) => x.id === only) || { label: 'chosen on the PC' }).label} runs Claude on this PC now.`);
     if (model !== undefined && !a.models.some((m) => m.id === model)) throw bad('That account does not have this model.'); if (effort !== undefined && effort !== '' && !a.efforts.includes(effort)) throw bad('That is not an effort level of this account.'); return a;
   }
@@ -114,6 +114,9 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       return { ok: client.answer(a.key, String(a.askId), { decision: a.decision, answers: Object.fromEntries(Object.entries(a.answers || {}).slice(0, 20).map(([q, v]) => [q, Array.isArray(v) ? v.join(', ') : String(v)])), message: words(a.message) }) };
     },
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
+    // the switch on an account's row, and what the window shows around a chat's message box (Dec 27, 2026)
+    'account-off': async (_c, a) => { if (typeof a.id !== 'string' || typeof a.off !== 'boolean') throw bad('Which account, and on or off?'); if (!await client.accountOff(a.id, a.off)) throw new CallError('failed', 'That did not work on the PC.'); return { accounts: chats.accounts() }; },
+    'chat-around': (_c, a) => { known(a.key); return client.around(a.key); },
     'chat-organise': async (_c, a) => {
       const put = () => client.archived().find((x) => x.key === a.key); const chat = (a.archived === false && put()) || known(a.key); const op = {};
       if (a.title !== undefined) { op.title = words(a.title).replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim(); if (!op.title) throw bad('A chat needs a name.'); } for (const k of ['pinned', 'archived']) if (a[k] !== undefined) { if (typeof a[k] !== 'boolean') throw bad(k + ' is true or false.'); op[k] = a[k]; }

@@ -35,3 +35,12 @@ test('a chat the phone may not see does not turn up among the archived ones, and
   await h.call('organise', { kind: 'archive', key: side.key, on: true }); assert.equal((await a.ret('chat-organise', { key: side.key, archived: false })).e.code, 'not-found');
   assert.deepEqual((await a.call('chats', { archived: true })).chats, []); for (const key of ['new', 'codex:x', '__proto__', '', null, 5]) assert.equal((await a.ret('chat-organise', { key, archived: false })).e.code, 'not-found', String(key));
 }));
+
+test('an account can be switched off from the phone: it is marked, refused, and comes back; the open chat has its branch', () => pc({}, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair()); const id = (await a.call('sync', {})).accounts.find((x) => x.engine === 'claude').id;
+  const off = await a.call('account-off', { id, off: true }); assert.equal(off.accounts.find((x) => x.id === id).off, true);
+  assert.equal((await a.ret('set-chat', { key: c.key, accountId: id })).e.code, 'bad-request');
+  assert.ok(!('off' in (await a.call('account-off', { id, off: false })).accounts.find((x) => x.id === id)));
+  assert.equal((await a.ret('account-off', { id: 'nobody', off: true })).e.code, 'failed'); assert.equal((await a.ret('account-off', { id, off: 1 })).e.code, 'bad-request');
+  assert.deepEqual(await a.call('chat-around', { key: c.key }), { branch: '', pony: null });
+}));

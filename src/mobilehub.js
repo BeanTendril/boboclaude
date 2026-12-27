@@ -83,6 +83,9 @@ function createMobileHub(d) {
       return archived === undefined || archived === away(s) || d.organise({ kind: 'archive', key, on: archived, quiet: true });
     },
     accounts: () => d.accounts(),
+    accountOff: (id, off) => d.organise({ kind: 'account-off', id, on: !off }),
+    // the branch of the chat's folder, and ponytail's numbers for the one who answers next (Dec 27, 2026): asked for the open chat only
+    async around(key) { const s = find(key); if (!s) return { branch: '', pony: null }; const pony = await d.handlers['pony-band'](null, key, chat(s).accountId); return { branch: await d.handlers['folder-branch'](null, s.cwd || ''), pony: pony ? { level: pony.level, cost: pony.cost, minutes: pony.minutes } : null }; },
     // how full the chat's memory is ({ tokens, window } or null), read again only when its file grew; the window's own reading stays as it is
     memory(key) {
       const s = find(key); if (!s) return null; const sig = [d.chatPrefs(key, s.engine).model, ...(s.engine === 'mixed' ? s.parts || [] : [s]).map((x) => { try { const t = fs.statSync(x.file); return t.size + ':' + t.mtimeMs; } catch { return ''; } })].join('|');

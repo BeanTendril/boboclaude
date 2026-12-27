@@ -43,7 +43,7 @@ fun NewChatScreen(repo: Repo, onBack: () -> Unit, onSent: (String) -> Unit) = Co
     // as in the newest chat, until the person picks something else
     val last = chats?.firstOrNull()
     val folder = folders.find { it.id == pickedFolder } ?: folders.find { it.name == last?.folder } ?: folders.firstOrNull()
-    val account = accounts.find { it.id == pickedAccount } ?: accounts.find { it.id == last?.accountId && it.signedIn } ?: accounts.find { it.signedIn }
+    val account = accounts.find { it.id == pickedAccount && !it.off } ?: accounts.find { it.id == last?.accountId && it.signedIn && !it.off } ?: accounts.find { it.signedIn && !it.off }
     val model = listOf(pickedModel, last?.model).firstOrNull { m -> account?.models?.any { it.id == m } == true } ?: account?.models?.firstOrNull()?.id.orEmpty()
     val effort = listOf(pickedEffort, last?.effort).firstOrNull { it in account?.efforts.orEmpty() }.orEmpty()
 

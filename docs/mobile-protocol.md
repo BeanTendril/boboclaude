@@ -265,3 +265,8 @@ visual.parse(text)                                  -> { visual } | { error, sum
 `rawItems` come from `src/history.js` read with `{ full: true }`: `readBefore(engine, file, end, o)`, `readAfter(engine, file, from, o)`, `readTail(engine, file, max, o)`,
 `readAll(engine, file, o)`. The hub adds `attached: { text, paths }` to a message of yours (`src/mobile/attached.js`); without it that message has no files. Without `full` the items are the window's: no results, so a finished step is `unknown`. Give `fromHistory` everything that is held of the chat, not
 only what is new: a call and its result may lie on two pages. A run's `tool-done` event has the fields of `resultOf` (`state: 'running'`: it went to the background).
+
+## Accounts on and off, and around the message box (Dec 27, 2026)
+
+`account-off` `{ id, off }` answers `{ accounts }`: the window's own switch. An `Account` that is off carries `off: true` and is refused by `set-chat` and `chat-new`.
+`chat-around` `{ key }` answers `{ branch, pony: null | { level, cost, minutes } }`: the branch of the chat's folder and ponytail's numbers, for the open chat only. The folder's path never goes to the phone.

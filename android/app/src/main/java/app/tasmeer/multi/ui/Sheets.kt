@@ -1,5 +1,7 @@
 package app.tasmeer.multi.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +52,13 @@ fun AccountsSheet(repo: Repo, onClose: () -> Unit) {
             Text(stringResource(R.string.accounts), Modifier.weight(1f).semantics { heading() }, color = tm.fg, style = Type.title)
             IconAction(Icons.refresh, R.string.accounts_refresh) { repo.refreshUsage() }
         }
-        accounts.forEach { a -> AccountLines(a, Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+        accounts.forEach { a ->
+            Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccountLines(a, Modifier.weight(1f))
+                val name = a.label.ifEmpty { a.id }
+                Switch(!a.off, { on -> repo.accountOff(a.id, !on) }, Modifier.testTag("account-on").semantics { contentDescription = name })
+            }
+        }
     }
 }
 
@@ -76,7 +84,7 @@ fun PickerSheet(
 ) = Sheet(onClose) {
     val a = accounts.find { it.id == accountId }
     SectionTitle(stringResource(R.string.account))
-    accounts.forEach { x ->
+    accounts.filter { !it.off || it.id == accountId }.forEach { x ->
         val five = x.fiveHour()?.leftPct
         ChoiceRow(
             x.label.ifEmpty { x.id }, x.id == accountId, enabled = x.signedIn,

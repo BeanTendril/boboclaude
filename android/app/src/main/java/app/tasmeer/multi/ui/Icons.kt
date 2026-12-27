@@ -30,6 +30,7 @@ object Icons {
     val check by icon("check", P("M3.5 8.5l3 3 6-7"))
     val clip by icon("clip", P("M11.5 7.25L7.1 11.65a2.4 2.4 0 0 1-3.4-3.4l4.9-4.9a1.6 1.6 0 0 1 2.25 2.25L6.1 10.35a.8.8 0 0 1-1.15-1.15l4.15-4.15"))
     val send by icon("send", P("M8 12.75V3.5M3.75 7.5L8 3.25l4.25 4.25", width = 1.9f))
+    val mic by icon("mic", P("M8 2.5a2 2 0 0 0-2 2v3.5a2 2 0 0 0 4 0V4.5a2 2 0 0 0-2-2z"), P("M4.25 7.75a3.75 3.75 0 0 0 7.5 0M8 11.5v2"))
     val stop by icon("stop", P("M6 4.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z", fill = true, width = 0f))
     val refresh by icon("refresh", P("M13 7.5A5 5 0 1 1 11.5 4M13 2.75V5.5h-2.75"))
     val folder by icon("folder", P("M2.25 5A1.5 1.5 0 0 1 3.75 3.5h2.3l1.5 1.5h4.7A1.5 1.5 0 0 1 13.75 6.5v5a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5z"))

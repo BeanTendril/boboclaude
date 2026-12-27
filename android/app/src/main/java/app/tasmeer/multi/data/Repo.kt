@@ -533,6 +533,9 @@ class Repo(private val context: Context) {
         (v?.get("ok") as? JsonPrimitive)?.contentOrNull == "true"
     }
     fun refreshUsage() = act { ask("usage-refresh") }
+    fun accountOff(id: String, off: Boolean) = act { _accounts.value = Wire.decodeFromJsonElement<AccountsEvent>(ask("account-off") { put("id", id); put("off", off) }).accounts }
+    /** Empty also from a PC that does not know the call yet. */
+    suspend fun around(key: String): Around = withContext(thread) { runCatching { Wire.decodeFromJsonElement<Around>(ask("chat-around") { put("key", key) }) }.getOrDefault(Around()) }
     suspend fun devices(): List<Device>? = withContext(thread) { runCatching { Wire.decodeFromJsonElement<DevicesReply>(ask("devices")).devices }.getOrNull() }
     suspend fun removeDevice(id: String): Boolean = withContext(thread) { runCatching { ask("device-remove") { put("id", id) } }.isSuccess }
     /** Throws [CallError] or [NoAnswer]. */

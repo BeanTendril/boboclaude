@@ -171,4 +171,6 @@
     <string name="notice_too_many">At most 10 files go with one message</string>
     <string name="notice_unreadable">A file could not be read</string>
     <string name="notice_kept">It has started already</string>
+    <string name="voice">Dictate</string>
+    <string name="voice_none">This phone has no speech recognition.</string>
 </resources>

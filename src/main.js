@@ -9,6 +9,7 @@ const voice = require('./voice');
 const { createAppHub } = require('./hub');
 
 app.setName('Tasmeer Multi'); // the old name stays here: it names the data folder, and the app is shown as Bobo Claude (Dec 27, 2026)
+app.setAppUserModelId('local.tasmeer-multi'); // or a notification is signed "electron.app.Electron"; the updater names this id (Dec 27, 2026)
 // Settings from when this app was called Claude Multi move over once.
 (() => { try { const oldDir = path.join(app.getPath('appData'), 'Claude Multi'); const newDir = path.join(app.getPath('appData'), 'Tasmeer Multi'); if (!process.env.CLAUDE_MULTI_DATA && fs.existsSync(path.join(oldDir, 'prefs.json')) && !fs.existsSync(path.join(newDir, 'prefs.json'))) { fs.mkdirSync(newDir, { recursive: true }); fs.copyFileSync(path.join(oldDir, 'prefs.json'), path.join(newDir, 'prefs.json')); } } catch { /* first run */ } })();
 if (process.env.CLAUDE_MULTI_DATA) app.setPath('userData', process.env.CLAUDE_MULTI_DATA);
