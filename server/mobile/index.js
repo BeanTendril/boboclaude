@@ -12,6 +12,7 @@ const { createFiles } = require('./files');
 const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
 const { createChats } = require('./chats');
+const { createChanges } = require('./changes');
 
 const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 4 * 1024;
 const PROOF_MS = 15e3; const PING_MS = 25e3; const GONE_MS = 1000; const FOLLOW_MS = 800; const LIVE_MS = 200; const SLOW_BYTES = 8 * 1024 * 1024;
@@ -30,6 +31,8 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     return v && items.fromHistory(v.items, { key: rec.key, fileId: () => null, live: null }).some((x) => x.type === 'user' && x.at >= rec.at - 5000 && shaOf(x.text) === rec.sha) ? 'sent' : null;
   } });
   const chats = createChats({ client, secret, files: fileIds.create({ secret, dataDir }), marks, sends });
+
+  const changes = createChanges({ client, dataDir, secret });
 
   // ---------- connections ----------
   const conns = new Set(); // proved: { ws, device, key (the open chat), turn }
@@ -111,6 +114,8 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
     'usage-refresh': () => { if (Date.now() - usageAt > 60e3) { usageAt = Date.now(); client.refreshUsage(); } return {}; },
     artifacts: async (_c, a) => { if (a.key !== undefined && a.key !== null) known(a.key); return { artifacts: await chats.artifacts(a.key) }; },
+    changes: (_c, a) => changes.list(known(a.key).key, a.view),
+    'change-file': (_c, a) => changes.file(known(a.key).key, a.view, a.id),
     'file-ticket': async (c, a) => { known(a.key); return files.fileTicket(c.device, await chats.found(a.key, String(a.fileId))); },
     'upload-ticket': (c, a) => files.uploadTicket(c.device, a),
     devices: (c) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === c.device })) }),

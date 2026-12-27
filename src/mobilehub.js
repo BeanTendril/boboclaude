@@ -90,6 +90,9 @@ function createMobileHub(d) {
     read: (key) => { if (find(key)) d.markRead(key); },
     refreshUsage: () => { d.handlers['refresh-usage'](); },
     search: (q) => d.search(q, 50),
+    // what changed in the chat's folder, as the window's Changes panel reads it; nothing here can change a file
+    changes: (key, view) => (find(key) ? d.review().changesOf(key, view) : null),
+    changedFile: (key, view, rel, from) => (find(key) ? d.review().changedFile(key, view, rel, from) : null),
   };
   return { client, tell, onBackground, attached: attached.add };
 }

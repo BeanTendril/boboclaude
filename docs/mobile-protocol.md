@@ -84,6 +84,8 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
 | `usage-refresh` | `{}` | `{}` at most once a minute |
 | `artifacts` | `{ key? }` | `{ artifacts: [Artifact] }` |
+| `changes` | `{ key, view?: 'uncommitted'\|'branch'\|'last' }` | `{ state, message?, view, branch, files: [Change], add, del, more }` |
+| `change-file` | `{ key, view?, id }` | `Change & { hunks: [{ lines: [Line] }], missing, cut?, note? }` |
 | `file-ticket` | `{ key, fileId }` | `{ path, name, mime, size }` |
 | `upload-ticket` | `{ name, size, mime }` | `{ path }`; at most 25 MB each, 10 per message |
 | `devices` / `device-remove` | `{}` / `{ id }` | `{ devices: [{ id, name, pairedAt, lastSeen, current }] }` / `{ removed }` |
@@ -173,6 +175,13 @@ tidied). The very words of a message with a file from the PC are refused (`bad-r
 `Content-Disposition: attachment`. A file that is gone, or that the phone may not have, has `missing: true` and size 0; its name and summary stay.
 Never served: network and device paths, second streams (`a.txt:x`), links that lead to one of these, and in the app's data folder anything but `attachments`, and all under a folder `.tasmeer-android` (the signing key).
 An artifact is a file or visual a chat showed (`send_user_file`): the link to its chat is the chat's history itself.
+
+### Changes (Dec 27, 2026)
+Read only: there is no call to commit, push or discard. `Change = { id, path /* inside the project */, from? /* its name before */, status: 'M'|'A'|'D'|'R'|'T'|'same'|'gone', add, del, binary?, hidden? }`.
+`view` is as in the PC's Changes list: not committed yet (the default), the whole branch, or what the last reply did. `state`: `ok`, or `no-folder`, `no-repo`, `no-git`, `error` with a `message`
+for the person. `more`: files not listed. An `id` counts for its chat and view, and only while that file is in the list (`not-found`: ask for the list again). `hidden`: a login, a key,
+an `.env` file, or something that leads out of the project; it is named, and `change-file` answers `not-allowed`. At most 4000 lines or 512 KB: `missing` counts the lines that are not
+there, `cut` says that a line (at 2000 characters) or a new file was shortened. There is no event for changes: ask when the person opens them, and again when a reply ends.
 
 ## 6. Visuals (`tmviz` 1)
 
