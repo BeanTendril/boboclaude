@@ -131,7 +131,8 @@ function chatFacts(s, where) {
 }
 function chatRow(s, where, facts = chatFacts(s, where)) {
   const { mt, working, done, draft } = facts;
-  const noNames = org.folderNames === false; // Dec 21, 2026, round 2: Settings > Folder names off: no project line; the status or time sits at the right of the title
+  const noNames = org.folderNames === false || (where === 'project' && !query); // under its project's heading the row need not say it (Dec 27, 2026)
+  // Dec 21, 2026, round 2: Settings > Folder names off: no project line; the status or time sits at the right of the title
   const b = el('button', 'chat' + (cur && s.key === cur.key ? ' on' : '') + (working ? ' working' : '') + (done ? ' done' : '') + (noNames ? ' no-names' : ''));
   b.type = 'button'; b.draggable = !isPhone(); b.dataset.key = s.key; b.dataset.where = where;
   // Dec 21, 2026: the clean layout. A card of up to three lines: 1 = project badge, project name and, at the right, the status or the
@@ -190,6 +191,8 @@ function groupHead(id, name, count, opts = {}) {
   head.type = 'button';
   head.append(iconEl('chevronDown', 12, 'chev')); // 12 px, at the right of the count (the clean layout, Dec 21, 2026)
   if (opts.icon) head.append(iconEl(opts.icon, 14));
+  if (opts.mono) head.append(window.TMMonogram.el(name, 16));
+  if (opts.cls) head.classList.add(opts.cls);
   head.append(el('span', 'gname', name), el('span', 'count', String(count)));
   head.title = opts.title || name; head.dataset.group = id; // data-group: the palette finds a folder's heading by it
   head.onclick = () => { collapsed[id] = !collapsed[id]; M.setCollapsed(collapsed); renderSide(); };
@@ -243,7 +246,7 @@ function renderSide() {
   newDraftMark();
   const box = $('#chats'); const keep = box.scrollTop; sideNext = new Set(); const nodes = [];
   const add = (n) => { nodes.push(n); return n; };
-  const rowFor = (s, where) => { const f = chatFacts(s, where); return kept('r:' + s.key, f.sig, () => chatRow(s, where, f)); };
+  const rowFor = (s, where) => { const f = chatFacts(s, where); return kept('r:' + s.key, f.sig + (query ? '?' : ''), () => chatRow(s, where, f)); };
   const headFor = (id, name, count, opts) => kept('h:' + id, JSON.stringify([id, name, count, !!collapsed[id], opts.icon || '', opts.title || '', !!opts.menu]), () => groupHead(id, name, count, opts));
   // the drop targets a dragged chat needs, shown only while dragging (stays at the top as the list scrolls)
   add(kept('bar', '', () => {
@@ -284,27 +287,27 @@ function renderSide() {
   if (needs.length) {
     const nAsk = needs.filter(waitsOn).length; const nLim = needs.length - nAsk;
     const sub = [nAsk ? `${nAsk} waiting for your answer` : '', nLim ? `${nLim} stopped by a usage limit` : ''].filter(Boolean).join(', ');
-    add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub }));
+    add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub, cls: 'sect' }));
     if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
     for (const s of needs) placed.add(s.key);
   }
   // Pinned (in your order)
   const pinned = org.pinOrder.map((k) => byKey.get(k)).filter((s) => s && !placed.has(s.key));
   if (pinned.length) {
-    add(headFor('__pinned', 'Pinned', pinned.length, { icon: 'pin', dropTo: 'pinned', title: 'Drag chats here to pin them' }));
+    add(headFor('__pinned', 'Pinned', pinned.length, { icon: 'pin', cls: 'sect', dropTo: 'pinned', title: 'Drag chats here to pin them' }));
     if (!collapsed.__pinned) for (const s of pinned) addRow(s, 'pinned');
     for (const s of pinned) placed.add(s.key);
   }
   // Your folders (in your order)
   for (const f of org.folders) {
     const items = f.order.map((k) => byKey.get(k)).filter(Boolean).filter((s) => !placed.has(s.key));
-    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
+    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', cls: 'sect', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
     if (!collapsed['__f_' + f.id]) for (const s of items) addRow(s, f.id);
     for (const s of items) placed.add(s.key);
   }
   // Everything else: one flat list (no project groups), newest first or in your own order.
   const rest = orderFlat(list.filter((s) => !placed.has(s.key)));
-  if ((pinned.length || org.folders.length || org.listOrder) && rest.length) {
+  if (rest.length) {
     add(kept('label', String(!!org.listOrder), () => {
       const lab = el('div', 'list-label'); lab.append(el('span', null, 'Chats'));
       if (org.listOrder) { const b = el('button', 'list-sort', 'Sort by newest'); b.type = 'button'; b.title = 'Put the chats in newest-first order once. After that they stay where they are: nothing moves unless you drag it.'; b.onclick = () => M.organise({ kind: 'sort', mode: 'recent' }); lab.append(b); }
@@ -312,7 +315,12 @@ function renderSide() {
     }));
   }
   const limit = flatLimit || (q || filter === 'star' ? 1e9 : 80);
-  for (const s of rest.slice(0, limit)) addRow(s, 'project');
+  // Dec 27, 2026: under the project (folder) each chat works in, the project with the newest chat first; a search stays flat
+  const groups = new Map(); for (const s of rest.slice(0, limit)) { const g = q ? '' : project(s.cwd).name; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+  for (const [name, items] of groups) {
+    const id = '__p_' + name; if (name) add(headFor(id, name, items.length, { mono: true, cls: 'pj' }));
+    if (!name || !collapsed[id] || items.some((s) => cur && s.key === cur.key)) for (const s of items) addRow(s, 'project');
+  }
   if (rest.length > limit) add(kept('more', rest.length + '|' + limit, () => { const m = el('button', 'more-in', `Show ${rest.length - limit} more`); m.type = 'button'; m.onclick = () => { flatLimit = limit + 200; renderSide(); }; return m; }));
   if (!list.length) { const msg = sessions.length ? (filter === 'star' ? 'No starred chats yet. Right-click a chat to star it.' : filter === 'archived' ? 'Nothing archived.' : 'No chats match.') : 'Reading your chats...'; add(kept('empty', msg, () => el('div', 'side-empty', msg))); }
   $('#side').classList.toggle('searching', msgSearchOn()); // Dec 18, 2026: the list gets the room while you search

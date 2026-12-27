@@ -117,6 +117,13 @@ kbd { font: 500 10.5px var(--mono); color: var(--fg-3); }
 .sub-toggle.open .ic { transform: rotate(90deg); }
 html.phone .sub-toggle { min-height: 44px; }
 .chat.sub { margin-left: 22px; width: calc(100% - 22px); }
+/* the sections of the list apart, and what waits for you in Claude's clay (Dec 27, 2026) */
+#chats > .group.sect, #chats > .list-label { margin-top: 12px; border-top: 1px solid var(--line-2); border-radius: 0; height: 38px; }
+#chats > .group.sect:nth-child(2) { border-top: 0; margin-top: 0; }
+#chats > .group.pj { height: 28px; margin-top: 2px; font-size: 12px; }
+#chats > .group[data-group="__needs"] { border-top: 0; border-radius: var(--r-row); color: var(--fg); }
+#chats > .group[data-group="__needs"], #chats > .needs-sub, #chats > .chat[data-where="needs"] { background: color-mix(in srgb, var(--eng-claude) 22%, transparent); }
+#chats > .chat[data-where="needs"].on { background: color-mix(in srgb, var(--eng-claude) 34%, transparent); }
 .chat .arch { color: var(--warn); }
 .chat.dragging { opacity: .4; }
 /* where a dragged chat lands: a blue line above or below the row under the pointer */
