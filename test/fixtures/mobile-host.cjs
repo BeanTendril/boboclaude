@@ -10,7 +10,7 @@ const hub = createAppHub({ root: DATA, host, opts: { where: 'desktop', browsers:
 hub.start(); hub.handlers.init();
 (async () => {
   const { createGateway } = require(path.join(SRC, 'server', 'mobile'));
-  const gw = await createGateway({ hub, dataDir: DATA, port: 0, publicHost: 'tasmeer.example.com', log: (s) => process.stderr.write(s + '\n') });
+  const gw = await createGateway({ hub, dataDir: DATA, port: Number(process.env.TM_GW_PORT) || 0, publicHost: 'tasmeer.example.com', log: (s) => process.stderr.write(s + '\n') });
   const DO = {
     call: (name, ...args) => hub.handlers[name](null, ...args),
     events: (ch, from = 0) => events.slice(from).filter((e) => !ch || e[0] === ch).map((e) => e[1]),
