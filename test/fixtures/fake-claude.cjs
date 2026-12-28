@@ -34,7 +34,9 @@ const KEEP_ID = process.env.TM_FAKE_FORK_KEEP_ID === '1';
 const SID = resumeAt > 0 && (!FORK || KEEP_ID) ? process.argv[resumeAt + 1] : WRITE || FORK ? require('crypto').randomUUID() : 'fake-session-1';
 let lastUuid = null;
 const projectsDir = () => require('path').join(process.env.CLAUDE_CONFIG_DIR || require('path').join(require('os').homedir(), '.claude'), 'projects');
-const ownDir = () => require('path').join(projectsDir(), process.cwd().replace(/[^A-Za-z0-9]/g, '-'));
+// A chat that is resumed from another folder goes on in the file it has (Dec 28, 2026; measured with 2.1.356)
+const hasDir = () => { const fs = require('fs'); const path = require('path'); try { const d = fs.readdirSync(projectsDir()).find((x) => fs.existsSync(path.join(projectsDir(), x, SID + '.jsonl'))); return d && path.join(projectsDir(), d); } catch { return null; } };
+const ownDir = () => (resumeAt > 0 && !FORK && hasDir()) || require('path').join(projectsDir(), process.cwd().replace(/[^A-Za-z0-9]/g, '-'));
 function keep(type, message) {
   if (!WRITE) return;
   const fs = require('fs'); const path = require('path');

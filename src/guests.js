@@ -15,6 +15,9 @@ const norm = (p) => { const r = path.resolve(String(p)); return process.platform
 // is this folder the shared one, or inside it (a worktree of it)?
 const within = (cwd, root) => { if (!cwd) return false; const r = path.relative(norm(root), norm(cwd)); return r === '' || (r.split(path.sep)[0] !== '..' && !path.isAbsolute(r)); };
 
+// -> { dir } or { error }: what can be shared at all
+function shareable(cwd) { const dir = path.resolve(String(cwd || '')); return !cwd || dir === path.parse(dir).root || within(os.homedir(), dir) ? { error: 'Choose a project folder, not a whole drive or your home folder.' } : { dir }; }
+
 function create({ dataDir, now = Date.now, changed = () => {} }) {
   const file = path.join(dataDir, 'guests.json');
   const read = () => { const s = readJson(file, {}); const l = (x) => (Array.isArray(x) ? x : []); return { invites: l(s.invites).filter((i) => i.until > now()), guests: l(s.guests).filter((g) => !g.pending || g.until > now()), joined: l(s.joined).filter((j) => j && j.id && j.key) }; }; // (before 1.4.7 only an address was kept)
@@ -27,7 +30,7 @@ function create({ dataDir, now = Date.now, changed = () => {} }) {
     },
     invite(cwd, hours = 0) {
       if (!TIMES.includes(hours)) return { error: 'Choose how long they may come in.' };
-      const dir = path.resolve(String(cwd || '')); if (!cwd || dir === path.parse(dir).root || within(os.homedir(), dir)) return { error: 'Choose a project folder, not a whole drive or your home folder.' };
+      const { dir, error } = shareable(cwd); if (error) return { error };
       const s = read(); const token = crypto.randomBytes(32).toString('base64url'); write({ ...s, invites: [...s.invites, { hash: sha(token), cwd: dir, hours, until: now() + DAY }].slice(-20) }); return { token };
     },
     join(token, name) {
@@ -40,12 +43,13 @@ function create({ dataDir, now = Date.now, changed = () => {} }) {
     who(id, key) { const g = read().guests.find((x) => x.id === id); return g && !(g.ends && g.ends <= now()) && same(g.keyHash, sha(key)) ? { id: g.id, name: g.name, cwd: g.cwd, pending: !!g.pending } : null; },
     confirm(id) { const s = read(); const g = s.guests.find((x) => x.id === id); if (g && g.pending) { delete g.pending; delete g.until; if (g.hours) g.ends = now() + g.hours * HOUR; write(s); } return api.status(); }, // the time starts now, not when the link was made
     access(id, hours) { if (!TIMES.includes(hours)) return { error: 'Choose how long they may come in.' }; const s = read(); const g = s.guests.find((x) => x.id === id); if (g) { g.hours = hours; delete g.ends; if (hours && !g.pending) g.ends = now() + hours * HOUR; write(s); } return api.status(); },
+    folder(id, cwd) { const { dir, error } = shareable(cwd); if (error) return { error }; const s = read(); const g = s.guests.find((x) => x.id === id); if (g) { g.cwd = dir; write(s); } return api.status(); },
     remove(id) { const s = read(); write({ ...s, guests: s.guests.filter((g) => g.id !== id) }); return api.status(); },
     noLinks() { write({ ...read(), invites: [] }); return api.status(); },
     seen(id) { const s = read(); const g = s.guests.find((x) => x.id === id); if (g && now() - (g.lastSeen || 0) > 60e3) { g.lastSeen = now(); writePrivate(file, s); } },
     // the other way round: PCs this person was invited to, with the key that PC gave (src/remote.js). It never goes to the window.
     joined: () => read().joined,
-    joinedAdd(j) { const s = read(); write({ ...s, joined: [...s.joined.filter((x) => x.id !== j.id), j].slice(-20) }); },
+    joinedAdd(j) { const s = read(); write({ ...s, joined: s.joined.some((x) => x.id === j.id) ? s.joined.map((x) => (x.id === j.id ? j : x)) : [...s.joined, j].slice(-20) }); },
     joinedRemove(id) { const s = read(); write({ ...s, joined: s.joined.filter((x) => x.id !== id) }); },
   };
   return api;

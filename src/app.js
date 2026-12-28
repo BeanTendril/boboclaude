@@ -1360,8 +1360,8 @@ function renderHead() {
   $('#title').textContent = cur ? cur.title : 'New chat'; $('#title').title = cur ? cur.title : '';
   renderCrumbMark();
   $('#folder-path').textContent = shortPath(cur?.cwd);
-  $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}`;
-  $('#folder').disabled = !isNew; $('#folder').hidden = !isNew && cur?.engine === 'dot';
+  $('#folder').title = isNew ? `New chat runs in ${shortPath(cur?.cwd)} (click to change)` : cur?.engine === 'dot' ? 'A Dot lives in ChatGPT: it runs in no folder on this PC' : `Runs in ${shortPath(cur?.cwd)}` + (folderMoves() ? ' (click to change)' : '');
+  $('#folder').disabled = !isNew && !folderMoves(); $('#folder').hidden = !isNew && cur?.engine === 'dot';
   renderUnderBox(isNew);
   $('#reveal').hidden = isNew || cur?.engine === 'dot'; // a Dot's messages live in ChatGPT: no history file here
   if (welcome) renderSeats();
@@ -1402,11 +1402,14 @@ $('#pony-more').addEventListener('click', () => { const d = $('#pony-details'); 
 setInterval(() => { if (!document.hidden) renderPony(); }, 5000);
 
 // The row under the message box, like the Claude app (Dec 27, 2026): folder and branch at the left; mode, model and effort at the right.
-$('#ub-folder').addEventListener('click', () => { if (isNewChat()) M.pickFolder(); });
+// Dec 28, 2026: of a chat that is there already too; it runs in the new folder from its next message on
+const folderMoves = () => !!cur && !isPhone() && ['claude', 'codex', 'mixed'].includes(cur.engine);
+const changeFolder = async () => { if (isNewChat()) { M.pickFolder(); return; } if (!folderMoves()) return; const r = await M.pickFolder(cur.key); if (r && window.tmUI && (r.error || r.cwd)) window.tmUI.toast(r.error || `This chat runs in ${shortPath(r.cwd)} from now on.`); };
+$('#ub-folder').addEventListener('click', changeFolder);
 let branchAsked = '';
 function renderUnderBox(isNew) {
   const dot = cur?.engine === 'dot'; const cwd = dot ? '' : cur?.cwd || '';
-  const f = $('#ub-folder'); f.hidden = dot; f.disabled = !isNew; f.title = $('#folder').title; $('#ub-folder-name').textContent = shortPath(cwd);
+  const f = $('#ub-folder'); f.hidden = dot; f.disabled = !isNew && !folderMoves(); f.title = $('#folder').title; $('#ub-folder-name').textContent = shortPath(cwd);
   const show = (name) => { $('#ub-branch').hidden = !name; $('#ub-branch').title = name ? `Branch ${name}` : ''; $('#ub-branch-name').textContent = name; };
   if (cwd !== branchAsked) show('');
   branchAsked = cwd;
@@ -1446,10 +1449,8 @@ function renderPicker() {
     }
     sel.append(g);
   }
-  let acct;
-  if (window.tmRemote && window.tmRemote.on) { // the Remote tab (Dec 28, 2026): the host's account answers, and which one it is stays there
-    acct = { id: 'host', engine: 'claude', label: 'Host', signedIn: true, models: { default: '', options: [] } }; const o = el('option', null, 'Host'); o.value = o.dataset.short = 'Host'; o.dataset.swatch = T.hueOf(acct); sel.textContent = ''; sel.append(o);
-  } else { if (prefs) sel.value = prefs.accountId; acct = acctById(sel.value); }
+  if (prefs) sel.value = prefs.accountId;
+  const acct = acctById(sel.value);
   if (!pickTok) { pickTok = T.make(acct, 16); $('#acct-seat').append(pickTok); } else T.update(pickTok, acct); // 16 px, in the who-answers pill (Dec 21, 2026: the clean layout)
   if (prefs) $('#mode').value = prefs.mode || 'full';
   renderModels(acct); renderEfforts(acct); applyChrome(); renderUsageLine(acct); renderCrumbMark();
@@ -1707,7 +1708,7 @@ function filesBack(k, list) {
 }
 
 // ---------- header / misc ----------
-$('#folder').addEventListener('click', () => { if (isNewChat()) M.pickFolder(); });
+$('#folder').addEventListener('click', changeFolder);
 $('#reveal').addEventListener('click', () => cur && M.reveal(cur.key));
 $('#new').addEventListener('click', () => { M.open('new'); showScreen('chat'); });
 document.addEventListener('keydown', (e) => {
@@ -1927,7 +1928,7 @@ M.onSessions((list) => {
   const doneNow = new Set(list.filter((s) => s.done && !(s.running || s.active)).map((s) => s.key));
   if (seenSessions) for (const k of doneNow) if (!wasDone.has(k)) freshDone[k] = performance.now();
   wasDone = doneNow; seenSessions = true;
-  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
+  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker, s.cwd])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
   if (sig === lastSessions) { sessions = list; return; }
   lastSessions = sig; sessions = list;
   if (cur && cur.key !== 'new') { const s = list.find((x) => x.key === cur.key); if (s && titleOf(s) !== cur.title) { cur.title = titleOf(s); renderHead(); } }

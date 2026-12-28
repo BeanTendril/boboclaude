@@ -53,7 +53,7 @@ ipcMain.handle('menu-pick', (_e, seq, id) => {
 
 const toWindow = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
 // The Remote tab (Dec 28, 2026; docs/guests.md): another PC's chats in this window. `hub` is made below; nothing asks before that.
-const remote = require('./remote').create({ emit: toWindow, store: () => hub.guests, back: (key) => hub.resync(hub.has(key) ? key : 'new') });
+const remote = require('./remote').create({ emit: toWindow, menu: (items) => showMenu(items), store: () => hub.guests, back: (key) => hub.resync(hub.has(key) ? key : 'new') });
 // The desktop's answers to the hub's host actions (src/hub/index.js).
 const desktopHost = {
   emit: (ch, d) => { const e = remote.pass(ch, d); if (e) toWindow(ch, e.d); }, // on the Remote tab the window hears nothing of this PC's chats
@@ -118,7 +118,7 @@ for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () 
 // Settings > Work together (Dec 28, 2026; docs/guests.md): also only here, so neither a phone nor a guest can let anybody in
 const shareNow = () => ({ ...hub.guests.status(), remote: remote.status(), ready: !!gateway && !!phone.publicHost, folders: hub.recentFolders().slice(0, 60) });
 const SHARE = {
-  status: shareNow, confirm: (id) => hub.guests.confirm(id), access: ({ id, hours }) => hub.guests.access(id, hours), remove: (id) => hub.guests.remove(id), 'no-links': () => hub.guests.noLinks(), 
+  status: shareNow, confirm: (id) => hub.guests.confirm(id), access: ({ id, hours }) => hub.guests.access(id, hours), folder: ({ id, cwd }) => hub.guests.folder(id, cwd), remove: (id) => hub.guests.remove(id), 'no-links': () => hub.guests.noLinks(), 
   forget: (id) => { remote.forget(id); return shareNow(); }, go: (id) => (id ? remote.enter(id) : remote.leave()),
   join: async ({ url, name }) => { const r = await remote.join(url, name); return r.error ? r : shareNow(); },
   invite({ cwd, hours }) { if (!shareNow().ready) return { error: 'Give this PC an address first: Phone > Set up.' }; const r = hub.guests.invite(cwd, hours); return r.error ? r : { url: `https://${phone.publicHost}/m/g/#${r.token}` }; },

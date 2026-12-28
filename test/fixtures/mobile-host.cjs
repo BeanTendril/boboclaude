@@ -3,7 +3,7 @@
 const path = require('path'); const SRC = path.join(__dirname, '..', '..');
 const { createAppHub } = require(path.join(SRC, 'src', 'hub'));
 const DATA = process.env.CLAUDE_MULTI_DATA; const events = [];
-const host = { emit: (ch, d) => events.push([ch, d === undefined ? null : JSON.parse(JSON.stringify(d))]), menu() {}, message: async (m) => { events.push(['(message)', m]); return { response: 0 }; }, saveText: async () => {}, pickFolder: async () => null,
+const host = { emit: (ch, d) => events.push([ch, d === undefined ? null : JSON.parse(JSON.stringify(d))]), menu() {}, message: async (m) => { events.push(['(message)', m]); return { response: 0 }; }, saveText: async () => {}, pickFolder: async () => process.env.TM_TEST_PICK || null,
   openExternal() {}, openPath() {}, reveal() {}, notify() {}, attention() {}, setTheme() {}, isLooking: () => false, signIn() {}, restart() {}, clipboard: null, caps: { files: false } };
 const say = (o) => process.stdout.write('@@' + JSON.stringify(o) + '\n');
 const hub = createAppHub({ root: DATA, host, opts: { where: 'desktop', browsers: false } });

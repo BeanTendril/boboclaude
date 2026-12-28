@@ -74,7 +74,7 @@ contextBridge.exposeInMainWorld('multi', {
   onProjects: on('projects'),
   onProjectShow: on('project-show'),
   phoneStatus: () => ipcRenderer.invoke('phone-status'), phoneSave: (o) => ipcRenderer.invoke('phone-save', o), phoneCode: () => ipcRenderer.invoke('phone-code'), phonePrompt: () => ipcRenderer.invoke('phone-prompt'), phoneUsb: () => ipcRenderer.invoke('phone-usb'), phoneInstall: (s) => ipcRenderer.invoke('phone-install', s), phoneRename: (o) => ipcRenderer.invoke('phone-rename', o),
-  shareStatus: () => ipcRenderer.invoke('share-status'), shareInvite: (o) => ipcRenderer.invoke('share-invite', o), shareAccess: (o) => ipcRenderer.invoke('share-access', o), shareJoin: (o) => ipcRenderer.invoke('share-join', o), shareGo: (id) => ipcRenderer.invoke('share-go', id), onRemote: on('remote'), shareConfirm: (id) => ipcRenderer.invoke('share-confirm', id),
+  shareStatus: () => ipcRenderer.invoke('share-status'), shareInvite: (o) => ipcRenderer.invoke('share-invite', o), shareAccess: (o) => ipcRenderer.invoke('share-access', o), shareFolder: (o) => ipcRenderer.invoke('share-folder', o), shareJoin: (o) => ipcRenderer.invoke('share-join', o), shareGo: (id) => ipcRenderer.invoke('share-go', id), onRemote: on('remote'), shareConfirm: (id) => ipcRenderer.invoke('share-confirm', id),
   shareRemove: (id) => ipcRenderer.invoke('share-remove', id), shareNoLinks: () => ipcRenderer.invoke('share-no-links'), shareForget: (u) => ipcRenderer.invoke('share-forget', u), // Dec 28, 2026
   phoneConfirm: (id) => ipcRenderer.invoke('phone-confirm', id), phoneRemove: (id) => ipcRenderer.invoke('phone-remove', id), // Dec 28, 2026
   settingsMenu: () => ipcRenderer.invoke('settings-menu'),
@@ -123,7 +123,7 @@ contextBridge.exposeInMainWorld('multi', {
   more: () => ipcRenderer.invoke('more'),
   setPrefs: (key, patch) => ipcRenderer.invoke('set-prefs', key, patch),
   setCollapsed: (c) => ipcRenderer.invoke('set-collapsed', c),
-  pickFolder: () => ipcRenderer.invoke('pick-folder'),
+  pickFolder: (key) => ipcRenderer.invoke('pick-folder', key),
   ponyBand: (key, accountId) => ipcRenderer.invoke('pony-band', key, accountId),
   ponyBoard: () => ipcRenderer.invoke('pony-board'),
   frameless: process.platform === 'win32',

@@ -8,6 +8,7 @@
   const sec = (title, ...kids) => { const s = el('section', 'rc-sec'); s.append(el('h3', 'rc-h', title), ...kids.filter(Boolean)); return s; };
   const row = (...kids) => { const r = el('div', 'rc-row'); r.append(...kids.filter(Boolean)); return r; };
   const field = (tag, label, value) => { const i = el(tag, 'rc-in'); i.setAttribute('aria-label', label); if (value !== undefined) i.value = value; return i; };
+  const folders = (label, value, fn) => { const s = field('select', label); for (const f of new Set([...(value ? [value] : []), ...st.folders])) { const o = el('option', '', `${base(f)}  (${f})`); o.value = f; s.append(o); } if (value) s.value = value; s.onchange = () => fn(s.value); return s; };
   const body = root.querySelector('.rc-body'); let st = null; let msg = ''; let folder = ''; let hours = 24;
   const TIMES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [168, '1 week'], [720, '30 days'], [0, 'No end']];
   const times = (label, value, fn) => { const s = field('select', label); for (const [h, t] of TIMES) { const o = el('option', '', t); o.value = h; s.append(o); } s.value = value; s.style.flex = '0 0 auto'; s.onchange = () => fn(Number(s.value)); return s; };
@@ -16,10 +17,10 @@
   const take = (r) => { if (r && r.error) msg = r.error; else if (r) { st = { ...st, ...r }; msg = ''; } draw(); };
   function draw() {
     if (root.hidden || !st) return;
-    const pick = field('select', 'Folder to share'); for (const f of st.folders) { const o = el('option', '', `${base(f)}  (${f})`); o.value = f; pick.append(o); } if (st.folders.includes(folder)) pick.value = folder; folder = pick.value; pick.onchange = () => { folder = pick.value; };
+    const pick = folders('Folder to share', st.folders.includes(folder) ? folder : '', (f) => { folder = f; }); folder = pick.value;
     const link = btn('ghost-btn', 'Copy an invite link', async () => { const r = await M.shareInvite({ cwd: folder, hours }); if (r.error) { take(r); return; } await navigator.clipboard.writeText(r.url); await look(); msg = 'Copied. The link works once, for a day. You still let them in here.'; draw(); }); link.disabled = !folder;
     const waiting = st.guests.filter((g) => g.pending).map((g) => row(el('span', 'rc-say', `"${g.name}" wants to join ${base(g.cwd)}`), btn('upd-btn', 'Let in', async () => take(await M.shareConfirm(g.id))), btn('ghost-btn', 'No', async () => take(await M.shareRemove(g.id)))));
-    const people = st.guests.filter((g) => !g.pending).map((g) => row(el('span', 'rc-say', g.name), el('span', 'rc-fine', base(g.cwd) + (!g.ends ? '' : g.ends > Date.now() ? ', until ' + new Date(g.ends).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : ', time is over')), times(`How long ${g.name} may come in, from now`, g.hours, async (h) => take(await M.shareAccess({ id: g.id, hours: h }))), btn('ghost-btn', 'Remove', async () => { if (window.confirm(`Remove ${g.name}? They are out at once.`)) take(await M.shareRemove(g.id)); })));
+    const people = st.guests.filter((g) => !g.pending).map((g) => row(el('span', 'rc-say', g.name), el('span', 'rc-fine', !g.ends ? '' : g.ends > Date.now() ? 'until ' + new Date(g.ends).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'time is over'), folders(`The folder ${g.name} sees`, g.cwd, async (f) => take(await M.shareFolder({ id: g.id, cwd: f }))), times(`How long ${g.name} may come in, from now`, g.hours, async (h) => take(await M.shareAccess({ id: g.id, hours: h }))), btn('ghost-btn', 'Remove', async () => { if (window.confirm(`Remove ${g.name}? They are out at once.`)) take(await M.shareRemove(g.id)); })));
     const url = field('input', 'Invite link'); url.placeholder = 'https://.../m/g/#...'; const name = field('input', 'Your name'); name.placeholder = 'Your name'; name.maxLength = 30; name.style.flex = '0 1 130px';
 
     body.replaceChildren(

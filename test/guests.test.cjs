@@ -87,19 +87,21 @@ test('access lasts as long as the host chose, from the moment of Let in; it can 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the app gets the shared chats as its own window draws them: rows, steps, only what is new, and nothing about accounts', () => pc(async (p) => {
+test('the app gets the shared chats as its own window draws them: rows, steps, only what is new, and the accounts without their addresses', () => pc(async (p) => {
+  fs.writeFileSync(path.join(p.data, 'accounts', 'claude', 'c-two', '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'owner@example.com' } }));
   const c = p.chat('shop', [['hello', ['hi', { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'echo one' } }]]]); const other = p.chat('other', [['private', 'things']]); await p.start();
   const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
   const ask = async (a) => (await api(p, 'app', a, g.cookie)).json; const a = await ask({ key: c.key });
   assert.deepEqual(a.rows.map((r) => [r.key, r.title]), [[c.key, 'hello']]); assert.equal(a.project, 'shop'); assert.equal(a.rows[0].cwd, 'shop');
   assert.ok(a.open.items.some((i) => i.role === 'assistant' && i.text === 'hi') && a.open.items.length === 3, 'the step too');
-  assert.ok(!/Claude two|main-claude|c-two/.test(JSON.stringify(a)));
+  assert.deepEqual(a.accounts.map((x) => [x.id, x.label]), [['main-claude', 'Claude'], ['main-codex', 'Codex'], ['c-two', 'Claude two']]); assert.equal(a.accounts[2].usage.windows[0].used, 20);
+  assert.ok(!/@/.test(JSON.stringify(a)), 'no address of an account');
   const b = await ask({ key: c.key, gen: a.open.gen, hi: a.open.hi, rev: a.rev }); assert.deepEqual([b.rows, b.open.items], [undefined, []], 'nothing new, nothing sent');
   assert.equal((await ask({ key: other.key })).open, null);
   await api(p, 'send', { key: c.key, text: 'more' }, g.cookie); let n; await until(async () => { n = await ask({ key: c.key, gen: a.open.gen, hi: a.open.hi }); return n.open && n.open.items.some((i) => i.role === 'assistant') || new Promise((r) => setTimeout(r, 200)); }, 15000, 'the answer');
   assert.equal(n.open.gen, a.open.gen); assert.equal(n.open.items[0].text, PRE + 'more');
   await new Promise((r) => setTimeout(r, 1100)); // the calls above used up this second's share
-  for (const m of ['set-prefs', 'answer', 'organise']) assert.equal((await api(p, m, { key: c.key, mode: 'full' }, g.cookie)).status, 404);
+  for (const m of ['set-prefs', 'answer', 'organise', 'folder']) assert.equal((await api(p, m, { key: c.key, mode: 'full' }, g.cookie)).status, 404);
   assert.equal((await api(p, 'stop', { key: other.key }, g.cookie)).status, 404);
 }));
 
@@ -116,4 +118,29 @@ test('a guest\'s window saves the to-do list whole: the host\'s newer line stays
   await p.host.call('todo-save', c.key, { mode: 'one', items: [{ id: 'a', text: 'mine', prompt: 'do mine', on: true }, { id: 'h', text: 'new here', prompt: '', on: true }] }, []);
   await api(p, 'todo', { key: c.key, op: 'save', seen: ['a'], list: { mode: 'one', items: [{ id: 'a', text: 'mine', prompt: 'do it well', on: true, by: 'Eve' }, { id: 'z', text: 'theirs', prompt: '', on: false }] } }, g.cookie);
   const { items } = await p.host.call('todo-get', c.key); assert.deepEqual(items.map((x) => [x.id, x.prompt, x.by || '']), [['a', 'do it well', ''], ['z', '', 'Pat'], ['h', '', '']]);
+}));
+
+test('a guest picks the account, model and effort; the mode only to a stricter one', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); const other = p.chat('other', [['a', 'b']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
+  await p.host.call('set-prefs', c.key, { mode: 'edit' }); const now = async () => (await api(p, 'app', { key: c.key }, g.cookie)).json.prefs;
+  assert.deepEqual((await api(p, 'set', { key: c.key, patch: { accountId: 'c-two', model: 'sonnet', effort: 'low' } }, g.cookie)).json, {});
+  assert.deepEqual(await now(), { accountId: 'c-two', model: 'sonnet', effort: 'low', mode: 'edit' });
+  assert.match((await api(p, 'set', { key: c.key, patch: { mode: 'full' } }, g.cookie)).json.error, /host/); assert.equal((await now()).mode, 'edit');
+  assert.ok((await api(p, 'set', { key: c.key, patch: { accountId: 'nope' } }, g.cookie)).json.error); assert.equal((await api(p, 'set', { key: other.key, patch: { model: 'x' } }, g.cookie)).status, 404);
+  await api(p, 'set', { key: c.key, patch: { mode: 'ask' } }, g.cookie); assert.equal((await now()).mode, 'ask');
+  await api(p, 'start', { text: 'new one', pick: { accountId: 'main-claude', model: 'opus', mode: 'full' } }, g.cookie);
+  await until(() => p.starts().length === 1, 15000, 'the start'); const { argv } = p.starts()[0]; assert.equal(argv[argv.indexOf('--model') + 1], 'opus'); assert.equal(argv[argv.indexOf('--permission-mode') + 1], 'default', 'never looser than the chats there');
+}));
+
+test('the host gives a guest another folder: the old one is closed at once', () => pc(async (p) => {
+  const a = p.chat('shop', [['one', 'x']]); const b = p.chat('site', [['two', 'y']]); await p.start(); const g = await join(p, a.cwd); await p.host.do('guests', 'confirm', g.id);
+  assert.ok((await p.host.do('guests', 'folder', g.id, p.home)).error, 'not the home folder'); await p.host.do('guests', 'folder', g.id, b.cwd);
+  assert.deepEqual((await api(p, 'app', {}, g.cookie)).json.rows.map((r) => r.key), [b.key]); assert.equal((await api(p, 'send', { key: a.key, text: 'x' }, g.cookie)).status, 404);
+}));
+
+test('a chat gets another folder: it runs there from now on, in the same chat file', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); const to = path.join(p.tmp, 'work', 'elsewhere'); fs.mkdirSync(to); await p.start({ TM_TEST_PICK: to });
+  assert.deepEqual(await p.host.call('pick-folder', c.key), { cwd: to }); assert.equal((await p.host.events('sessions')).at(-1).find((s) => s.key === c.key).cwd, to);
+  assert.equal(await p.host.call('send', c.key, 'go on'), 'sent'); assert.ok((await p.host.call('pick-folder', c.key)).error, 'not while it answers');
+  await until(() => p.userTexts(c).length === 2, 15000, 'the message, in the same file'); await until(() => p.starts()[0], 5000, 'the start'); assert.equal(path.resolve(p.starts()[0].cwd), path.resolve(to));
 }));
