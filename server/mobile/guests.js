@@ -31,10 +31,19 @@ function createGuestDoor({ client, publicHost, log }) {
     }
     flush(); return out.slice(-ITEMS);
   }
+  const only = (o, names) => Object.fromEntries(names.filter((n) => o[n] !== undefined).map((n) => [n, o[n]]));
   // The guest's own app (Dec 28, 2026; src/remote.js) draws the chat as the window does, so it gets the window's items, steps too: first all, then what is new.
   // Items are counted from the first one read (0): older ones go below it. A chat that was taken back gets a new `gen`, and is sent whole.
   const plain = new Map(); const PLAIN = {}; // chat key -> { v, items, low, gen, at }
-  const forWindow = (items) => items.map(({ attached, ...x }) => (attached && attached.paths.length ? { ...x, text: `${attached.text}\n\n[${attached.paths.length} file${attached.paths.length === 1 ? '' : 's'}]`.trim() } : x));
+  // The host's accounts as a guest sees them (Dec 28, 2026): limits and models, but a login's address never leaves the PC.
+  const RANK = { ask: 0, edit: 1, full: 2 };
+  const shown = () => { const n = {}; return client.accounts().filter((x) => ['claude', 'codex'].includes(x.engine) && x.signedIn && !x.off).map((x) => { n[x.engine] = (n[x.engine] || 0) + 1; const kind = x.engine === 'claude' ? 'Claude' : 'Codex'; return { of: x.label, id: x.id, engine: x.engine, label: x.name && !x.name.includes('@') ? x.name : `${kind} ${n[x.engine]}`, usage: x.usage ? only(x.usage, ['at', 'windows', 'failedAt']) : null, models: only(x.models || {}, ['default', 'defaultLabel', 'options', 'efforts']) }; }); };
+  const picks = (p) => { p = p && typeof p === 'object' ? p : {}; if (p.accountId !== undefined && !shown().some((x) => x.id === p.accountId)) throw bad('That account cannot be used.'); if (p.mode !== undefined && !(p.mode in RANK)) throw bad('No such mode.'); return Object.fromEntries(['accountId', 'model', 'effort', 'mode'].filter((k) => typeof p[k] === 'string').map((k) => [k, p[k].slice(0, 100)])); };
+  const newest = (g) => client.chats().filter((c) => client.guests.within(c.cwd, g.cwd)).sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  // what a new chat of a guest runs with: as the newest one in the folder; in an empty folder it asks first
+  const fresh = (g) => { const near = newest(g); return near ? only(near, ['accountId', 'model', 'effort', 'mode']) : { accountId: (shown()[0] || {}).id || '', model: '', effort: '', mode: 'ask' }; };
+  const unnamed = (x) => { if (!x.who || !x.who.account) return x; const a = client.accounts().find((y) => y.label === x.who.account) && shown().find((y) => y.of === x.who.account); return { ...x, who: { ...x.who, account: a ? a.label : '' } }; };
+  const forWindow = (items) => items.map(unnamed).map(({ attached, ...x }) => (attached && attached.paths.length ? { ...x, text: `${attached.text}\n\n[${attached.paths.length} file${attached.paths.length === 1 ? '' : 's'}]`.trim() } : x));
   async function plainOf(key) {
     for (const [k, w] of plain) if (Date.now() - w.at > VIEW_MS) plain.delete(k);
     let w = plain.get(key); const more = w && client.reader.newer(w.v);
@@ -43,7 +52,6 @@ function createGuestDoor({ client, publicHost, log }) {
   }
   const ROW = ['key', 'engine', 'title', 'updated', 'running', 'active', 'waiting', 'asking', 'askKind', 'limited', 'agents'];
   const LIVE = ['user', 'userAt', 'text', 'thinking', 'phase', 'prep', 'setup', 'engine', 'startedAt', 'step', 'running', 'sub', 'steps', 'subSteps', 'said'];
-  const only = (o, names) => Object.fromEntries(names.filter((n) => o[n] !== undefined).map((n) => [n, o[n]]));
   const mine = (g, key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c || !client.guests.within(c.cwd, g.cwd)) throw gone('That chat is not shared with you.'); return c; };
   const words = (t, max = TEXT_MAX) => { if (typeof t !== 'string' || !t.trim()) throw bad('There is nothing to send.'); if (t.length > max) throw new CallError('too-big', 'That is too long.'); return t.trim(); };
   // the head is the one the app knows from other chats: the window, the phone and this page show the name from it
@@ -60,14 +68,14 @@ function createGuestDoor({ client, publicHost, log }) {
     // a: { key, gen, hi, rev }: the open chat, what the app has of it, and the rest it has already
     async app(g, a) {
       const rows = client.rows().filter((r) => client.guests.within(r.cwd, g.cwd)).map((r) => ({ ...only(r, ROW), cwd: path.join(path.basename(g.cwd), path.relative(g.cwd, r.cwd)) }));
-      const out = { name: g.name, project: path.basename(g.cwd), rows }; let open = null;
+      const out = { name: g.name, project: path.basename(g.cwd), rows, draft: fresh(g) }; let open = null; const all = shown(); const accounts = all.map(({ of: _of, ...x }) => x);
       if (rows.some((r) => r.key === a.key)) {
         const w = await plainOf(a.key); const r = client.run(a.key); const c = client.chat(a.key); const known = a.gen === w.gen && Number.isInteger(a.hi); const hi = w.items.length + w.low;
         open = { key: a.key, gen: w.gen, hi, items: known ? w.items.slice(Math.max(0, a.hi - w.low)) : w.items, ...(known ? {} : { low: w.low, more: w.v.start > 0 }) };
-        const live = r && only(r.live, LIVE); if (live && r.live.ask) { live.phase = 'setup'; live.setup = 'Waiting for the host to answer...'; } // a yes stays the owner's
-        Object.assign(out, { prefs: only(c, ['model', 'effort', 'mode']), live, queue: client.waiting(a.key).filter((q) => !(r && (r.live.said || []).some((x) => x.id === q.id))), todoRev: sha(JSON.stringify(client.guestTodo(a.key))) });
+        const live = r && { ...only(r.live, LIVE), account: (all.find((x) => x.id === r.accountId) || { label: 'Host' }).label }; if (live && r.live.ask) { live.phase = 'setup'; live.setup = 'Waiting for the host to answer...'; } // a yes stays the owner's
+        Object.assign(out, { prefs: only(c, ['accountId', 'model', 'effort', 'mode']), live, queue: client.waiting(a.key).filter((q) => !(r && (r.live.said || []).some((x) => x.id === q.id))), todoRev: sha(JSON.stringify(client.guestTodo(a.key))) });
       }
-      const rev = sha(JSON.stringify([out, a.key || ''])); return { rev, open, ...(a.rev === rev ? {} : out) };
+      const rev = sha(JSON.stringify([out, a.key || ''])); const accRev = sha(JSON.stringify(accounts)); return { rev, open, accRev, ...(a.accRev === accRev ? {} : { accounts }), ...(a.rev === rev ? {} : out) };
     },
     // the messages before the ones the app has; low: where its first one stands
     async older(g, a) {
@@ -75,12 +83,15 @@ function createGuestDoor({ client, publicHost, log }) {
       if (a.low <= w.low && w.v.start > 0) { const l = forWindow(client.reader.older(w.v)); w.items.unshift(...l); w.low -= l.length; }
       return { items: w.items.slice(0, Math.max(0, a.low - w.low)), low: w.low, more: w.v.start > 0 };
     },
-    // a new chat runs with what the newest one in the folder runs with: nothing a guest could not write to already. In an empty folder it asks first.
     start(g, a) {
-      const text = words(a.text); const [near] = client.chats().filter((c) => client.guests.within(c.cwd, g.cwd)).sort((x, y) => y.updatedAt - x.updatedAt);
-      const acct = near ? near.accountId : (client.accounts().find((x) => x.engine === 'claude' && x.signedIn && !x.off) || {}).id;
-      const key = acct && client.newChat({ cwd: g.cwd, accountId: acct, model: near && near.model, effort: near && near.effort, mode: near ? near.mode : 'ask' }, text);
+      const text = words(a.text); const base = fresh(g); const p = { ...base, ...picks(a.pick) }; if (RANK[p.mode] > RANK[base.mode]) p.mode = base.mode; // never more rights than the chats there have
+      const key = p.accountId && client.newChat({ ...p, cwd: g.cwd }, text);
       return key ? { ...relay(g, key, text), key } : { error: 'The chat could not be made on the PC.' };
+    },
+    // account, model and effort as the guest likes; the mode only stricter: more rights on this PC are the host's to give
+    set(g, a) {
+      const c = mine(g, a.key); const p = picks(a.patch); if (p.mode && RANK[p.mode] > RANK[c.mode]) return { error: 'Only the host can give a chat more permissions.' };
+      return client.set(a.key, p) ? {} : { error: 'That cannot be changed in this chat.' };
     },
     stop(g, a) { mine(g, a.key); client.stop(a.key); return {}; },
     'todo-list': (g, a) => { mine(g, a.key); return client.guestTodo(a.key); },

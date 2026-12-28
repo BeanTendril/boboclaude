@@ -218,7 +218,7 @@ function pushSessions() {
   });
   wasActive = nowActive; lastRows = out;
   if (changed) savePrefs();
-  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
+  const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent, s.cwd]));
   if (sig !== lastPushed) { lastPushed = sig; send('sessions', out); }
   const n = out.filter((s) => s.done && !s.worker).length; const q = out.filter((s) => (s.asking && !s.worker) || (s.project && s.project.waits)).length;
   if (host) host.attention({ waiting: q, done: n });
@@ -252,6 +252,7 @@ function keepListOrder() {
 // Mixed chats: each is one row, in place of the native sessions (one per engine) it holds. A record that
 // is lost or deleted simply lets those sessions show up again as ordinary chats.
 function withMixed(list) {
+  const moved = prefs.cwds || {}; list = list.map((x) => (moved[x.key] ? { ...x, cwd: moved[x.key] } : x)); // another folder picked for the chat (moveToFolder)
   const byKey = new Map(list.map((x) => [x.key, x]));
   const hidden = new Set(Object.keys(prefs.hiddenChats || {})); const rows = [];
   for (const m of mixed.all()) {
@@ -1415,7 +1416,16 @@ handle('pony-band', (_e, key, accountId) => {
 });
 handle('pony-board', () => { const f = path.join(ponyBand.ledgerDir(), 'board.html'); return fs.existsSync(f) ? host.openPath(f) : 'not found'; });
 handle('folder-branch', (_e, dir) => treesLib.folderBranch(dir));
-handle('pick-folder', async () => {
+// Another folder for a chat that is there already (Dec 28, 2026): it runs in it from its next message on. The chat's file stays where it is:
+// Claude Code (measured with 2.1.356) and Codex find a chat by its id from any folder and go on in the same file.
+function moveToFolder(key, dir) {
+  const s = sessions.find((x) => x.key === key); if (!s || !['claude', 'codex', 'mixed'].includes(s.engine) || isSideKey(key)) return { error: 'The folder of this chat cannot be changed.' };
+  if (runs.has(key) || P.helpersOf(key) || busyElsewhere(s)) return { error: 'This chat is working. Change its folder when it is done.' };
+  if (s.engine === 'mixed') { const m = mixedOf(key); m.cwd = dir; mixed.save(m); } else { prefs.cwds = { ...(prefs.cwds || {}), [key]: dir }; savePrefs(); }
+  lastPushed = ''; refreshSessions(); if (view?.key === key) openChat(key); return { cwd: dir };
+}
+handle('pick-folder', async (_e, key) => {
+  if (typeof key === 'string' && key && key !== 'new') { const s = sessions.find((x) => x.key === key); const dir = s && await host.pickFolder(s.cwd); return dir ? moveToFolder(key, dir) : {}; }
   const picked = await host.pickFolder(prefs.draft.cwd);
   if (picked) { prefs.draft.cwd = picked; savePrefs(); if (view?.key === 'new') openChat('new'); }
 });
