@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const REPO = 'BeanTendril/boboclaude';
 const PARTS = ['src', 'server', 'package.json'];
@@ -43,16 +43,19 @@ function swapApp(appDir, stageDir) {
   }
 }
 
-// Windows lets a running .exe be renamed, not overwritten
-function swapExe(exe, staged) {
-  gone(exe + '.old'); fs.renameSync(exe, exe + '.old');
-  try { fs.renameSync(staged, exe); } catch (e) { fs.renameSync(exe + '.old', exe); throw e; }
+// The portable .exe holds its own file while it runs (it cannot even be renamed), so a hidden helper waits for it to end,
+// puts the new one in its place and starts it. If that never works, the old one starts again.
+const HELPER = `for ($i = 0; $i -lt 120; $i++) { try { [IO.File]::Replace($env:BOBO_NEW, $env:BOBO_EXE, [NullString]::Value); break } catch { Start-Sleep -Milliseconds 500 } }
+if ($env:BOBO_ARGS) { Start-Process -FilePath $env:BOBO_EXE -ArgumentList $env:BOBO_ARGS } else { Start-Process -FilePath $env:BOBO_EXE }`;
+function handOver(exe, staged, args, run) {
+  run('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', HELPER],
+    { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, BOBO_EXE: exe, BOBO_NEW: staged, BOBO_ARGS: args.join(' ') } }).unref();
 }
 
-function create({ appDir, portableExe = '', version, fetch: get = fetch }) {
+function create({ appDir, portableExe = '', version, fetch: get = fetch, run = spawn }) {
   const stage = portableExe ? portableExe + '.new' : appDir + '-update'; // beside what it replaces: a rename, not a copy
   let ready = null;
-  try { if (portableExe) gone(portableExe + '.old'); else for (const p of PARTS) gone(path.join(appDir, p) + '.old'); } catch { /* next start */ }
+  try { if (!portableExe) for (const p of PARTS) gone(path.join(appDir, p) + '.old'); } catch { /* next start */ }
   const ask = async (url, accept) => { const r = await get(url, { headers: { 'User-Agent': 'bobo-claude-updater', Accept: accept }, signal: AbortSignal.timeout(10 * 60000) }); if (!r.ok) throw new Error('GitHub said ' + r.status); return r; };
 
   // { version } staged, { version, page } only by hand (other parts changed), or null
@@ -77,10 +80,12 @@ function create({ appDir, portableExe = '', version, fetch: get = fetch }) {
     }
     return (ready = found);
   }
-  function apply() {
-    if (!ready || ready.page) return;
-    if (portableExe) swapExe(portableExe, stage); else { swapApp(appDir, stage); gone(stage); }
+  // true: the helper starts the app again (with args), so the caller only has to quit
+  function apply(args = []) {
+    if (!ready || ready.page) return false;
+    if (portableExe) handOver(portableExe, stage, args, run); else { swapApp(appDir, stage); gone(stage); }
     ready = null;
+    return !!portableExe;
   }
   return { check, apply };
 }

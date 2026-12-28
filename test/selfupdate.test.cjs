@@ -57,13 +57,13 @@ test('a release becomes a staged update, and apply puts it in place', async () =
     const fetch = async (url) => (url.includes('api.github.com')
       ? { ok: true, json: async () => ({ tag_name: 'v1.5.0', assets: [a] }) }
       : { ok: true, arrayBuffer: async () => body });
-    const up = u.create({ appDir: root, portableExe: exe, version: '1.4.0', fetch });
+    const ran = []; const run = (cmd, args, o) => { ran.push(o); return { unref() {} }; };
+    const up = u.create({ appDir: root, portableExe: exe, version: '1.4.0', fetch, run });
     assert.deepEqual(await up.check(), { version: '1.5.0' });
     assert.equal(fs.readFileSync(exe, 'utf8'), 'old exe', 'nothing moves before the click');
-    up.apply();
-    assert.equal(fs.readFileSync(exe, 'utf8'), 'new exe');
-    assert.equal(fs.readFileSync(exe + '.old', 'utf8'), 'old exe');
+    assert.equal(up.apply(['--host']), true, 'the helper starts it again');
+    assert.deepEqual([ran[0].env.BOBO_EXE, ran[0].env.BOBO_NEW, ran[0].env.BOBO_ARGS], [exe, exe + '.new', '--host']);
+    assert.equal(fs.readFileSync(exe + '.new', 'utf8'), 'new exe');
     assert.equal(await u.create({ appDir: root, portableExe: exe, version: '1.5.0', fetch }).check(), null);
-    assert.equal(fs.existsSync(exe + '.old'), false, 'cleared at the next start');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

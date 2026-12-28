@@ -85,8 +85,10 @@ const desktopHost = {
   restart: () => { // the portable .exe unpacks to a temp folder that goes away: start the .exe itself again (Dec 28, 2026)
     const o = process.env.PORTABLE_EXECUTABLE_FILE ? { execPath: process.env.PORTABLE_EXECUTABLE_FILE } : {};
     if (gateway) o.args = [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])];
-    try { updater?.apply(); } catch (e) { console.error('update not applied: ' + e.message); } // the old one starts again
-    app.relaunch(o); app.exit(0); }, // as it is now: with its window or without
+    let handed = false;
+    try { handed = !!updater?.apply(o.args || process.argv.slice(1)); } catch (e) { console.error('update not applied: ' + e.message); } // the old one starts again
+    if (!handed) app.relaunch(o);
+    app.exit(0); }, // as it is now: with its window or without
   // Keep the PC awake while a run or helper agent works (Dec 18, 2026): the hub tells; the server's host has no such method.
   keepAwake(on) {
     if (on && powerBlock == null) powerBlock = powerSaveBlocker.start('prevent-app-suspension');
