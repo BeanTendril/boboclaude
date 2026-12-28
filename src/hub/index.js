@@ -12,6 +12,7 @@ const engine = require('../engine');
 const byok = require('../byok'); // key accounts: the person's own API key, any model (Dec 5, 2026)
 const autoswitch = require('../autoswitch'); // a chat moves to another account of its kind near a limit (Dec 6, 2026)
 const resetNews = require('../resetnews'); // "your limit is back" (Dec 28, 2026)
+const guestLib = require('../guests'); // people invited to a folder of this PC (Dec 28, 2026)
 const todoLib = require('../todo'); // the to-do list of a chat (Dec 28, 2026)
 const resets = require('../resets'); // limit resets an account holds, seen and used from here (Dec 8, 2026)
 const history = require('../history');
@@ -1104,6 +1105,7 @@ const act = {
   unattended: () => send('ask', { kind: 'unattended' }),
   reach: () => send('ask', { kind: 'reach' }),
   phone: () => send('ask', { kind: 'phone' }),
+  share: () => send('ask', { kind: 'share' }),
   terminal: (key) => send('term-show', { key }), // only OPENS the panel; a terminal is started by the window's own term-open call (Dec 19, 2026)
 };
 const ACT_NEEDS_CHAT = new Set(['terminal', 'open', 'side', 'fork', 'pin', 'star', 'schedule', 'rename', 'archive', 'export']);
@@ -1139,7 +1141,7 @@ handle('settings-menu', () => {
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
     { label: 'Unattended runs...', icon: 'shield', click: () => act.unattended() },
-    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
+    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }, { label: 'Work together...', icon: 'phone', click: () => act.share() }] : []), // the desktop's own (Dec 28, 2026)
     { label: 'Messages when you are away...', icon: 'bell', click: () => act.reach() }, // Telegram, and on a server the phone's push (Dec 18, 2026)
     { type: 'separator' },
     { label: 'Notes...', icon: 'note', click: () => send('ask', { kind: 'notes' }) }, // package I, Dec 18, 2026
@@ -1697,7 +1699,11 @@ function promptOf(text, files) { // your words, plus the paths of anything you a
 // The to-do list of a chat (Dec 28, 2026; src/todo.js, src/ui/todo.js).
 const todoChat = (key) => (typeof key === 'string' ? sessions.find((x) => x.key === key) : null);
 handle('todo-get', (_e, key) => todoLib.clean((prefs.todos || {})[key]));
-handle('todo-save', (_e, key, list) => { if (!todoChat(key)) return false; const l = todoLib.clean(list); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+handle('todo-save', (_e, key, list, seen) => { if (!todoChat(key)) return false; const l = todoLib.merge((prefs.todos || {})[key], list, seen); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+function guestTodo(key, change) { // a guest's side of it (docs/guests.md)
+  const was = (prefs.todos || {})[key]; if (!change) return todoLib.clean(was);
+  if (!todoChat(key)) return null; const l = todoLib.change(was, change, newId()); prefs.todos = prefs.todos || {}; prefs.todos[key] = l; savePrefs(); send('todo', { key }); return l;
+}
 handle('todo-prompt', async (_e, key, text) => {
   const s = todoChat(key); if (!s || typeof text !== 'string' || !text.trim()) return { error: 'There is nothing to write it from.' };
   const p = chatPrefs(key, s.engine); const set = getAcct(p.accountId);
@@ -3193,14 +3199,16 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ guests: () => guests, guestTodo, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
+let guests = null; // src/guests.js
 function createAppHub({ root: dir, host: h, opts = {} }) {
   if (created) throw new Error('one hub per process');
   created = true; rootDir = dir; host = h; hubOpts = { ...hubOpts, ...opts };
+  guests = guestLib.create({ dataDir: dir, changed: () => send('share', {}) });
   return {
-    handlers, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
+    handlers, guests, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
     recentFolders: () => [...new Set(sessions.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.cwd).filter(Boolean))], // the folders the chats ran in, newest first
     windowBounds: { get: () => prefs.bounds, set: (b) => { prefs.bounds = b; savePrefs(); } }, // the desktop window's size and place
   };

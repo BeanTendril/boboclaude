@@ -23,6 +23,7 @@ if (process.env.TM_FCM_FAKE) {
     call: (name, ...args) => hub.handlers[name](null, ...args),
     events: (ch, from = 0) => events.slice(from).filter((e) => !ch || e[0] === ch).map((e) => e[1]),
     count: () => events.length,
+    guests: (name, ...args) => hub.guests[name](...args), // what only the PC's own window may do (src/main.js)
     push: async (m) => { pushed.length = 0; return { sent: await gw.push(m), pushed }; },
     quit: () => { gw.close(); hub.closing(); hub.shutdown(); setTimeout(() => process.exit(0), 50); return true; },
     die: () => process.exit(9), // as if the PC lost power: nothing is saved on the way out

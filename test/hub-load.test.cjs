@@ -9,7 +9,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const SRC = path.join(__dirname, '..', 'src');
-const DESKTOP_ONLY = ['voice-type', 'speak-last', 'stop-speaking', 'menu-pick', 'phone-status', 'phone-save', 'phone-code', 'phone-prompt', 'phone-usb', 'phone-install', 'phone-rename', 'phone-confirm', 'phone-remove']; // phone-*: pairing is the PC's alone (Dec 28, 2026) // Windows voice: stays in the desktop shell; menu-pick: our own menu's pick (Dec 20, 2026), run where the menu's clicks are kept (src/main.js)
+const DESKTOP_ONLY = ['voice-type', 'speak-last', 'stop-speaking', 'menu-pick', 'phone-status', 'phone-save', 'phone-code', 'phone-prompt', 'phone-usb', 'phone-install', 'phone-rename', 'phone-confirm', 'phone-remove', 'share-status', 'share-invite', 'share-confirm', 'share-remove', 'share-no-links', 'share-open', 'share-forget']; // phone-*: pairing is the PC's alone (Dec 28, 2026) // Windows voice: stays in the desktop shell; menu-pick: our own menu's pick (Dec 20, 2026), run where the menu's clicks are kept (src/main.js)
 
 // runs `body` (async JS ending in `return <value>`) with createAppHub, a recording host and fresh folders
 function inChild(body) {

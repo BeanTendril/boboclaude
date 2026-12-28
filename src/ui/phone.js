@@ -47,11 +47,11 @@
     for (const [id, label] of [['devices', 'Devices'], ['setup', 'Set up']]) { const b = btn('ghost-btn ph-tab', label, () => { tab = id; msg = ''; draw(); }); b.setAttribute('aria-pressed', String(tab === id)); tabs.append(b); }
 
     const cable = (usb?.devices || []).map((d) => {
-      const r = el('div', 'rc-row'); const old = d.version && usb.latest && d.version !== usb.latest;
+      const r = el('div', 'rc-row'); const old = d.old;
       r.append(el('span', 'rc-say', d.model || d.serial), el('span', 'rc-fine', d.state !== 'device' ? 'Unlock the phone and allow this PC' : d.version ? 'app ' + d.version : 'app not installed'));
       if (d.state === 'device') {
         const label = installing === d.serial ? 'Installing...' : !d.version ? 'Install' : old ? 'Update to ' + usb.latest : 'Reinstall';
-        const b = btn('ghost-btn', label, async () => {
+        const b = btn(old ? 'upd-btn' : 'ghost-btn', label, async () => {
           if (d.version && !usb.own && !window.confirm('Put the released app on this phone? The released one has no notifications.')) return;
           installing = d.serial; msg = ''; draw(); const res = await M().phoneInstall(d.serial); installing = ''; msg = res.error || 'Installed.'; await plugged(); });
         b.disabled = !!installing; r.append(b);

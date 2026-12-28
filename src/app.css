@@ -659,13 +659,13 @@ html.phone .as-head .switch[aria-checked="true"]::after { transform: translateX(
 .slash-empty { padding: 10px 12px; color: var(--fg-3); font-size: 12.5px; }
 
 /* ---------- dialog ---------- */
-#modal, #bsetup, #keydlg, #resetdlg, #reachdlg, #phonedlg, #cpdlg { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 60; animation: fade 140ms ease-out both; }
+#modal, #bsetup, #keydlg, #resetdlg, #reachdlg, #phonedlg, #sharedlg, #cpdlg { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 60; animation: fade 140ms ease-out both; }
 /* messages when you are away (Dec 18, 2026): Telegram and the phone's push, one section each; a phone sheet opens it, so it sits above the sheet (70), under the toasts (75) */
-#reachdlg, #phonedlg { z-index: 72; }
-#phonedlg[hidden] { display: none; }
+#reachdlg, #phonedlg, #sharedlg { z-index: 72; }
+#phonedlg[hidden], #sharedlg[hidden] { display: none; }
 #phonedlg .ph-tab[aria-pressed="true"] { background: var(--btn); color: var(--fg); font-weight: 600; }
 #modal { z-index: 80; }
-#phonedlg .dialog { width: min(520px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
+#phonedlg .dialog, #sharedlg .dialog { width: min(520px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 #reachdlg .dialog { width: min(480px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 html.phone #reachdlg .dialog { max-height: calc(100dvh - 24px); }
 .rc-lead, .rc-note, .rc-fine { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fg-2); overflow-wrap: anywhere; }

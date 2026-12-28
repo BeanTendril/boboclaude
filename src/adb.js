@@ -2,6 +2,7 @@
 // `run(args)` runs adb and gives its output; it is passed in so the tests need no adb.
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { execFile } = require('child_process');
 
 const PACKAGE = 'app.tasmeer.multi';
@@ -21,6 +22,42 @@ async function list(run) {
   return Promise.all(found.map(async (d) => ({ ...d, version: d.state === 'device' ? /versionName=(\S+)/.exec(await run(['-s', d.serial, 'shell', 'dumpsys', 'package', PACKAGE]))?.[1] || '' : '' })));
 }
 
+// versionName of an .apk file: the binary AndroidManifest.xml out of the zip; '' when it cannot be read.
+// Read here because a PC with only platform-tools has no aapt (Dec 28, 2026).
+function apkVersion(file) {
+  try {
+    const z = fs.readFileSync(file);
+    let e = z.lastIndexOf('PK\x05\x06'); let p = z.readUInt32LE(e + 16);
+    for (let n = z.readUInt16LE(e + 10); n > 0; n--, p += 46 + z.readUInt16LE(p + 28) + z.readUInt16LE(p + 30) + z.readUInt16LE(p + 32)) {
+      if (z.toString('utf8', p + 46, p + 46 + z.readUInt16LE(p + 28)) !== 'AndroidManifest.xml') continue;
+      const l = z.readUInt32LE(p + 42); const from = l + 30 + z.readUInt16LE(l + 26) + z.readUInt16LE(l + 28);
+      const raw = z.subarray(from, from + z.readUInt32LE(p + 20));
+      return versionIn(z.readUInt16LE(p + 10) ? zlib.inflateRawSync(raw) : raw);
+    }
+  } catch { /* not an apk */ }
+  return '';
+}
+function versionIn(x) {
+  let text = () => '';
+  for (let p = x.readUInt16LE(2); p < x.length; p += x.readUInt32LE(p + 4) || x.length) {
+    const type = x.readUInt16LE(p);
+    if (type === 1) { // the string pool
+      const utf8 = x.readUInt32LE(p + 16) & 0x100; const base = p + x.readUInt32LE(p + 20); const head = x.readUInt16LE(p + 2);
+      text = (i) => {
+        let o = base + x.readUInt32LE(p + head + 4 * i);
+        if (!utf8) return x.toString('utf16le', o + 2, o + 2 + 2 * x.readUInt16LE(o));
+        o += x[o] & 0x80 ? 2 : 1; const len = x[o] & 0x80 ? ((x[o] & 0x7f) << 8) | x[o + 1] : x[o]; o += x[o] & 0x80 ? 2 : 1;
+        return x.toString('utf8', o, o + len);
+      };
+    } else if (type === 0x102 && text(x.readUInt32LE(p + 20)) === 'manifest') {
+      for (let i = 0, a = p + 16 + x.readUInt16LE(p + 24); i < x.readUInt16LE(p + 28); i++, a += x.readUInt16LE(p + 26)) {
+        if (text(x.readUInt32LE(a + 4)) === 'versionName') return text(x.readUInt32LE(a + 16));
+      }
+    }
+  }
+  return '';
+}
+
 const WHY = [
   [/INSTALL_FAILED_UPDATE_INCOMPATIBLE/, 'The phone has this app signed with another key (one you built yourself). Remove it on the phone first; then pair again.'],
   [/INSTALL_FAILED_VERSION_DOWNGRADE/, 'The phone already has a newer version.'],
@@ -33,4 +70,4 @@ async function install(run, serial, apk) {
   }
 }
 
-module.exports = { find, runner, parseDevices, list, install };
+module.exports = { find, runner, parseDevices, list, install, apkVersion };

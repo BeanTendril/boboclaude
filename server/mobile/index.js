@@ -14,6 +14,7 @@ const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
 const { createChats } = require('./chats');
 const { createChanges } = require('./changes');
+const { createGuestDoor } = require('./guests');
 
 const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 4 * 1024;
 const PROOF_MS = 15e3; const PING_MS = 25e3; const GONE_MS = 1000; const FOLLOW_MS = 800; const LIVE_MS = 200; const SLOW_BYTES = 8 * 1024 * 1024;
@@ -171,12 +172,14 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   }
 
   // ---------- HTTP ----------
+  const guestDoor = createGuestDoor({ client, publicHost: String(publicHost || '').toLowerCase(), log });
   const hostOf = (h) => String(h || '').toLowerCase().replace(/:\d+$/, ''); const HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', ...(publicHost ? [hostOf(publicHost)] : [])]);
   const refused = (req) => (!HOSTS.has(hostOf(req.headers.host)) ? 400 : req.headers.origin !== undefined ? 403 : 0);
   const from = (req) => { const peer = req.socket.remoteAddress || ''; const fwd = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim(); return fwd && /^(127\.|::1$|::ffff:127\.)/.test(peer) ? fwd : peer; }; // only the proxy's own entry: what stands before it the caller may have made up
   const readBody = (req, max) => new Promise((ok, no) => { let b = ''; let n = 0; const t = setTimeout(() => { no(new CallError('bad-request')); req.destroy(); }, 10e3); req.on('data', (d) => { n += d.length; if (n > max) { clearTimeout(t); no(new CallError('too-big')); } else b += d; }); req.on('end', () => { clearTimeout(t); ok(b); }); req.on('error', (e) => { clearTimeout(t); no(e); }); });
   const close = { Connection: 'close' };
   async function onRequest(req, res) {
+    if (/^\/m\/g\//.test(req.url) && HOSTS.has(hostOf(req.headers.host))) { await guestDoor(req, res, { from: addrKey(from(req)), readBody }); return; } // a browser: it sends an Origin, which that door checks itself
     const no = refused(req); if (no) { files.answer(res, no, null, close); return; } const p = String(req.url).split('?')[0]; const m = /^\/m\/(file|upload)\/([\w-]{43})$/.exec(p);
     if (p === '/m/health' && req.method === 'GET') { files.answer(res, 200, { ok: true, api: API }); return; }
     if (m && m[1] === 'file' && req.method === 'GET') { files.send(req, res, m[2]); return; } if (m && m[1] === 'upload' && req.method === 'POST') { files.receive(req, res, m[2]); return; }

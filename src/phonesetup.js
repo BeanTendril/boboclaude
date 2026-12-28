@@ -12,6 +12,9 @@ function cleanHost(s) {
   return h.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(h) ? h : '';
 }
 
+// which phones run an older app than the one that would be installed
+const mark = (devices, latest) => devices.map((d) => ({ ...d, old: !!d.version && releases.newer(latest, d.version) }));
+
 // dataDir() is asked late, as the app sets its data folder first; running() says whether this process serves the phone now
 function create(dataDir, running) {
   const file = () => path.join(dataDir(), 'mobile-host.json');
@@ -37,9 +40,9 @@ function create(dataDir, running) {
     async usb() {
       const exe = adb.find(); if (!exe) return { adb: false, devices: [] };
       try {
-        const own = fs.existsSync(path.join(dataDir(), 'phone-app.apk'));
-        const latest = own ? null : await releases.phoneApp().catch(() => null);
-        return { adb: true, own, latest: latest ? latest.version : '', devices: await adb.list(adb.runner(exe)) };
+        const apk = path.join(dataDir(), 'phone-app.apk'); const own = fs.existsSync(apk);
+        const latest = own ? adb.apkVersion(apk) : (await releases.phoneApp().catch(() => null))?.version || '';
+        return { adb: true, own, latest, devices: mark(await adb.list(adb.runner(exe)), latest) };
       } catch (e) { return { adb: true, devices: [], error: String(e.message).slice(0, 200) }; }
     },
     async install(serial) {
@@ -59,4 +62,4 @@ function create(dataDir, running) {
   };
 }
 
-module.exports = { create, cleanHost };
+module.exports = { create, cleanHost, mark };

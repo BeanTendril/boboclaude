@@ -4,7 +4,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { create, cleanHost } = require('../src/phonesetup');
+const zlib = require('zlib');
+const { create, cleanHost, mark } = require('../src/phonesetup');
+const { apkVersion } = require('../src/adb');
 const { createAuth } = require('../server/auth');
 
 test('an address is a bare host name', () => {
@@ -37,5 +39,32 @@ test('switch on, pair, confirm by the six digits, remove', () => {
 
     assert.equal(p.save({ enabled: false, address: '' }).enabled, false);
     assert.equal(p.status().address, 'pc.example.com', 'switching off keeps the address');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// an .apk as small as it gets: a zip holding only a binary AndroidManifest.xml that says versionName
+function fakeApk(version) {
+  const u32 = (...n) => { const b = Buffer.alloc(4 * n.length); n.forEach((v, i) => b.writeUInt32LE(v >>> 0, 4 * i)); return b; };
+  const strings = ['versionName', 'manifest', version].map((s) => Buffer.concat([Buffer.from([s.length, s.length]), Buffer.from(s + '\0')]));
+  let at = 0; const offsets = strings.map((s) => { const o = at; at += s.length; return o; });
+  const data = Buffer.concat(strings); const pool = Buffer.concat([u32(0x001c0001, 28 + 12 + data.length, 3, 0, 0x100, 40, 0), u32(...offsets), data]);
+  const el = Buffer.concat([u32(0x00100102, 56, 1, -1, -1, 1, 0x00140014, 1, 0), u32(-1, 0, 2, 0x03000008, 2)]);
+  const xml = Buffer.concat([u32(0x00080003, 8 + pool.length + el.length), pool, el]);
+  const packed = zlib.deflateRawSync(xml); const name = Buffer.from('AndroidManifest.xml');
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt16LE(name.length, 26);
+  const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(8, 10); cd.writeUInt32LE(packed.length, 20); cd.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 10); end.writeUInt32LE(30 + name.length + packed.length, 16);
+  return Buffer.concat([local, name, packed, cd, name, end]);
+}
+
+test('the version of an .apk on disk, and which phones are behind it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-apk-'));
+  try {
+    const apk = path.join(dir, 'phone-app.apk');
+    fs.writeFileSync(apk, fakeApk('1.4.0'));
+    assert.equal(apkVersion(apk), '1.4.0');
+    fs.writeFileSync(apk, 'not an apk');
+    assert.equal(apkVersion(apk), '');
+    assert.deepEqual(mark([{ version: '1.3.0' }, { version: '1.4.0' }, { version: '1.5.0' }, { version: '' }], '1.4.0').map((d) => d.old), [true, false, false, false]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
