@@ -5,6 +5,8 @@ const fs = require('fs');
 const { createAttached } = require('./mobile/attached');
 
 const LISTED = new Set(['claude', 'mixed']);
+// the app's own settings the phone may read and change (server/mobile/settings.js); none of these opens anything on the PC (Dec 29, 2026)
+const APP = new Set(['organise', 'auto-switch', 'checkpoint-mode', 'unattended', 'unattended-set', 'notes', 'notes-set', 'learn-settings', 'learn-auto', 'schedules', 'schedule-pause']);
 const ENDED = { completed: 'ok', failed: 'error', killed: 'stopped', stopped: 'stopped' };
 
 function createMobileHub(d) {
@@ -75,6 +77,7 @@ function createMobileHub(d) {
     hub: (name, key, ...args) => (find(key) ? d.handlers[name](null, key, ...args) : null), opened: (key) => { if (find(key)) d.opened(key); }, saveFile: (name, bytes) => d.handlers['save-attachment'](null, name, bytes),
     fork: (key) => d.forkChat(key, { quiet: true }), remove: (key) => d.dropChat(find(key)), withReview: (send) => d.review().wrapSend(send),
     projects: () => d.projects(), project: (name, ...args) => d.handlers['project-' + name](null, ...args),
+    app: (name, ...args) => (APP.has(name) ? d.handlers[name](null, ...args) : null), settings: () => d.settings(),
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
     lock: () => d.lock(), // the one Claude account that may run now, or ''

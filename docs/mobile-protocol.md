@@ -82,7 +82,11 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `stop` | `{ key }` | `{}` the reply and its background work, as Stop on the PC |
 | `unqueue` | `{ key, id }` | `{ removed }` |
 | `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
-| `set-chat` | `{ key, accountId?, model?, effort? }` | `{ chat }` |
+| `set-chat` | `{ key, accountId?, model?, effort?, mode? }` | `{ chat }`; `mode` (also of `chat-new`): `ask`, `plan`, `edit`, `full` |
+| `projects` | `{}` | `{ projects }`; from then on the event `projects` brings all of them after each change |
+| `project` | `{ op, id, args }` | see "Projects" |
+| `settings` | `{}` | `{ rows }`, see "The PC's settings" |
+| `setting` | `{ id, value, was? }` | `{ rows }`; `busy`: a text that is not `was` any more |
 | `chat-organise` | `{ key, title?, pinned?, archived? }` | `{ chat }`; `busy`: a chat that is not `idle` is not archived |
 | `commands` | `{ key }` | `{ commands: [{ name, kind: 'skill'\|'command', text, atStart, desc }] }` |
 | `compact` | `{ key }` | `{}` Claude makes room: `busy` while it works, `not-allowed` where `memory.compact` is false |
@@ -275,3 +279,13 @@ only what is new: a call and its result may lie on two pages. A run's `tool-done
 ## Notifications (Dec 27, 2026)
 
 `push-token` `{ token }` answers `{}`: where Firebase reaches this phone. With `<data folder>/fcm-key.json` there, what the PC would tell an absent person (a chat finished, asks, hit a limit) is sent to every paired phone: `notification` title and body, `data.chat` the key. Removing a phone forgets its token.
+
+## Projects (Dec 29, 2026)
+
+The window's Tasks panel. `project` takes `op`: `create` (`args`: `name`, `goal?`, `where?`, `leadKey`; the folder is the lead chat's), `update` (`name`, `goal`, `where`, `archived`, `worker`), `remember` and `forget` (`line`: the words, or the rule's id), `remove`, and `task` (`task`, `what`: `reply`, `verify`, `move`, `go-on`, `stop`, `done`, `reopen`, `remove`; `arg?`). What the PC will not do comes back as `failed` with its own sentence.
+
+`worker` is what new workers run with (`accountId`, `model`, `effort`, `mode`; empty: as the lead chat). One field changes and the others stay; another account empties `model` and `effort`. A project carries the name of its folder, never a path. The yes to working in the cloud without questions stays on the PC.
+
+## The PC's settings (Dec 29, 2026)
+
+`rows`: `{ id, section, label, type, value, options?, min?, max?, unit?, under? }`, `type` is `switch`, `choice`, `number` or `text`. The PC says which there are and in which words, so a new one needs no new phone app; a phone leaves out a type it does not know. They are listed in `server/mobile/settings.js`. Signing in, keys, pairing, invite links and the browsers' access are not among them.

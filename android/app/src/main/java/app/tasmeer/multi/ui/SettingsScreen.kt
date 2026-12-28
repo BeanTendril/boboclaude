@@ -61,6 +61,7 @@ fun SettingsScreen(repo: Repo, onBack: () -> Unit) = Column(Modifier.fillMaxSize
                 Text(stringResource(if (online) R.string.link_connected else R.string.link_off), color = tm.fg2, style = Type.meta)
             }
         }
+        PcSettings(repo, online)
         Text(stringResource(R.string.devices), Modifier.padding(top = 20.dp, bottom = 4.dp).semantics { heading() }, color = tm.fg2, style = Type.control)
         val now by rememberNow()
         devices?.forEach { d ->

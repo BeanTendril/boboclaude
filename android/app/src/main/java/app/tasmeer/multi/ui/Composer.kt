@@ -75,7 +75,7 @@ import app.tasmeer.multi.data.Repo
 @Composable
 fun Composer(
     repo: Repo, key: String, accounts: List<Account>, accountId: String, model: String, effort: String, mode: String?, working: Boolean, hint: Int,
-    ready: Boolean = true, folder: String = "", around: Around = Around(), onAccount: (String) -> Unit, onModel: (String) -> Unit, onEffort: (String) -> Unit, onMode: (String) -> Unit = {}, onSend: (String, List<OutFile>) -> Unit,
+    ready: Boolean = true, folder: String = "", around: Around = Around(), lead: Boolean = false, above: @Composable () -> Unit = {}, onAccount: (String) -> Unit, onModel: (String) -> Unit, onEffort: (String) -> Unit, onMode: (String) -> Unit = {}, onSend: (String, List<OutFile>) -> Unit,
 ) {
     val drafts by repo.drafts.collectAsStateWithLifecycle()
     val copying by repo.copying.collectAsStateWithLifecycle()
@@ -112,6 +112,7 @@ fun Composer(
                 }
             }
         }
+        above()
         val shape = RoundedCornerShape(24.dp)
         Column(Modifier.widthIn(max = 736.dp).fillMaxWidth().clip(shape).background(tm.raise).border(1.dp, tm.line2, shape)) {
             if (draft.files.isNotEmpty() || copying) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -150,6 +151,7 @@ fun Composer(
                 Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = accounts.isNotEmpty(), role = Role.Button) { picking = true }.testTag("who").semantics(mergeDescendants = true) { contentDescription = who }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (lead) Text(stringResource(R.string.lead), color = tm.fg3, style = Type.meta)
                 SeatToken(account, 20.dp)
                 Text(name.firstOrNull() ?: account?.label.orEmpty(), Modifier.widthIn(max = 160.dp), color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W500), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (name.size > 1) Text(name[1], color = tm.fg3, style = Type.control, maxLines = 1)
@@ -162,7 +164,7 @@ fun Composer(
             account.limits.filter { it.id == "5h" || it.id == "week" }.forEach { LimitLine(it) }
         }
     }
-    if (picking) PickerSheet(accounts, accountId, model, effort, mode, onAccount, onModel, onEffort, onMode) { picking = false }
+    if (picking) PickerSheet(accounts, accountId, model, effort, mode, onAccount, onModel, onEffort, onMode, onClose = { picking = false })
     if (attaching) Sheet({ attaching = false }) {
         ChoiceRow(stringResource(R.string.attach_photos), false, lead = { Icon(Icons.picture, null, Modifier.size(20.dp), tint = tm.fg2) }) { attaching = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         ChoiceRow(stringResource(R.string.attach_files), false, lead = { Icon(Icons.file, null, Modifier.size(20.dp), tint = tm.fg2) }) { attaching = false; documents.launch(arrayOf("*/*")) }

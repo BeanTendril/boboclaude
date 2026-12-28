@@ -91,7 +91,7 @@ const api = {
     const l = db.live[c.key]; const ok = !!l?.ask && l.ask.id === a.askId; answered.push({ ...a, ok }); if (!ok) return { ok };
     act.settle(c.key, a); const r = running.get(c.key); if (r) r.answered(); else { live(c.key, null); touch(c, { state: 'idle' }); push(c.key, { id: id('n'), at: Date.now(), type: 'note', text: a.decision === 'allow' ? 'Allowed from the phone' : 'Not allowed' }); } return lost ? cut() : { ok };
   },
-  'set-chat': (a) => { locked(); const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
+  'set-chat': (a) => { locked(); const c = chatOf(a.key); for (const k of ['accountId', 'model', 'effort', 'mode']) if (a[k]) c[k] = a[k]; touch(c, {}); return { chat: c }; },
   'usage-refresh': () => { for (const x of db.accounts) if (x.signedIn) x.checkedAt = Date.now(); ev('accounts', { accounts: db.accounts }); return {}; },
   artifacts: (a) => ({ artifacts: db.artifacts(a.key && chatOf(a.key).key) }),
   'file-ticket': (a) => { const all = itemsOf(chatOf(a.key).key).flatMap((i) => [...(i.files || []), ...(i.file ? [i.file] : [])]); const f = all.find((x) => x.id === a.fileId && !x.missing); if (!f) throw new No('not-found', 'No such file'); const t = id('f'); tickets.set(t, { file: f }); return { path: '/m/file/' + t, name: f.name, mime: f.mime, size: f.size }; },

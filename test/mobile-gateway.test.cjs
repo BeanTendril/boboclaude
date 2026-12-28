@@ -126,10 +126,10 @@ test('the desktop and the phone on different chats: neither changes what the oth
   assert.ok((await h.events('append', from)).some((d) => d.key === one.key), 'and the window follows its own');
 }));
 
-test('a new chat from the phone: in a folder that has chats, never with full access, also not when Claude is started for it again', () => pc({}, async (p) => {
+test('a new chat from the phone: in a folder that has chats, without full access unless it was asked for, also when Claude is started for it again', () => pc({}, async (p) => {
   p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair()); const s = await a.call('sync', {}); assert.deepEqual(s.folders.map((f) => f.name), ['shop']);
   const base = { folderId: s.folders[0].id, accountId: 'main-claude', text: 'start here' };
-  for (const bad of [{ mode: 'full' }, { folderId: 'C:\\Windows' }, { accountId: 'nobody' }, { model: 'x; rm -rf' }, { effort: 'nonsense' }]) assert.equal((await a.ret('chat-new', { clientId: uuid(), ...base, ...bad })).ok, false, JSON.stringify(bad));
+  for (const bad of [{ mode: 'root' }, { folderId: 'C:\\Windows' }, { accountId: 'nobody' }, { model: 'x; rm -rf' }, { effort: 'nonsense' }]) assert.equal((await a.ret('chat-new', { clientId: uuid(), ...base, ...bad })).ok, false, JSON.stringify(bad));
   const r = await a.call('chat-new', { clientId: uuid(), ...base }); assert.equal(r.status, 'sent'); await a.call('chat-open', { key: r.key }); await a.wait('items', (d) => d.upsert.some((i) => i.text === 'ANSWER start here'));
   await until(async () => (await a.call('chats', {})).chats.find((x) => x.key === r.key).state === 'idle', 10000, 'the end'); assert.equal((await a.call('chats', {})).chats.find((x) => x.key === r.key).mode, 'edit');
   await a.call('send', { clientId: uuid(), key: r.key, text: 'second' }); await a.wait('items', (d) => d.upsert.some((i) => i.text === 'ANSWER second')); // by the same process, when that still lives

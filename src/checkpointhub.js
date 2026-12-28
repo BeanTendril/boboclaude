@@ -182,6 +182,7 @@ function createCheckpointHub(d) {
   function settingsItems() {
     return [{ label: 'Checkpoints', icon: 'flag', submenu: CP.MODES.map((m) => ({ label: MODE_LABEL[m], type: 'radio', checked: mode() === m, click: () => setMode(m) })) }];
   }
+  const modes = () => CP.MODES.map((id) => ({ id, label: MODE_LABEL[id], on: mode() === id })); // the phone's settings (Dec 29, 2026)
   function setMode(m) { if (!CP.MODES.includes(m)) return { error: 'Pick one of: ' + CP.MODES.join(', ') }; d.prefs().checkpoints = m; d.save(); const k = d.viewKey && d.viewKey(); if (k) push(k); return { ok: true, mode: m }; }
   function menuItems(key) {
     const n = cp().count(key);
@@ -215,6 +216,6 @@ function createCheckpointHub(d) {
   d.handle('rewind-redo', (_e, key) => redo(String(key || '')));
   d.handle('checkpoint-now', (_e, key) => now(String(key || '')));
   d.handle('checkpoint-mode', (_e, m) => setMode(String(m || '')));
-  return { beforeSend, onStep, adopt, exactLast, settingsItems, menuItems, deleteAll, prune, stateOf, remove: (key) => cp().remove(key), cp };
+  return { beforeSend, onStep, adopt, exactLast, settingsItems, modes, menuItems, deleteAll, prune, stateOf, remove: (key) => cp().remove(key), cp };
 }
 module.exports = { createCheckpointHub, MODE_LABEL, OUTSIDE };
