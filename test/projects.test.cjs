@@ -29,8 +29,7 @@ test('a broken file never takes the app down, and is kept aside', () => {
 test('what may go into a project: a name, a folder that exists, limits within reason', () => {
   const w = store(); try {
     assert.match(w.s.create({ ...base, name: '  ' }).error, /name/); assert.match(w.s.create({ ...base, folder: path.join(w.dir, 'nowhere') }).error, /folder/);
-    const p = w.s.create({ ...base, name: 'A\nB '.repeat(60), pc: 9, cloud: 99, where: 'moon' }).project; assert.ok(p.name.length <= 80 && !/\n/.test(p.name)); assert.deepEqual([p.pc, p.cloud, p.where], [3, 8, 'pc']);
-    const d = w.s.create(base).project; assert.deepEqual([d.pc, d.cloud], [2, 4]);
+    const p = w.s.create({ ...base, name: 'A\nB '.repeat(60), where: 'moon' }).project; assert.ok(p.name.length <= 80 && !/\n/.test(p.name)); assert.equal(p.where, 'pc');
     assert.match(w.s.addTask(p.id, { title: '', brief: 'x' }).error, /title/); assert.match(w.s.addTask(p.id, { title: 'x', brief: ' ' }).error, /brief/); assert.match(w.s.addTask('gone', { title: 'x', brief: 'y' }).error, /project/);
   } finally { w.done(); }
 });
@@ -42,11 +41,11 @@ test('a chat leads one project at most, and a worker is never a lead', () => {
   } finally { w.done(); }
 });
 
-test('what starts next: the oldest first, within the limits of each place, and not without memory', () => {
-  const tasks = (list) => ({ pc: 2, cloud: 1, tasks: list.map(([id, state, where, after]) => ({ id, state, where, after: after || [], title: id })) });
+test('what starts next: the oldest first, as many as there are, and not without memory', () => {
+  const tasks = (list) => ({ tasks: list.map(([id, state, where, after]) => ({ id, state, where, after: after || [], title: id })) });
   const go = (p, o = {}) => { const r = P.next(p, { freeMb: 8000, ...o }); return [r.start.map((t) => t.id).join(','), Object.entries(r.why).map(([k, v]) => k + ':' + v).join('|')]; };
-  assert.deepEqual(go(tasks([['a', 'queued', 'pc'], ['b', 'queued', 'pc'], ['c', 'queued', 'pc']])), ['a,b', 'c:Waits for a free place: 2 work on this PC at a time.']);
-  assert.deepEqual(go(tasks([['a', 'working', 'pc'], ['b', 'waiting', 'pc'], ['c', 'queued', 'pc'], ['d', 'queued', 'cloud'], ['e', 'queued', 'cloud']])), ['c,d', 'e:Waits for a free place: 1 works in the cloud at a time.']); // one that waits for you holds no place
+  assert.deepEqual(go(tasks([['a', 'queued', 'pc'], ['b', 'queued', 'pc'], ['c', 'queued', 'pc']])), ['a,b,c', '']);
+  assert.deepEqual(go(tasks([['a', 'working', 'pc'], ['b', 'waiting', 'pc'], ['c', 'queued', 'pc'], ['d', 'queued', 'cloud'], ['e', 'queued', 'cloud']])), ['c,d,e', '']); // no fixed number, here or in the cloud
   assert.deepEqual(go(tasks([['a', 'queued', 'pc'], ['b', 'queued', 'cloud']]), { freeMb: 700 }), ['b', 'a:Waits for memory: 0.7 GB is free on this PC, a worker needs about 1.5 GB.']);
   assert.deepEqual(go(tasks([['a', 'working', 'pc'], ['b', 'queued', 'pc', ['a']]])), ['', 'b:Starts after "a".']);
   assert.deepEqual(go(tasks([['a', 'done', 'pc'], ['b', 'queued', 'pc', ['a', 'gone']]])), ['b', '']); // what it waited for is done, or no longer there

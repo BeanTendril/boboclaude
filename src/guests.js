@@ -8,6 +8,9 @@ const { readJson, writePrivate } = require('../server/auth');
 
 const HOUR = 3600e3; const DAY = 24 * HOUR; const MAX_WAITING = 5;
 const TIMES = [1, 8, 24, 168, 720, 0]; // hours of access the host can choose; 0: no end (Dec 28, 2026)
+// What a guest may do besides reading (Dec 28, 2026): everything, until the host switches one off. Kept as the list of what is off, so a guest from before has all of it.
+const RIGHTS = [['write', 'Write: chats, projects, to-dos, stop, queue'], ['answer', 'Answer questions, plans and permission requests'], ['pick', 'Choose account, model and effort'], ['mode', 'Give more permissions, up to Bypass'],
+  ['files', 'Send files'], ['changes', 'Changes: see, commit, push, pull request, rewind'], ['terminal', 'Use the terminal'], ['organise', 'Rename, archive and fork chats'], ['delete', 'Delete chats for good']];
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const cleanName = (s) => String(s || '').replace(/[\s\p{Cc}\p{Bidi_Control}"()[\]]+/gu, ' ').trim().slice(0, 30);
@@ -26,7 +29,7 @@ function create({ dataDir, now = Date.now, changed = () => {} }) {
     within,
     status() {
       const s = read();
-      return { guests: s.guests.map(({ id, name, cwd, pending, lastSeen, hours, ends }) => ({ id, name, cwd, pending: !!pending, lastSeen: lastSeen || 0, hours: hours || 0, ends: ends || 0 })), links: s.invites.length };
+      return { guests: s.guests.map(({ id, name, cwd, pending, lastSeen, hours, ends, off }) => ({ id, name, cwd, off: off || [], pending: !!pending, lastSeen: lastSeen || 0, hours: hours || 0, ends: ends || 0 })), links: s.invites.length };
     },
     invite(cwd, hours = 0) {
       if (!TIMES.includes(hours)) return { error: 'Choose how long they may come in.' };
@@ -40,10 +43,11 @@ function create({ dataDir, now = Date.now, changed = () => {} }) {
       write({ ...s, guests: [...s.guests, g] }); return { id: g.id, key };
     },
     // the guest a cookie belongs to, or null: looked up at every call, so a removed one is out at once
-    who(id, key) { const g = read().guests.find((x) => x.id === id); return g && !(g.ends && g.ends <= now()) && same(g.keyHash, sha(key)) ? { id: g.id, name: g.name, cwd: g.cwd, pending: !!g.pending } : null; },
+    who(id, key) { const g = read().guests.find((x) => x.id === id); return g && !(g.ends && g.ends <= now()) && same(g.keyHash, sha(key)) ? { id: g.id, name: g.name, cwd: g.cwd, off: g.off || [], pending: !!g.pending } : null; },
     confirm(id) { const s = read(); const g = s.guests.find((x) => x.id === id); if (g && g.pending) { delete g.pending; delete g.until; if (g.hours) g.ends = now() + g.hours * HOUR; write(s); } return api.status(); }, // the time starts now, not when the link was made
     access(id, hours) { if (!TIMES.includes(hours)) return { error: 'Choose how long they may come in.' }; const s = read(); const g = s.guests.find((x) => x.id === id); if (g) { g.hours = hours; delete g.ends; if (hours && !g.pending) g.ends = now() + hours * HOUR; write(s); } return api.status(); },
     folder(id, cwd) { const { dir, error } = shareable(cwd); if (error) return { error }; const s = read(); const g = s.guests.find((x) => x.id === id); if (g) { g.cwd = dir; write(s); } return api.status(); },
+    right(id, name, on) { if (!RIGHTS.some(([n]) => n === name)) return { error: 'There is no such permission.' }; const s = read(); const g = s.guests.find((x) => x.id === id); if (g) { g.off = [...(g.off || []).filter((x) => x !== name), ...(on ? [] : [name])]; write(s); } return api.status(); },
     remove(id) { const s = read(); write({ ...s, guests: s.guests.filter((g) => g.id !== id) }); return api.status(); },
     noLinks() { write({ ...read(), invites: [] }); return api.status(); },
     seen(id) { const s = read(); const g = s.guests.find((x) => x.id === id); if (g && now() - (g.lastSeen || 0) > 60e3) { g.lastSeen = now(); writePrivate(file, s); } },
@@ -58,4 +62,4 @@ function create({ dataDir, now = Date.now, changed = () => {} }) {
 function linkOf(text) {
   try { const u = new URL(String(text).trim()); return u.protocol === 'https:' && u.pathname === '/m/g/' && !u.username && !u.search ? { origin: u.origin, token: u.hash.slice(1) } : null; } catch { return null; }
 }
-module.exports = { create, within, cleanName, linkOf };
+module.exports = { RIGHTS, create, within, cleanName, linkOf };

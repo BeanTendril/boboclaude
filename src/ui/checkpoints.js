@@ -31,14 +31,14 @@
   }
   // strict: the node is on the page, so a message outside the main chat's log (a side chat's) gets nothing. A node being built is not on the page yet.
   function decorate(w, strict) {
-    const old = w.querySelector(':scope > .cp-row'); const k = key; const c = k && (!strict || w.closest('#log')) ? copyFor(k, w.dataset.cpTs) : null;
+    const old = w.querySelector('.cp-row'); const k = key; const c = k && (!strict || w.closest('#log')) ? copyFor(k, w.dataset.cpTs) : null;
     if (!c) { if (old) old.remove(); return; }
     if (old && old.dataset.n === String(c.n)) return;
     if (old) old.remove();
     const row = el('div', 'cp-row'); row.dataset.n = String(c.n);
     const b = el('button', 'cp-btn', 'Rewind to here'); b.type = 'button'; b.title = 'Put this chat back as it was before this message: its files, the chat, or both';
     b.onclick = () => openDialog(k, c);
-    row.append(b); w.append(row);
+    row.append(b); const st = w.querySelector(':scope > .stamp'); if (st) st.prepend(row); else w.append(row); // beside the time, never over it (Dec 28, 2026)
   }
   function mark(w, ts) { if (!ts) return; w.dataset.cpTs = ts; decorate(w); }
   const refresh = () => document.querySelectorAll('#log .user-wrap[data-cp-ts]').forEach((w) => decorate(w, true));

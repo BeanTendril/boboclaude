@@ -101,7 +101,7 @@ test('the app gets the shared chats as its own window draws them: rows, steps, o
   await api(p, 'send', { key: c.key, text: 'more' }, g.cookie); let n; await until(async () => { n = await ask({ key: c.key, gen: a.open.gen, hi: a.open.hi }); return n.open && n.open.items.some((i) => i.role === 'assistant') || new Promise((r) => setTimeout(r, 200)); }, 15000, 'the answer');
   assert.equal(n.open.gen, a.open.gen); assert.equal(n.open.items[0].text, PRE + 'more');
   await new Promise((r) => setTimeout(r, 1100)); // the calls above used up this second's share
-  for (const m of ['set-prefs', 'answer', 'organise', 'folder']) assert.equal((await api(p, m, { key: c.key, mode: 'full' }, g.cookie)).status, 404);
+  for (const m of ['set-prefs', 'invite', 'right', 'folder']) assert.equal((await api(p, m, { key: c.key, mode: 'full' }, g.cookie)).status, 404);
   assert.equal((await api(p, 'stop', { key: other.key }, g.cookie)).status, 404);
 }));
 
@@ -120,16 +120,19 @@ test('a guest\'s window saves the to-do list whole: the host\'s newer line stays
   const { items } = await p.host.call('todo-get', c.key); assert.deepEqual(items.map((x) => [x.id, x.prompt, x.by || '']), [['a', 'do it well', ''], ['z', '', 'Pat'], ['h', '', '']]);
 }));
 
-test('a guest picks the account, model and effort; the mode only to a stricter one', () => pc(async (p) => {
+test('a guest picks the account, model, effort and mode; with "mode" off only a stricter one', () => pc(async (p) => {
   const c = p.chat('shop', [['hello', 'hi']]); const other = p.chat('other', [['a', 'b']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
-  await p.host.call('set-prefs', c.key, { mode: 'edit' }); const now = async () => (await api(p, 'app', { key: c.key }, g.cookie)).json.prefs;
+  await p.host.do('guests', 'right', g.id, 'mode', false); await p.host.call('set-prefs', c.key, { mode: 'edit' }); const now = async () => (await api(p, 'app', { key: c.key }, g.cookie)).json.prefs;
   assert.deepEqual((await api(p, 'set', { key: c.key, patch: { accountId: 'c-two', model: 'sonnet', effort: 'low' } }, g.cookie)).json, {});
   assert.deepEqual(await now(), { accountId: 'c-two', model: 'sonnet', effort: 'low', mode: 'edit' });
   assert.match((await api(p, 'set', { key: c.key, patch: { mode: 'full' } }, g.cookie)).json.error, /host/); assert.equal((await now()).mode, 'edit');
   assert.ok((await api(p, 'set', { key: c.key, patch: { accountId: 'nope' } }, g.cookie)).json.error); assert.equal((await api(p, 'set', { key: other.key, patch: { model: 'x' } }, g.cookie)).status, 404);
   await api(p, 'set', { key: c.key, patch: { mode: 'ask' } }, g.cookie); assert.equal((await now()).mode, 'ask');
-  await api(p, 'start', { text: 'new one', pick: { accountId: 'main-claude', model: 'opus', mode: 'full' } }, g.cookie);
-  await until(() => p.starts().length === 1, 15000, 'the start'); const { argv } = p.starts()[0]; assert.equal(argv[argv.indexOf('--model') + 1], 'opus'); assert.equal(argv[argv.indexOf('--permission-mode') + 1], 'default', 'never looser than the chats there');
+  await api(p, 'start', { text: 'new one', pick: { accountId: 'main-claude', model: 'opus', mode: 'ask' } }, g.cookie);
+  await until(() => p.starts().length === 1, 15000, 'the start'); const { argv } = p.starts()[0]; assert.equal(argv[argv.indexOf('--model') + 1], 'opus'); assert.equal(argv[argv.indexOf('--permission-mode') + 1], 'default');
+  assert.match((await api(p, 'start', { text: 'x', pick: { mode: 'full' } }, g.cookie)).json.error, /host/, 'never looser than the chats there');
+  await p.host.do('guests', 'right', g.id, 'mode', true); assert.deepEqual((await api(p, 'set', { key: c.key, patch: { mode: 'full' } }, g.cookie)).json, {}); assert.equal((await now()).mode, 'full');
+  await p.host.do('guests', 'right', g.id, 'pick', false); await new Promise((r) => setTimeout(r, 1100)); assert.match((await api(p, 'set', { key: c.key, patch: { model: 'opus' } }, g.cookie)).json.error, /host/); assert.ok((await api(p, 'set', { key: c.key, patch: { mode: 'toString' } }, g.cookie)).json.error);
 }));
 
 test('the host gives a guest another folder: the old one is closed at once', () => pc(async (p) => {
@@ -143,4 +146,46 @@ test('a chat gets another folder: it runs there from now on, in the same chat fi
   assert.deepEqual(await p.host.call('pick-folder', c.key), { cwd: to }); assert.equal((await p.host.events('sessions')).at(-1).find((s) => s.key === c.key).cwd, to);
   assert.equal(await p.host.call('send', c.key, 'go on'), 'sent'); assert.ok((await p.host.call('pick-folder', c.key)).error, 'not while it answers');
   await until(() => p.userTexts(c).length === 2, 15000, 'the message, in the same file'); await until(() => p.starts()[0], 5000, 'the start'); assert.equal(path.resolve(p.starts()[0].cwd), path.resolve(to));
+}));
+
+// ---------- what the host allows (Dec 28, 2026): everything, until a switch is off ----------
+const RIGHTS = guestLib.RIGHTS.map(([n]) => n);
+test('every right is on for a new guest and for one from before; a switch is kept, and only the known ones exist', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-guests-'));
+  try {
+    const g = guestLib.create({ dataDir: dir }); const a = g.join(g.invite(path.join(dir, 'shop')).token, 'Pat'); g.confirm(a.id);
+    assert.deepEqual(g.who(a.id, a.key).off, []); g.right(a.id, 'terminal', false); g.right(a.id, 'terminal', false); g.right(a.id, 'write', false); g.right(a.id, 'write', true);
+    assert.deepEqual([g.who(a.id, a.key).off, g.status().guests[0].off], [['terminal'], ['terminal']]); assert.ok(g.right(a.id, 'root', false).error);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a guest answers what Claude asks; with the right off it is the host\'s', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id); await p.host.do('guests', 'right', g.id, 'answer', false);
+  await p.host.call('send', c.key, '[ASK] choose'); const live = async () => (await api(p, 'app', { key: c.key }, g.cookie)).json.live;
+  let l; await until(async () => { await new Promise((r) => setTimeout(r, 150)); l = await live(); return l && /host to answer/.test(l.setup || ''); }, 15000, 'the question'); assert.equal(l.ask, undefined);
+  await p.host.do('guests', 'right', g.id, 'answer', true); l = await live(); assert.ok(l.ask.id && l.ask.kind);
+  await p.host.do('guests', 'right', g.id, 'answer', false); assert.match((await api(p, 'answer', { key: c.key, id: l.ask.id, reply: { decision: 'allow' } }, g.cookie)).json.error, /host/); await p.host.do('guests', 'right', g.id, 'answer', true);
+  const qs = l.ask.input.questions || []; assert.equal((await api(p, 'answer', { key: c.key, id: l.ask.id, reply: { decision: 'allow', answers: Object.fromEntries(qs.map((q) => [q.question, 'blue'])) } }, g.cookie)).json.ok, true);
+  await until(async () => { await new Promise((r) => setTimeout(r, 150)); return !(await live()); }, 15000, 'it goes on'); assert.equal((await api(p, 'answer', { key: c.key, id: 'nope', reply: {} }, g.cookie)).json.ok, false);
+}));
+
+test('terminal, changes, files, names: they work in the shared folder, never in another one, and not with the switch off', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); const other = p.chat('other', [['private', 'things']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
+  const call = async (name, key, ...args) => (await api(p, 'call', { name, key, args }, g.cookie)); const rest = () => new Promise((r) => setTimeout(r, 1100));
+  const a = (await api(p, 'app', { key: c.key }, g.cookie)).json; const t = (await call('term-open', c.key, {})).json.r; assert.equal(t.terms.length, 1);
+  await call('term-run', c.key, t.terms[0].id, 'echo from-the-guest'); let ev = { n: a.ev.n, list: [] }; const got = [];
+  await until(async () => { await new Promise((r) => setTimeout(r, 200)); ev = (await api(p, 'app', { key: c.key, gen: a.open.gen, hi: a.open.hi, rev: a.rev, ev: ev.n }, g.cookie)).json.ev; got.push(...ev.list); return /from-the-guest/.test(JSON.stringify(got)); }, 15000, 'what it printed');
+  await rest(); assert.ok((await call('changes', c.key, 'uncommitted')).json.r); assert.equal((await call('changes-file', c.key, 'uncommitted', '../other/x')).json.r.ok, false);
+  for (const n of ['term-open', 'changes', 'rewind']) assert.equal((await call(n, other.key)).status, 404, n); for (const n of ['delete-chat', 'set-prefs', 'account-menu', 'constructor']) assert.equal((await call(n, c.key)).status, 400, n);
+  await rest(); for (const [part, last] of [['aGVs', false], ['bG8=', true]]) assert.equal((await api(p, 'upload', { id: 'f1', name: '../../a b.txt', part, last }, g.cookie)).json.error, undefined);
+  await api(p, 'send', { key: c.key, text: 'look', files: ['f1', 'C:\\secret.txt'] }, g.cookie); await until(() => p.userTexts(c).length === 2, 15000, 'the message');
+  const said = p.userTexts(c)[1]; const file = /- (.+a b\.txt)/.exec(said)[1]; assert.equal(fs.readFileSync(file, 'utf8'), 'hello'); assert.equal(path.dirname(file), path.join(p.data, 'attachments')); assert.ok(!/secret/.test(said));
+  await until(async () => { await new Promise((r) => setTimeout(r, 200)); return !(await api(p, 'app', { key: c.key }, g.cookie)).json.live; }, 15000, 'the end'); await rest();
+  await api(p, 'organise', { key: c.key, title: 'Renamed' }, g.cookie); assert.equal((await api(p, 'app', {}, g.cookie)).json.rows[0].title, 'Renamed');
+  const f = (await api(p, 'fork', { key: c.key }, g.cookie)).json; assert.ok(f.key && f.key !== c.key, JSON.stringify(f)); assert.ok(!(await p.host.events('select')).includes(f.key), 'the host\'s window stays where it is');
+  assert.deepEqual((await api(p, 'delete', { key: f.key }, g.cookie)).json, {}); assert.equal((await api(p, 'delete', { key: other.key }, g.cookie)).status, 404); assert.ok(fs.existsSync(c.file));
+  for (const n of RIGHTS) await p.host.do('guests', 'right', g.id, n, false); await rest();
+  const no = { send: { text: 'x' }, start: { text: 'x' }, stop: {}, todo: { op: 'add', text: 'x' }, answer: { id: 'x' }, set: { patch: { model: 'opus' } }, upload: { id: 'f2', name: 'a', part: 'YQ==', last: true }, organise: { title: 'x' }, fork: {}, delete: {} };
+  for (const [m, x] of Object.entries(no)) assert.match((await api(p, m, { key: c.key, ...x }, g.cookie)).json.error || '', /host/, m);
+  await rest(); for (const n of ['changes', 'term-open', 'unqueue', 'rewind']) assert.match((await call(n, c.key)).json.error || '', /host/, n); assert.equal((await api(p, 'app', { key: c.key }, g.cookie)).json.open.key, c.key, 'reading stays');
 }));
