@@ -155,3 +155,10 @@ test('build and test only when a command on the line clearly is one', () => {
   for (const x of ['echo "npm test"', 'echo npm run build', 'grep -rn pytest .', "git commit -m 'fix; npm test'", 'cat <<EOF\nnpm test\nEOF', 'npm run dev', 'npm install jest', 'ls build', 'cat test/a.test.cjs', 'gradlew clean', 'gradlew clean -x test', '']) assert.equal(kind(x), 'shell', x);
   assert.deepEqual(items.stepOf('Shell', 'npm test'), { kind: 'test', name: 'Shell', detail: 'npm test' }); assert.equal(items.stepOf('mcp__tasmeer_multi__browser_open', 'https://example.com').kind, 'browser'); assert.equal(items.stepOf('Edit', 'C:\\Users\\somebody\\a\\b.js').detail, 'a/b.js'); assert.equal(items.stepOf('Grep', { path: 'C:\\x', pattern: 'word' }).detail, 'word'); assert.equal(items.stepOf('mcp__x__thing', null).kind, 'other');
 });
+
+// Dec 28, 2026: an answer typed by hand comes back under other first words, and showed as "Not answered"
+test('an answer to a question is read, picked or typed', () => {
+  const c = chat(); c.user('go');
+  for (const [id, text] of [['q1', 'Your questions have been answered: "Which?"="One". You can now continue.'], ['q2', 'The user answered: "Which?"="my own words". Read the answers carefully.']]) { c.call(id, 'AskUserQuestion', { questions: [{ question: 'Which?' }] }); c.back(id, text); }
+  assert.deepEqual(c.raw().filter((x) => x.role === 'answered').map((x) => x.pairs[0]), [['Which?', 'One'], ['Which?', 'my own words']]);
+});
