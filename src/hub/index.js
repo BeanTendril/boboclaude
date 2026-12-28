@@ -1824,7 +1824,8 @@ handle('queue-send-now', (_e, key, id) => { // a waiting message goes now
 // behind a watch command). Claude Code's own send-now interrupt stops that step, and Claude reads the message at once.
 handle('read-now', (_e, key) => {
   const r = runs.get(key); if (!r || r.done || !r.handle || !r.handle.readNow) return false;
-  const ok = r.handle.readNow(); if (ok) { r.live.reading = true; pushLive(key); }
+  // marked per message (Dec 28, 2026): one typed after the press is not covered by that stop and keeps its own button
+  const ok = r.handle.readNow(); if (ok) { for (const m of r.live.said || []) if (!m.taken) m.reading = true; pushLive(key); }
   return ok;
 });
 // "Take back" for a message sent into the reply that Claude has not read: Claude Code drops it, and its words come
@@ -2152,7 +2153,6 @@ function onRunEvent(entry, ev) {
   if (ev.kind === 'said') { // Claude took a message sent into this reply: that very message (the engine matched its echo)
     const said = live.said || []; const same = (t) => String(t || '').replace(/\r\n/g, '\n').trim() === String(ev.text || '').trim();
     const m = said.find((x) => !x.taken && same(x.text)) || said.find((x) => !x.taken); if (m) m.taken = true;
-    if (!said.some((x) => !x.taken)) live.reading = false; // "Read it now" is done: Claude has them all
     pushLive(entry.key); return;
   }
   if (ev.kind === 'turn-end') { live.phase = 'thinking'; pushLive(entry.key); return; } // it answered; a message sent late comes next
