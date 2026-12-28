@@ -363,6 +363,14 @@
     <div class="row end"><button type="button" class="ghost-btn rc-close">Close</button></div>
   </div>
 </div>
+<div id="sharedlg" hidden><!-- Work together (Dec 28, 2026): src/ui/share.js -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sh-title" data-fit>
+    <h2 id="sh-title">Work together</h2>
+    <div class="rc-body"></div>
+    <p class="rc-msg" role="status" hidden></p>
+    <div class="row end"><button type="button" class="ghost-btn rc-close">Close</button></div>
+  </div>
+</div>
 <div id="reachdlg" hidden><!-- Telegram and phone messages when you are away (Dec 18, 2026): src/ui/reach.js -->
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rc-title" data-fit>
     <h2 id="rc-title">Messages when you are away</h2>
@@ -453,6 +461,7 @@
 <script src="ui/checkpoints.js"></script><!-- Rewind to here, the redo strip (Dec 18, 2026) -->
 <script src="ui/sidebar.js"></script><!-- the sidebar popovers and footer (Dec 21, 2026) -->
 <script src="ui/todo.js"></script><!-- the to-do panel (Dec 28, 2026): before app.js, to hear the first chat -->
+<script src="ui/share.js"></script><!-- Work together (Dec 28, 2026) -->
 <script src="app.js"></script>
 <script src="ui/find.js"></script><!-- Ctrl+F in the open chat (Dec 28, 2026) -->
 <script src="schedui.js"></script><!-- schedules, unattended runs, continue at reset (Dec 18, 2026) -->

@@ -290,14 +290,14 @@ function runOnce(root, { acct, chat, prompt }, on) {
     // Thinking in words, as the Claude app shows it: a headless run gets its thinking with no words unless
     // it asks for summaries (tested Nov 24, 2026, Claude Code 2.1.331: 0 characters without, 229 with).
     if (thinkingDisplayOk) args.push('--thinking-display', 'summarized');
-    args.push('--mcp-config', quoted(mcpConfigFile(chat.bridge)), '--append-system-prompt-file', quoted(notesLib.claudeFile(root, RUN_NOTE, chat.notes, chat.project))); // the run note, and the shared notes after it when there are some (Dec 18, 2026)
+    args.push(...(chat.guest ? [] : ['--mcp-config', quoted(mcpConfigFile(chat.bridge))]), '--append-system-prompt-file', quoted(notesLib.claudeFile(root, RUN_NOTE, chat.notes, chat.project))); // the run note, and the shared notes after it when there are some (Dec 18, 2026)
     args.push(...claudeBrowserArgs(!!(chat.browserTools && chat.bridge), (chat.bridge && chat.bridge.project) || ''));
     // The "never allow" list of an unattended run (Dec 18, 2026): Claude Code checks deny rules first, in Bypass mode too
     if (chat.unattended) args.push(...unattendedRules.disallowedArgs(chat.never));
     // A chat in a worktree may write next to it (sibling worktrees, the repo): the Claude app lets it, so
     // allow the repo here too (a run's screenshots were refused as "outside allowed roots").
     const wt = String(cwd).match(/^(.*?)[\\/]\.(claude|codex|orca)[\\/]worktrees[\\/]/i);
-    if (wt && fs.existsSync(wt[1])) args.push('--add-dir', quoted(wt[1]));
+    if (wt && fs.existsSync(wt[1]) && !chat.guest) args.push('--add-dir', quoted(wt[1]));
     if (chat.sessionId) args.push('--resume', chat.sessionId);
     else if (/^session_[A-Za-z0-9]{8,80}$/.test(String(chat.teleport || ''))) args.push('--teleport', chat.teleport); // a project's worker comes back from Claude's cloud, with its whole conversation (Dec 24, 2026)
     else if (chat.fork && SAFE_ID.test(String(chat.fork.from || ''))) {
@@ -305,6 +305,12 @@ function runOnce(root, { acct, chat, prompt }, on) {
       // Claude Code 2.1.331 keeps the other chat's file byte for byte, even while its own reply is running.
       args.push('--resume', chat.fork.from, '--fork-session');
       if (SAFE_ID.test(String(chat.fork.at || ''))) args.push('--resume-session-at', chat.fork.at);
+    }
+    // A guest's message (Dec 28, 2026; docs/guests.md): without the owner's own settings, allow rules, hooks and MCP servers, never past what
+    // is left of the month, and with no key of the owner in the commands it starts
+    if (chat.guest) {
+      args.push('--setting-sources', 'project', '--strict-mcp-config', '--max-budget-usd', chat.guest.budget.toFixed(2));
+      env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'; for (const k of ['GH_TOKEN', 'GITHUB_TOKEN']) delete env[k];
     }
     if (chat.ephemeral) args.push('--no-session-persistence'); // tests only: leaves no chat behind
     env.CLAUDE_CODE_ENABLE_ASK_USER_QUESTION_TOOL = '1'; // the switch the Claude app sets for its own sessions

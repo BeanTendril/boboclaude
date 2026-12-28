@@ -1891,6 +1891,7 @@ M.onAsk(({ kind, id, name, key: k, keys, byok: kb }) => {
     if (kind === 'learn') { const s = sessions.find((x) => x.key === k); window.memUI.openLearn(k, { title: s ? titleOf(s) : '' }); }
     if (kind === 'recipe-chat') window.memUI.saveAsRecipe(k);
   }
+  if (kind === 'share' && window.openShare) window.openShare();
   if (kind === 'phone' && window.openPhone) window.openPhone(); // settings menu: Connect phone (Dec 28, 2026)
   if (kind === 'reach' && window.openReach) window.openReach(); // settings menu: Telegram and phone messages (Dec 18, 2026)
   if (kind === 'resets' && id) openResets(id); // an account's menu: its limit resets

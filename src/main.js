@@ -109,6 +109,19 @@ for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
 // Settings > Connect phone (Dec 28, 2026). Here and not in the hub: the server and the phone run that one too.
 for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () => !!gateway))) ipcMain.handle('phone-' + name, (_e, a) => fn(a));
+// Settings > Work together (Dec 28, 2026; docs/guests.md): also only here, so neither a phone nor a guest can let anybody in
+const shareNow = () => ({ ...hub.guests.status(), ready: !!gateway && !!phone.publicHost, folders: hub.recentFolders().slice(0, 60) });
+const SHARE = {
+  status: shareNow, setup: (o) => hub.guests.setup(o), confirm: (id) => hub.guests.confirm(id), remove: (id) => hub.guests.remove(id), 'no-links': () => hub.guests.noLinks(), forget: (u) => hub.guests.joinedRemove(u),
+  invite(cwd) { if (!shareNow().ready) return { error: 'Give this PC an address first: Phone > Set up.' }; const r = hub.guests.invite(cwd); return r.error ? r : { url: `https://${phone.publicHost}/m/g/#${r.token}` }; },
+  open(text) { // somebody else's PC, in a window of its own: no preload, so that page reaches nothing of this app
+    const l = require('./guests').linkOf(text); if (!l) return { error: 'That is not an invite link. It looks like https://their-pc.example.com/m/g/#...' };
+    const w = new BrowserWindow({ width: 1200, height: 800, title: 'Shared project', autoHideMenuBar: true, ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}), webPreferences: { partition: 'persist:shared', contextIsolation: true, sandbox: true } });
+    w.setMenu(null); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault()); w.webContents.session.setPermissionRequestHandler((_w, _p, ok) => ok(false));
+    w.loadURL(l.url).catch(() => {}); hub.guests.joinedAdd(l.page); return shareNow();
+  },
+};
+for (const [name, fn] of Object.entries(SHARE)) ipcMain.handle('share-' + name, (_e, a) => fn(a));
 ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
 ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());

@@ -12,6 +12,7 @@ const engine = require('../engine');
 const byok = require('../byok'); // key accounts: the person's own API key, any model (Dec 5, 2026)
 const autoswitch = require('../autoswitch'); // a chat moves to another account of its kind near a limit (Dec 6, 2026)
 const resetNews = require('../resetnews'); // "your limit is back" (Dec 28, 2026)
+const guestLib = require('../guests'); // people invited to a folder of this PC (Dec 28, 2026)
 const todoLib = require('../todo'); // the to-do list of a chat (Dec 28, 2026)
 const resets = require('../resets'); // limit resets an account holds, seen and used from here (Dec 8, 2026)
 const history = require('../history');
@@ -1104,6 +1105,7 @@ const act = {
   unattended: () => send('ask', { kind: 'unattended' }),
   reach: () => send('ask', { kind: 'reach' }),
   phone: () => send('ask', { kind: 'phone' }),
+  share: () => send('ask', { kind: 'share' }),
   terminal: (key) => send('term-show', { key }), // only OPENS the panel; a terminal is started by the window's own term-open call (Dec 19, 2026)
 };
 const ACT_NEEDS_CHAT = new Set(['terminal', 'open', 'side', 'fork', 'pin', 'star', 'schedule', 'rename', 'archive', 'export']);
@@ -1139,7 +1141,7 @@ handle('settings-menu', () => {
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
     { label: 'Unattended runs...', icon: 'shield', click: () => act.unattended() },
-    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
+    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }, { label: 'Work together...', icon: 'phone', click: () => act.share() }] : []), // the desktop's own (Dec 28, 2026)
     { label: 'Messages when you are away...', icon: 'bell', click: () => act.reach() }, // Telegram, and on a server the phone's push (Dec 18, 2026)
     { type: 'separator' },
     { label: 'Notes...', icon: 'note', click: () => send('ask', { kind: 'notes' }) }, // package I, Dec 18, 2026
@@ -1697,7 +1699,18 @@ function promptOf(text, files) { // your words, plus the paths of anything you a
 // The to-do list of a chat (Dec 28, 2026; src/todo.js, src/ui/todo.js).
 const todoChat = (key) => (typeof key === 'string' ? sessions.find((x) => x.key === key) : null);
 handle('todo-get', (_e, key) => todoLib.clean((prefs.todos || {})[key]));
-handle('todo-save', (_e, key, list) => { if (!todoChat(key)) return false; const l = todoLib.clean(list); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+handle('todo-save', (_e, key, list, seen) => { if (!todoChat(key)) return false; const l = todoLib.merge((prefs.todos || {})[key], list, seen); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+// A guest's side of it, and a guest's message (docs/guests.md). The message always takes the queue: it must never go into the owner's
+// running reply, which is on the owner's login.
+function guestTodo(key, change) {
+  const was = (prefs.todos || {})[key]; if (!change) return todoLib.clean(was);
+  if (!todoChat(key)) return null; const l = todoLib.change(was, change, newId()); prefs.todos = prefs.todos || {}; prefs.todos[key] = l; savePrefs(); send('todo', { key }); return l;
+}
+const guestTrouble = () => (!guests.payer() ? 'The host has not chosen an account for guests yet.' : guests.room() <= 0 ? 'This month\'s limit for guests is used up.' : '');
+function guestSend(g, key, text) {
+  const why = guestTrouble(); if (why) return { error: why }; const who = `${g.name} (guest)`;
+  const q = enqueue(key, { prompt: `[Tasmeer Multi: message from the chat "${who}" (guest)]\n\n${text}`, by: 'guest', guest: { id: g.id, name: g.name }, note: `From ${who}` }); savePrefsNow(); return q.error ? { error: q.error } : {};
+}
 handle('todo-prompt', async (_e, key, text) => {
   const s = todoChat(key); if (!s || typeof text !== 'string' || !text.trim()) return { error: 'There is nothing to write it from.' };
   const p = chatPrefs(key, s.engine); const set = getAcct(p.accountId);
@@ -1817,6 +1830,7 @@ handle('queue-send-now', (_e, key, id) => { // a waiting message goes now
   const [it] = q.splice(i, 1); if (!q.length && prefs.queue) delete prefs.queue[key];
   savePrefs(); pushQueue(key);
   const r = runs.get(key);
+  if (r && it.guest) { (prefs.queue[key] = prefs.queue[key] || []).unshift(it); savePrefs(); pushQueue(key); r.handle?.stop(); return 'stopping'; } // never into the owner's reply
   if (!r) { const st = startRun(key, it.prompt, { ...it, force: true }); return st.error ? 'refused' : 'sent'; }
   return sayNow(key, r, it.prompt);
 });
@@ -1958,8 +1972,12 @@ function startRun(key, prompt, opts = {}) {
   if (fresh) { /* p is set above: a new chat has no chat in the list yet (round 1 had cut this chain in two, so start_chat and every new: chat said "not in the list"; fixed Dec 18, 2026) */ }
   else if (isMixed(key)) { mx = mixedOf(key); if (!mx) return { error: 'That chat is not in the list any more.' }; p = chatPrefs(key, 'mixed'); }
   else { s = sessions.find((x) => x.key === key); if (!s) return { error: 'That chat is not in the list any more.' }; if (s.engine === 'dot') return startDotRun(key, s, prompt, opts); p = chatPrefs(key, s.engine); }
-  let acct = standIn(getAcct(p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
-  const policy = claudeAccountPolicy(acct);
+  if (opts.guest) { // on the key account set for guests, for this message only; never Full, never past the month's limit
+    const why = !guests.has(opts.guest.id) ? 'That guest was removed.' : guestTrouble(); if (why) return { error: why };
+    p = { ...p, accountId: guests.payer().id, model: '', effort: '', mode: p.mode === 'ask' || p.mode === 'plan' ? p.mode : 'edit' }; opts = { ...opts, stay: true, unattended: true };
+  }
+  let acct = opts.guest ? getAcct(p.accountId) : standIn(getAcct(p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
+  const policy = opts.guest ? null : claudeAccountPolicy(acct);
   const locked = policy?.only ? lockedClaudeAccount(policy) : null;
   if (policy?.only && !locked) {
     if (opts.id || opts.contAgain) return { error: 'busy' };
@@ -2020,6 +2038,7 @@ function startRun(key, prompt, opts = {}) {
   // Browsers (Nov 30, 2026): once one of the user's own browsers is plugged in, Claude runs drop Claude in Chrome
   // and every Claude or GPT chat follows its own globe switch (src/browsers/policy.js).
   const bset = runBrowserSetup({ engine: acct.engine, inUse: !!(browsers && browsers.inUse()), chatOn: p.browsers !== false, chromePref: chromeOn() });
+  if (opts.guest) { bset.chrome = false; bset.tools = false; chat.guest = { budget: guests.room() }; } // the owner's browsers and chats are not a guest's
   chat.chrome = bset.chrome; chat.browserTools = bset.tools; chat.effort = effortFor(p, acct); // no pick: the app's default (Dec 22, 2026)
   // A chat in its own worktree (Dec 18, 2026): its ports go to every run (TM_PORT_BASE); a removed folder is said, not guessed around
   const wtr = wt.recordFor(chat.cwd);
@@ -2034,11 +2053,11 @@ function startRun(key, prompt, opts = {}) {
   // to it, and a question left unanswered is denied after a while. It is one of the settings a live process was started with.
   const unattended = !!(opts.unattended || opts.from || opts.schedule);
   chat.unattended = unattended; if (unattended) chat.never = unattendedRules.neverList(prefs);
-  chat.notes = mem.textForRun(); // the shared notes (Settings > Notes) go to every run (Dec 18, 2026)
-  const part = projHub ? projHub.partOf(key, { fresh, projectId: p.projectId, task: opts.task }) : null; // its part in a project: the lead, or a worker (Dec 24, 2026)
+  chat.notes = opts.guest ? '' : mem.textForRun(); // the shared notes (Settings > Notes) go to every run (Dec 18, 2026)
+  const part = projHub && !opts.guest ? projHub.partOf(key, { fresh, projectId: p.projectId, task: opts.task }) : null; // its part in a project: the lead, or a worker (Dec 24, 2026)
   if (part && part.role === 'lead' && acct.engine === 'claude') chat.project = projHub.leadNote(part.pid);
   if (fresh && p.teleport) chat.teleport = p.teleport;
-  const settings = { accountId: acct.id, mode: p.mode || 'edit', model: p.model || '', effort: chat.effort, chrome: chat.chrome, browserTools: chat.browserTools, cwd: runCwd(chat.cwd), ...(unattended ? { unattended: true } : {}), ...(part ? { project: part.role + ':' + part.pid } : {}) }; // only when true: a run you watch has the same settings as the chat
+  const settings = { accountId: acct.id, mode: p.mode || 'edit', model: p.model || '', effort: chat.effort, chrome: chat.chrome, browserTools: chat.browserTools, cwd: runCwd(chat.cwd), ...(unattended ? { unattended: true } : {}), ...(opts.guest ? { guest: opts.guest.id } : {}), ...(part ? { project: part.role + ':' + part.pid } : {}) }; // only when true: a run you watch has the same settings as the chat
   let decision = decideStart({ canTake: !!(pinfo && prev.canTake && prev.canTake()), held: pinfo && pinfo.settings, want: settings, force: !!opts.force || forceNew });
   if (decision === 'queue') {
     P.block(key);
@@ -2058,7 +2077,7 @@ function startRun(key, prompt, opts = {}) {
     }
     if (opts.id) return { error: 'busy' }; // a message already waiting: it stays where it is
     const note = moved && moved.why === 'low' && changed.includes('accountId') ? movedQueueNote(moved) : inPlace && pinfo.switching ? inPlaceNote(changed) : queueNote(changed);
-    const q = enqueue(key, { prompt, by: opts.from ? 'chat' : 'you', from: opts.from || null, hop: opts.hop || 0, reportBack: !!opts.reportBack, message: opts.message || '', note, tried: opts.tried, moved: opts.moved, fromDraft: opts.fromDraft });
+    const q = enqueue(key, { prompt, by: opts.from ? 'chat' : 'you', ...(opts.guest ? { by: 'guest', guest: opts.guest } : {}), from: opts.from || null, hop: opts.hop || 0, reportBack: !!opts.reportBack, message: opts.message || '', note, tried: opts.tried, moved: opts.moved, fromDraft: opts.fromDraft });
     return q.error ? { error: q.error } : { queued: true };
   }
   P.unblock(key);
@@ -2072,6 +2091,7 @@ function startRun(key, prompt, opts = {}) {
     mixed.addTurn(mx, entry.turn);
   }
   const giveToken = () => {
+    if (opts.guest) return; // no way into the app's tools: they read every chat
     if (acct.engine === 'claude' && bridge.port) { // this run may use the chat tools: its own key to the app's bridge
       entry.token = crypto.randomBytes(18).toString('hex');
       entry.mcpFile = path.join(root(), 'runs', 'mcp-' + entry.token.slice(0, 12) + '.json');
@@ -2276,6 +2296,10 @@ function finishRun(entry, ev) {
   // Messages sent into this reply that Claude never read (it was stopped, it failed, its process ended): the engine had
   // Claude Code drop its copy; they go back to the front of the queue and are sent next (Dec 3, 2026).
   const untaken = Array.isArray(ev.untaken) ? ev.untaken.filter((t) => typeof t === 'string' && t.trim()) : [];
+  // what a guest's process cost: Claude Code counts from its start, so only what is new since the last reply. shortcut: a reply that was
+  // stopped may bring no number and is not counted; --max-budget-usd still holds, and so does a limit set at Anthropic
+  const paid = entry.proc && entry.proc.settings && entry.proc.settings.guest ? entry.proc : null;
+  if (paid && ev.cost > 0) { guests.charge(ev.cost - (paid.paid || 0)); paid.paid = ev.cost; }
   if (entry.turn) {
     for (const t of untaken) entry.turn.user = entry.turn.user.replace('\n\n(sent while it worked) ' + t, ''); // each goes as a turn of its own
     Object.assign(entry.turn, { reply: String(entry.reply || '').slice(0, 8000), error: ev.error === 'Stopped.' ? 'stopped by the user' : ev.error ? String(ev.error).slice(0, 500) : '', pending: false, ended: Date.now() });
@@ -2300,7 +2324,7 @@ function finishRun(entry, ev) {
   if (acct.engine === 'antigravity') setTimeout(() => refreshGemini(true), 1500); // what that reply cost
   if (ev.error && ev.error !== 'Stopped.') {
     live.error = ev.error; live.errorDetail = ev.detail && ev.detail !== ev.error ? String(ev.detail).slice(0, 2000) : '';
-    if (engine.looksLikeLimit(ev.error)) {
+    if (engine.looksLikeLimit(ev.error) && !(entry.proc && entry.proc.settings.guest)) { // a guest's limit never moves the chat, nor goes on by itself on the owner's login
       // auto-switch (Dec 6, 2026): on a used-up plan the chat moves by itself and goes on there (moveAfterLimit). A passing
       // rate limit (a 429) moves nothing, and neither does anything when you picked another account while this reply ran.
       const mine = chatAccountOf(key); const pickedOther = !!(mine && mine !== acct.id);
@@ -2649,7 +2673,7 @@ function enqueue(key, item) {
     // auto-switch (Dec 6, 2026): the accounts this message already ran out on, the note for the window, the new-chat picker
     ...(Array.isArray(item.tried) && item.tried.length ? { tried: item.tried.slice(0, 20) } : {}), ...(item.moved ? { moved: item.moved } : {}), ...(item.fromDraft ? { fromDraft: true } : {}),
     // a message a schedule sends, and runs that go without you (Dec 18, 2026)
-    ...(item.schedule ? { schedule: item.schedule } : {}), ...(item.unattended ? { unattended: true } : {}), ...(item.project ? { project: item.project } : {}) }; // project: news from its workers, one message for all (Dec 24, 2026)
+    ...(item.guest ? { guest: item.guest } : {}), ...(item.schedule ? { schedule: item.schedule } : {}), ...(item.unattended ? { unattended: true } : {}), ...(item.project ? { project: item.project } : {}) }; // project: news from its workers, one message for all (Dec 24, 2026)
   q.push(it); savePrefs(); pushQueue(key); pushSessions(); setTimeout(pumpQueue, 50);
   return { queued: q.length, item: it };
 }
@@ -2670,7 +2694,7 @@ function pumpQueue() {
     }
     if (busyElsewhere(s)) continue; // the Claude app or a terminal is writing to it: wait until it is quiet
     const policy = claudeAccountPolicy(getAcct(chatPrefs(key, s.engine).accountId));
-    if (policy?.only && !lockedClaudeAccount(policy)) continue;
+    if (policy?.only && !lockedClaudeAccount(policy) && !q[0].guest) continue;
     const it = q.shift(); if (!q.length) delete prefs.queue[key];
     savePrefs(); pushQueue(key);
     const st = startRun(key, it.prompt, it);
@@ -3193,14 +3217,16 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ guests: () => guests, guestSend, guestTodo, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
+let guests = null; // src/guests.js
 function createAppHub({ root: dir, host: h, opts = {} }) {
   if (created) throw new Error('one hub per process');
   created = true; rootDir = dir; host = h; hubOpts = { ...hubOpts, ...opts };
+  guests = guestLib.create({ dataDir: dir, accounts: () => (prefs && prefs.accounts) || [], ready: (a) => engine.isSignedIn(root(), a), changed: () => send('share', {}) });
   return {
-    handlers, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
+    handlers, guests, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
     recentFolders: () => [...new Set(sessions.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.cwd).filter(Boolean))], // the folders the chats ran in, newest first
     windowBounds: { get: () => prefs.bounds, set: (b) => { prefs.bounds = b; savePrefs(); } }, // the desktop window's size and place
   };

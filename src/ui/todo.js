@@ -2,13 +2,13 @@
 (() => {
   const btn = document.getElementById('todo-btn'); const panel = document.getElementById('todo');
   if (!btn || !window.multi || !window.multi.todoGet) return;
-  const M = window.multi; let key = null; let list = { mode: 'one', items: [] }; let open = false; let timer = null; const shown = new Set(); const busy = new Set(); let note = '';
+  const M = window.multi; let key = null; let list = { mode: 'one', items: [] }; let open = false; let timer = null; const shown = new Set(); const busy = new Set(); let note = ''; let known = new Set(); // known: the ids this window has read or saved; the hub keeps one it does not know (a guest's)
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (text, label, click, cls = 'td-btn') => { const b = el('button', cls, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.onclick = click; return b; };
-  const flush = () => { if (!timer) return Promise.resolve(); clearTimeout(timer); timer = null; return M.todoSave(key, list); };
+  const flush = () => { if (!timer) return Promise.resolve(); clearTimeout(timer); timer = null; const ids = [...known]; known = new Set([...known, ...list.items.map((x) => x.id)]); return M.todoSave(key, list, ids); };
   const save = () => { clearTimeout(timer); timer = setTimeout(flush, 400); };
 
-  async function load() { const k = key; const l = await M.todoGet(k); if (k === key) { list = l; shown.clear(); note = ''; draw(); } }
+  async function load() { const k = key; const l = await M.todoGet(k); if (k === key) { list = l; known = new Set(l.items.map((x) => x.id)); shown.clear(); note = ''; draw(); } }
   async function write(x) {
     if (busy.has(x.id) || !x.text.trim()) return;
     const k = key; busy.add(x.id); draw(); const r = await M.todoPrompt(k, x.text); busy.delete(x.id);
@@ -93,5 +93,7 @@
   for (const id of ['changes-btn', 'term-btn']) document.getElementById(id)?.addEventListener('click', () => { if (open) close(); });
   window.TMTodo = { close: () => { if (open) close(); } };
   // shortcut: a list is kept by the chat's key; a Claude chat that becomes a shared one starts an empty list, move it in the hub if that bites
+  // a guest changed the list: read it again, but not while something typed here is on its way
+  if (M.onTodo) M.onTodo(async ({ key: k }) => { if (k !== key || !open) return; await flush(); const l = await M.todoGet(k); if (k === key && !timer && !panel.contains(document.activeElement)) { list = l; known = new Set(l.items.map((x) => x.id)); draw(); } });
   M.onView((v) => { const k = v && v.key && v.key !== 'new' ? v.key : null; btn.hidden = !k; if (k === key) return; flush(); key = k; list = { mode: 'one', items: [] }; if (!k) { if (open) close(); } else if (open) load(); });
 })();

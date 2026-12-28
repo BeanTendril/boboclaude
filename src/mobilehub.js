@@ -68,6 +68,7 @@ function createMobileHub(d) {
 
   const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
+    get guests() { return d.guests(); }, guestSend: (g, key, text) => (find(key) ? d.guestSend(g, key, text) : { error: 'That chat is not in the list any more.' }), guestTodo: (key, change) => d.guestTodo(key, change), // Dec 28, 2026: server/mobile/guests.js
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
     lock: () => d.lock(), // the one Claude account that may run now, or ''
