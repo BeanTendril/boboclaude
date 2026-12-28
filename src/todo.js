@@ -14,12 +14,13 @@ function merge(stored, list, seen) {
   if (!Array.isArray(seen)) return clean(list);
   const l = clean(list); const has = new Set([...seen, ...l.items.map((x) => x.id)]); return clean({ ...l, items: [...l.items, ...clean(stored).items.filter((x) => !has.has(x.id))] });
 }
-// one change by a guest: { op: 'add' | 'on' | 'remove', id, text, on, by }
+// one change by a guest: { op: 'add' | 'on' | 'remove', id, text, on, by }, or { op: 'save', list, seen, by } from a guest's app; whose line it is, is said here
 function change(stored, c, id) {
   const l = clean(stored);
   if (c.op === 'add') l.items.push({ id, text: c.text, prompt: '', on: true, by: c.by });
   else if (c.op === 'on') l.items = l.items.map((x) => (x.id === c.id ? { ...x, on: c.on } : x));
   else if (c.op === 'remove') l.items = l.items.filter((x) => x.id !== c.id);
+  else if (c.op === 'save') { const by = new Map(l.items.map((x) => [x.id, x.by])); const m = merge(stored, c.list, c.seen); return clean({ ...m, items: m.items.map((x) => ({ ...x, by: by.has(x.id) ? by.get(x.id) : c.by })) }); }
   return clean(l);
 }
 const promptAsk = (text) => `Do not do this task and do not use tools. Write the prompt that would be given to you to carry it out later, using what this conversation already tells you (files, decisions, how the person likes things done). Say the goal, what to touch, what done looks like and how to check it. Short and concrete. Answer with the prompt only, in the language of the task.\n\nThe task:\n${text}`;

@@ -51,9 +51,12 @@ ipcMain.handle('menu-pick', (_e, seq, id) => {
   return true;
 });
 
+const toWindow = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
+// The Remote tab (Dec 28, 2026; docs/guests.md): another PC's chats in this window. `hub` is made below; nothing asks before that.
+const remote = require('./remote').create({ emit: toWindow, store: () => hub.guests, back: (key) => hub.resync(hub.has(key) ? key : 'new') });
 // The desktop's answers to the hub's host actions (src/hub/index.js).
 const desktopHost = {
-  emit: (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); },
+  emit: (ch, d) => { const e = remote.pass(ch, d); if (e) toWindow(ch, e.d); }, // on the Remote tab the window hears nothing of this PC's chats
   menu: showMenu,
   message: async (opts) => { if (win) return dialog.showMessageBox(win, opts); hostLog(`not shown, no window is open: ${opts.message}`); return { response: opts.cancelId ?? 0 }; }, // nobody is there to answer: that is a no
   async saveText(name, text) { // export: pick where, write it, show it in its folder
@@ -72,14 +75,14 @@ const desktopHost = {
   notify({ title, body, onClick }) { // a reply finished or a question waits, and you were not looking
     if (Notification.isSupported()) {
       const n = new Notification({ title, body });
-      n.on('click', () => { if (win) { win.show(); win.focus(); onClick(); } else { whenOpened = onClick; createWindow(); } });
+      n.on('click', () => { remote.leave(); if (win) { win.show(); win.focus(); onClick(); } else { whenOpened = onClick; createWindow(); } });
       n.show();
     }
     if (win && !win.isFocused()) win.flashFrame(true);
   },
   attention({ waiting: q, done: n }) { if (win && !win.isDestroyed()) win.setTitle(q ? `Bobo Claude (${q} waiting for you)` : n ? `Bobo Claude (${n} done)` : 'Bobo Claude'); },
   setTheme: (t) => { nativeTheme.themeSource = t; },
-  isLooking: () => !!(win && win.isFocused()),
+  isLooking: () => !!(win && win.isFocused() && !remote.active()),
   isShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), // on the screen at all (Dec 22, 2026): nothing is counted for a window nobody can see
   signIn: (a) => engine.openSignIn(root(), a), // a console window where you sign in; your password never passes through the app
   restart: () => { // the portable .exe unpacks to a temp folder that goes away: start the .exe itself again (Dec 28, 2026)
@@ -105,25 +108,24 @@ if (phone) desktopHost.push = (m) => (gateway ? gateway.push(m) : 0);
 const updater = app.isPackaged && process.platform === 'win32'
   ? require('./selfupdate').create({ appDir: app.getAppPath(), portableExe: process.env.PORTABLE_EXECUTABLE_FILE, version: app.getVersion() }) : null;
 const hub = createAppHub({ root: root(), host: desktopHost, opts: { where: 'desktop', browsers: true } });
-for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; });
+for (const [name, fn] of Object.entries(hub.handlers)) {
+  const own = name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; };
+  ipcMain.handle(name, (...a) => remote.route(name, own, a));
+}
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
 // Settings > Connect phone (Dec 28, 2026). Here and not in the hub: the server and the phone run that one too.
 for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () => !!gateway))) ipcMain.handle('phone-' + name, (_e, a) => fn(a));
 // Settings > Work together (Dec 28, 2026; docs/guests.md): also only here, so neither a phone nor a guest can let anybody in
-const shareNow = () => ({ ...hub.guests.status(), ready: !!gateway && !!phone.publicHost, folders: hub.recentFolders().slice(0, 60) });
+const shareNow = () => ({ ...hub.guests.status(), remote: remote.status(), ready: !!gateway && !!phone.publicHost, folders: hub.recentFolders().slice(0, 60) });
 const SHARE = {
-  status: shareNow, confirm: (id) => hub.guests.confirm(id), remove: (id) => hub.guests.remove(id), 'no-links': () => hub.guests.noLinks(), forget: (u) => hub.guests.joinedRemove(u),
-  invite(cwd) { if (!shareNow().ready) return { error: 'Give this PC an address first: Phone > Set up.' }; const r = hub.guests.invite(cwd); return r.error ? r : { url: `https://${phone.publicHost}/m/g/#${r.token}` }; },
-  open(text) { // somebody else's PC, in a window of its own: no preload, so that page reaches nothing of this app
-    const l = require('./guests').linkOf(text); if (!l) return { error: 'That is not an invite link. It looks like https://their-pc.example.com/m/g/#...' };
-    const w = new BrowserWindow({ width: 1200, height: 800, title: 'Shared project', autoHideMenuBar: true, ...(fs.existsSync(APP_ICON) ? { icon: APP_ICON } : {}), webPreferences: { partition: 'persist:shared', contextIsolation: true, sandbox: true } });
-    w.setMenu(null); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault()); w.webContents.session.setPermissionRequestHandler((_w, _p, ok) => ok(false));
-    w.loadURL(l.url).catch(() => {}); hub.guests.joinedAdd(l.page); return shareNow();
-  },
+  status: shareNow, confirm: (id) => hub.guests.confirm(id), access: ({ id, hours }) => hub.guests.access(id, hours), remove: (id) => hub.guests.remove(id), 'no-links': () => hub.guests.noLinks(), 
+  forget: (id) => { remote.forget(id); return shareNow(); }, go: (id) => (id ? remote.enter(id) : remote.leave()),
+  join: async ({ url, name }) => { const r = await remote.join(url, name); return r.error ? r : shareNow(); },
+  invite({ cwd, hours }) { if (!shareNow().ready) return { error: 'Give this PC an address first: Phone > Set up.' }; const r = hub.guests.invite(cwd, hours); return r.error ? r : { url: `https://${phone.publicHost}/m/g/#${r.token}` }; },
 };
 for (const [name, fn] of Object.entries(SHARE)) ipcMain.handle('share-' + name, (_e, a) => fn(a));
 ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
-ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
+ipcMain.handle('speak-last', (_e, key) => { if (remote.active()) return false; if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 
 // ---------- window ----------

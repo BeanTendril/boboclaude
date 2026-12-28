@@ -21,7 +21,7 @@ No keys or accounts come with it: everything stays yours, on your computer. The 
 
 ### Working together
 
-**Settings > Work together...** invites somebody to one folder of your PC with a link: the same chats and to-do list, and everything runs on your PC, as if you wrote from your phone. See [docs/guests.md](docs/guests.md).
+**Settings > Work together...** invites somebody to one folder of your PC with a link: the same chats and to-do list, for an hour or with no end, and everything runs on your PC. The guest switches between **Local** and **Remote** at the top left of their own Bobo Claude. See [docs/guests.md](docs/guests.md).
 
 ### Updating
 
