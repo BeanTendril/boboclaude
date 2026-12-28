@@ -84,7 +84,8 @@ test('the guest works there as at home: answers, terminal, a file, a new name, a
   const t = await x.call('term-open', key, {}); await x.call('term-run', key, t.terms[0].id, 'echo hello-there'); await until(() => x.evs.some(([c, d]) => c === 'term' && d.key === key && /hello-there/.test(JSON.stringify(d.lines))), 15000, 'the terminal');
   assert.equal(await x.call('set-prefs', key, { mode: 'full' }), true); assert.equal(await x.call('organise', { kind: 'rename', key, title: 'Ours' }), true); await until(() => x.last('sessions')[0].title === 'Ours', 5000, 'the name');
   const f = await x.call('fork-chat', key); assert.match(f.key, /^r:/); await until(() => x.last('sessions').some((s) => s.key === f.key), 5000, 'the fork'); await x.call('delete-chat', f.key); await until(() => !x.last('sessions').some((s) => s.key === f.key), 5000, 'gone');
-  await x.p.host.do('guests', 'right', id, 'terminal', false); await new Promise((r) => setTimeout(r, 400)); assert.match((await x.call('term-new', key)).error, /host/); await x.call('chat-menu', key); assert.ok(!x.menus.at(-1).some((i) => i.label === 'Terminal')); assert.deepEqual(x.local, []);
+  const many = await Promise.all(Array.from({ length: 45 }, () => x.call('term-buffer', key, t.terms[0].id))); assert.ok(many.every((r) => r && r.ok), 'more in one second than the host takes: they wait, none is lost');
+  await x.p.host.do('guests', 'right', id, 'terminal', false); await new Promise((r) => setTimeout(r, 400)); assert.match((await x.call('term-new', key)).error, /host/); await until(async () => { await x.call('chat-menu', key); return !x.menus.at(-1).some((i) => i.label === 'Terminal'); }, 5000, 'the menu without it'); assert.deepEqual(x.local, []);
 }));
 
 test('the projects of the shared folder: the Tasks panel has them, a new one starts there, workers run with what the guest may set', () => rig(async (x) => {

@@ -55,9 +55,11 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
   const empty = (text) => { cur = ''; have = null; rev = ''; emit('sessions', []); blank(text); };
   async function ask(m, a, ms) { // -> the answer, or { error }
     const body = JSON.stringify({ m, a }); if (Buffer.byteLength(body) > BODY_MAX) return { error: 'That is too long for somebody else\'s project.' };
-    try { const r = await post(on.origin, `tmg=${on.id}.${on.key}`, body, ms); return r.json && typeof r.json === 'object' ? { ...r.json, status: r.status } : { status: r.status, error: 'The other PC does not answer.' }; } catch { return { status: 0, error: 'The other PC cannot be reached now. It has to be on.' }; }
+    const to = on; try { let r = await post(to.origin, `tmg=${to.id}.${to.key}`, body, ms); for (let n = 0; r.status === 429 && n < 20 && on && on.id === to.id; n += 1) { await new Promise((ok) => setTimeout(ok, 250)); r = await post(to.origin, `tmg=${to.id}.${to.key}`, body, ms); } // too many in one second: refused before anything was done, so it is sent again
+      return r.json && typeof r.json === 'object' ? { ...r.json, status: r.status } : { status: r.status, error: 'The other PC does not answer.' }; } catch { return { status: 0, error: 'The other PC cannot be reached now. It has to be on.' }; }
   }
 
+  const soon = () => { clearTimeout(timer); timer = setTimeout(look, 50); }; // after a call: one look for several calls in a row
   async function look() {
     clearTimeout(timer); const mine = ++turn; const key = cur;
     const r = await ask('app', { key, rev, accRev, projRev, ...(have ? { gen: have.gen, hi: have.hi, ev: have.ev } : {}) }); if (mine !== turn || !on) return; // the tab or the chat was changed meanwhile
@@ -119,7 +121,7 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
   const say = (r) => { if (r.error) tell(str(r.error)); return r; };
   // a call of the hub's, made there; what comes back names chats by their keys there
   async function there(name, key, args) {
-    const k = theirs(key); if (!k || k === '-') return refuse(name); turn += 1; const r = await ask('call', { name, key: k, args }, 120000); if (!on) return null; look(); // turn: an answer that is on its way now is older than this one
+    const k = theirs(key); if (!k || k === '-') return refuse(name); turn += 1; const r = await ask('call', { name, key: k, args }, 120000); if (!on) return null; soon(); // turn: an answer that is on its way now is older than this one
     if (r.error) { if (!QUIET.has(name)) tell(str(r.error)); return name.startsWith('changes') ? { ok: false, state: 'error', message: str(r.error), error: str(r.error) } : /^(term|rewind|checkpoint)/.test(name) ? { error: str(r.error) } : null; }
     if (typeof r.r === 'string') return r.r.replace(HEAD, ''); return r.r && r.r.forkKey ? { ...r.r, forkKey: wrap(r.r.forkKey) } : r.r;
   }
@@ -129,16 +131,16 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
     for (const f of files) {
       let b; try { if (fs.statSync(f).size > FILE_MAX) { tell(`${path.basename(f)} is too big: 10 MB at most.`); return null; } b = await fs.promises.readFile(f); } catch { tell(`${path.basename(f)} cannot be read.`); return null; }
       const name = crypto.randomUUID(); if (b.length > 1024 * 1024) tell(`Sending ${path.basename(f)}...`);
-      for (let at = 0, slow = 0; at < b.length || !at;) {
+      for (let at = 0; at < b.length || !at; at += PART) {
         const r = await ask('upload', { id: name, name: path.basename(f).slice(-80), part: b.subarray(at, at + PART).toString('base64'), last: at + PART >= b.length }); if (!on || on.id !== id) return null;
-        if (r.status === 429 && slow < 50) { slow += 1; await new Promise((ok) => setTimeout(ok, 200)); continue; } if (r.error) { tell(str(r.error)); return null; } at += PART;
+        if (r.error) { tell(str(r.error)); return null; }
       }
       ids.push(name);
     }
     return ids;
   }
-  const did = async (m, a) => { const r = say(await ask(m, a, 120000)); if (on) look(); return r; };
-  const onProject = async (op, id, ...args) => { const r = await ask('project', { op, id, args }, 120000); if (on) look(); return r.error ? { error: str(r.error) } : r.r; };
+  const did = async (m, a) => { const r = say(await ask(m, a, 120000)); if (on) soon(); return r; };
+  const onProject = async (op, id, ...args) => { const r = await ask('project', { op, id, args }, 120000); if (on) soon(); return r.error ? { error: str(r.error) } : r.r; };
   async function forkChat(key) { const k = theirs(key); const r = k ? await did('fork', { key: k }) : { error: NO }; if (!r.error && on && typeof r.key === 'string') { emit('select', wrap(r.key)); return { key: wrap(r.key) }; } return { error: str(r.error) }; }
   const titleIn = (key) => (titles.get(theirs(key)) || 'this chat');
   async function remove(key) { const k = theirs(key); if (!k || k === '-') return; if (await sure(`Delete "${titleIn(key)}" permanently?`, 'This erases its history from the other PC. It cannot be undone.', 'Delete permanently')) { const r = await did('delete', { key: k }); if (!r.error && on && cur === k) emit('select', 'new'); } }

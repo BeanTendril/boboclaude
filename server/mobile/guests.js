@@ -178,7 +178,7 @@ function createGuestDoor({ client, publicHost, log }) {
     },
   };
   const seen = new Map(); // guest id or address -> times of its last calls
-  const tooMany = (k, max = PER_SECOND) => { const t = Date.now(); const l = (seen.get(k) || []).filter((x) => t - x < 1000); l.push(t); seen.delete(k); seen.set(k, l); while (seen.size > 5000) seen.delete(seen.keys().next().value); return l.length > max; };
+  const tooMany = (k, max = PER_SECOND) => { const t = Date.now(); const l = (seen.get(k) || []).filter((x) => t - x < 1000); const over = l.length >= max; if (!over) l.push(t); seen.delete(k); seen.set(k, l); while (seen.size > 5000) seen.delete(seen.keys().next().value); return over; }; // a refused one does not count, or an app that waits and asks again would never get in
   const say = (res, status, o, head = {}) => { const b = JSON.stringify(o); res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...HEAD, ...head }); res.end(b); };
 
   const cookie = (v) => ({ 'Set-Cookie': `tmg=${v}; Path=/m/g/; Max-Age=${400 * 86400}; HttpOnly; Secure; SameSite=Strict` }); // renewed at each call: how long somebody may come in is the host's choice, not the browser's
