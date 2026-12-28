@@ -73,7 +73,7 @@ contextBridge.exposeInMainWorld('multi', {
   projectTask: (id, task, what, arg) => ipcRenderer.invoke('project-task', id, task, what, arg),
   onProjects: on('projects'),
   onProjectShow: on('project-show'),
-  phoneStatus: () => ipcRenderer.invoke('phone-status'), phoneSave: (o) => ipcRenderer.invoke('phone-save', o), phoneCode: () => ipcRenderer.invoke('phone-code'), phonePrompt: () => ipcRenderer.invoke('phone-prompt'),
+  phoneStatus: () => ipcRenderer.invoke('phone-status'), phoneSave: (o) => ipcRenderer.invoke('phone-save', o), phoneCode: () => ipcRenderer.invoke('phone-code'), phonePrompt: () => ipcRenderer.invoke('phone-prompt'), phoneUsb: () => ipcRenderer.invoke('phone-usb'), phoneInstall: (s) => ipcRenderer.invoke('phone-install', s), phoneRename: (o) => ipcRenderer.invoke('phone-rename', o),
   phoneConfirm: (id) => ipcRenderer.invoke('phone-confirm', id), phoneRemove: (id) => ipcRenderer.invoke('phone-remove', id), // Dec 28, 2026
   settingsMenu: () => ipcRenderer.invoke('settings-menu'),
   // Our own right-click menu (Dec 20, 2026): every menu arrives here to be drawn (src/ui/menu.js); the pick goes back.

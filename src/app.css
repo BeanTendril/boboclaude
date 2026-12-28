@@ -124,6 +124,7 @@ html.phone .sub-toggle { min-height: 44px; }
 .needs-box > .group { margin-top: 0; color: var(--fg); }
 .chat .arch { color: var(--warn); }
 .chat.dragging { opacity: .4; }
+.group.drop-before { box-shadow: 0 -2px 0 var(--drop); } .group.drop-after { box-shadow: 0 2px 0 var(--drop); }
 /* where a dragged chat lands: a blue line above or below the row under the pointer */
 .chat.drop-before::before, .chat.drop-after::after { content: ""; position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 2px; background: var(--drop); pointer-events: none; z-index: 2; }
 .chat.drop-before::before { top: -1.5px; } .chat.drop-after::after { bottom: -1.5px; }
@@ -662,6 +663,8 @@ html.phone .as-head .switch[aria-checked="true"]::after { transform: translateX(
 /* messages when you are away (Dec 18, 2026): Telegram and the phone's push, one section each; a phone sheet opens it, so it sits above the sheet (70), under the toasts (75) */
 #reachdlg, #phonedlg { z-index: 72; }
 #phonedlg[hidden] { display: none; }
+#phonedlg .ph-tab[aria-pressed="true"] { background: var(--btn); color: var(--fg); font-weight: 600; }
+#modal { z-index: 80; }
 #phonedlg .dialog { width: min(520px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 #reachdlg .dialog { width: min(480px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 html.phone #reachdlg .dialog { max-height: calc(100dvh - 24px); }

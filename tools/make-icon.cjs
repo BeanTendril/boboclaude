@@ -1,31 +1,26 @@
-// The app's icon: the brand mark (three fanned tokens: one window, many accounts) on a dark tile, written
-// as build/icon.ico (256, 64, 48, 32, 24 and 16 px) and build/icon.png (256 px), and the phone app's home-screen
-// icons in src/net/icons (Dec 3, 2026): icon-192 and icon-512 (the same tile), maskable-512 (full bleed, the mark
-// inside Android's safe circle) and apple-touch-icon (180 px, full bleed: the iPhone rounds it itself).
-// usage: npx electron tools/make-icon.cjs
-const { app, BrowserWindow, nativeImage } = require('electron');
+// The app's icon (Dec 28, 2026): a friendly face in a chat bubble, "Bobo" above and "babak" below. Written as
+// build/icon.ico and src/icon.ico (256, 64, 48, 32, 24 and 16 px; the small ones without the words, which would not read),
+// build/icon.png, the web client's icons in src/net/icons, and the Android app's foreground.
+// usage: node tools/make-icon.cjs  (draws in a headless Edge; nothing opens on the screen)
+const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
 
 const OUT = path.join(__dirname, '..', 'build');
-// the colors of the dark theme (src/app.css): --side, --eng-gemini, --eng-codex, --eng-claude
-const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="256" height="256">
-  <rect x="0.5" y="0.5" width="23" height="23" rx="5.4" fill="#111114"/>
-  <g transform="translate(12 12.3) scale(0.8) translate(-12 -11.6)">
-    <rect x="1.5" y="7" width="11" height="11" rx="3.2" transform="rotate(-10 7 12.5)" fill="#5aa9e6"/>
-    <rect x="11.5" y="7" width="11" height="11" rx="3.2" transform="rotate(10 17 12.5)" fill="#a8a4f8"/>
-    <rect x="6.5" y="5" width="11" height="11" rx="3.2" fill="#d97757" stroke="#111114" stroke-width="1.6"/>
-  </g></svg>`;
+const FACE = '<path d="M256 92c-100 0-176 68-176 156 0 46 21 87 56 116l-14 64 76-33c18 5 38 8 58 8 100 0 176-67 176-155S356 92 256 92z" fill="#fff6ee"/><circle cx="196" cy="236" r="26" fill="#2b1d17"/><circle cx="316" cy="236" r="26" fill="#2b1d17"/><circle cx="205" cy="227" r="8" fill="#fff"/><circle cx="325" cy="227" r="8" fill="#fff"/><path d="M212 298q44 40 88 0" fill="none" stroke="#2b1d17" stroke-width="20" stroke-linecap="round"/>';
+const word = (t, y, size) => `<text x="256" y="${y}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="800" font-size="${size}" fill="#fff6ee">${t}</text>`;
+const WORDS = `${word('Bobo', 104, 92)}<g transform="translate(256 268) scale(0.7) translate(-256 -260)">${FACE}</g>${word('babak', 470, 80)}`;
+const DEFS = '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8825c"/><stop offset="1" stop-color="#c4562f"/></linearGradient></defs>';
+const svg = (size, ground, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">${DEFS}${ground}${inner}</svg>`;
+const TILE = '<rect width="512" height="512" rx="115" fill="url(#g)"/>';
+const inside = (scale, inner) => `<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${inner}</g>`;
+const SVG = svg(256, TILE, WORDS);
+const SVG_SMALL = svg(256, TILE, FACE);
+const SVG_FULL = svg(512, '<rect width="512" height="512" fill="url(#g)"/>', inside(0.74, WORDS)); // maskable: within the middle 80%
+const SVG_ANDROID = svg(432, '', inside(0.6, WORDS)); // the adaptive foreground: within the safe circle
 const SIZES = [256, 64, 48, 32, 24, 16];
-// full bleed: the dark ground fills the square and the mark sits within the middle 80% (the maskable safe zone)
-const SVG_FULL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512">
-  <rect x="0" y="0" width="24" height="24" fill="#111114"/>
-  <g transform="translate(12 12.3) scale(0.62) translate(-12 -11.6)">
-    <rect x="1.5" y="7" width="11" height="11" rx="3.2" transform="rotate(-10 7 12.5)" fill="#5aa9e6"/>
-    <rect x="11.5" y="7" width="11" height="11" rx="3.2" transform="rotate(10 17 12.5)" fill="#a8a4f8"/>
-    <rect x="6.5" y="5" width="11" height="11" rx="3.2" fill="#d97757" stroke="#111114" stroke-width="1.6"/>
-  </g></svg>`;
 const WEB = path.join(__dirname, '..', 'src', 'net', 'icons');
+const RES = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi');
 
 // An .ico holding PNG images (Windows Vista and later read these).
 function ico(pngs) {
@@ -40,32 +35,23 @@ function ico(pngs) {
   return Buffer.concat([head, dir, ...pngs.map((p) => p.data)]);
 }
 
-app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, width: 256, height: 256, transparent: true, frame: false, useContentSize: true,
-    webPreferences: { offscreen: true } });
-  const html = `<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden">${SVG}</body></html>`;
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  await new Promise((r) => setTimeout(r, 400));
-  const big = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
-  const base = big.getSize().width === 256 ? big : big.resize({ width: 256, height: 256, quality: 'best' });
-  fs.mkdirSync(OUT, { recursive: true });
-  const pngs = SIZES.map((size) => ({ size, data: (size === 256 ? base : base.resize({ width: size, height: size, quality: 'best' })).toPNG() }));
-  fs.writeFileSync(path.join(OUT, 'icon.png'), pngs[0].data);
-  fs.writeFileSync(path.join(OUT, 'icon.ico'), ico(pngs));
-  const corner = base.toBitmap().readUInt32LE(0); // the corner pixel: transparent outside the rounded tile
-  console.log(`icon.ico ${fs.statSync(path.join(OUT, 'icon.ico')).size} bytes, sizes ${SIZES.join('/')}, corner alpha ${(corner >>> 24) & 255}`);
-  // the phone app's icons, drawn at 512 px and scaled down
-  win.setContentSize(512, 512);
-  const draw = async (svg) => {
-    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden">${svg.replace('width="256" height="256"', 'width="512" height="512"')}</body></html>`));
-    await new Promise((r) => setTimeout(r, 400));
-    const img = await win.webContents.capturePage({ x: 0, y: 0, width: 512, height: 512 });
-    return img.getSize().width === 512 ? img : img.resize({ width: 512, height: 512, quality: 'best' });
+(async () => {
+  const browser = await chromium.launch({ channel: process.env.TM_BROWSER || 'msedge' });
+  const page = await browser.newPage();
+  const draw = async (art, size) => {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(`<body style="margin:0">${art.replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}"`)}</body>`);
+    return page.screenshot({ omitBackground: true });
   };
-  fs.mkdirSync(WEB, { recursive: true });
-  const tile = await draw(SVG); const full = await draw(SVG_FULL);
-  const out = { 'icon-512.png': tile, 'icon-192.png': tile.resize({ width: 192, height: 192, quality: 'best' }), 'maskable-512.png': full, 'apple-touch-icon.png': full.resize({ width: 180, height: 180, quality: 'best' }) };
-  for (const [name, img] of Object.entries(out)) fs.writeFileSync(path.join(WEB, name), img.toPNG());
-  console.log('phone icons: ' + Object.keys(out).join(', '));
-  app.exit(0);
-});
+  const pngs = [];
+  for (const size of SIZES) pngs.push({ size, data: await draw(size > 48 ? SVG : SVG_SMALL, size) });
+  for (const dir of [OUT, path.join(__dirname, '..', 'src')]) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'icon.ico'), ico(pngs)); fs.writeFileSync(path.join(dir, 'icon.png'), pngs[0].data);
+  }
+  fs.mkdirSync(WEB, { recursive: true }); fs.mkdirSync(RES, { recursive: true });
+  for (const [name, art, size] of [['icon-512.png', SVG, 512], ['icon-192.png', SVG, 192], ['maskable-512.png', SVG_FULL, 512], ['apple-touch-icon.png', SVG_FULL, 180]]) fs.writeFileSync(path.join(WEB, name), await draw(art, size));
+  fs.writeFileSync(path.join(RES, 'ic_foreground.png'), await draw(SVG_ANDROID, 432));
+  await browser.close();
+  console.log('icons written');
+})();

@@ -589,7 +589,8 @@
     todoSave: async () => true, todoPrompt: async (_k, t) => ({ prompt: 'Do this: ' + t }), todoRun: async () => ({}),
     // Settings > Connect phone (Dec 28, 2026)
     phoneStatus: async () => ({ enabled: true, running: true, address: 'my-pc.tail1234.ts.net', port: 7879, devices: [{ id: '1', name: 'Old phone', lastSeen: Date.now() }], pending: [{ id: '2', name: 'New phone', check: '481 920' }] }),
-    phoneSave: async () => window.multi.phoneStatus(), phoneCode: async () => ({ code: 'ABCD-EFGH' }), phoneConfirm: async () => window.multi.phoneStatus(), phoneRemove: async () => window.multi.phoneStatus(), phonePrompt: async () => 'Help me set up Bobo Claude.',
+    phoneSave: async () => window.multi.phoneStatus(), phoneCode: async () => ({ code: 'ABCD-EFGH' }), phoneConfirm: async () => window.multi.phoneStatus(), phoneRemove: async () => window.multi.phoneStatus(), phonePrompt: async () => 'Help me set up Bobo Claude.', phoneRename: async () => window.multi.phoneStatus(), phoneInstall: async () => ({ ok: true }),
+    phoneUsb: async () => ({ adb: true, own: false, latest: '1.4.0', devices: [{ serial: 'R5C', state: 'device', model: 'SM G998B', version: '1.3.0' }, { serial: 'X1', state: 'unauthorized', model: '', version: '' }] }),
     onSelectMode: on('select-mode'), // several chats at once (Dec 20, 2026)
     onAccounts: on('accounts'), onSessions: on('sessions'), onView: on('view'), onAppend: on('append'), onPrepend: on('prepend'),
     onLive: on('live'), onPrefs: on('chat-prefs'), onAsk: on('ask'), onSelect: on('select'), onCollapsed: on('collapsed'),

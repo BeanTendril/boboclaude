@@ -25,7 +25,7 @@ if (!first || wants === 'stop' || (wants === 'host' && !phone)) {
 }
 
 const root = () => app.getPath('userData');
-const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico'); // the window and taskbar icon (tools/make-icon.cjs draws it)
+const APP_ICON = path.join(__dirname, 'icon.ico'); // the window and taskbar icon (tools/make-icon.cjs draws it)
 let win = null;
 let gateway = null; // the phone's gateway, in host mode: while it is there the chats go on without a window
 let whenOpened = null; // what a new window does once it shows its first chat
@@ -109,7 +109,7 @@ for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
 // Settings > Connect phone (Dec 28, 2026). Here and not in the hub: the server and the phone run that one too.
 for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () => !!gateway))) ipcMain.handle('phone-' + name, (_e, a) => fn(a));
-ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } if (voice.toggleHandy()) return 'handy'; setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
+ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
 ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 

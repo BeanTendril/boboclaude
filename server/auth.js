@@ -115,7 +115,7 @@ function createAuth({ dataDir, now = Date.now }) {
     if (now() > p.expires) return { error: 'expired' };
     const device = {
       id: crypto.randomBytes(6).toString('hex'),
-      name: String(name || '').replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, 40) || 'Device',
+      name: clean(name) || 'Device',
       key: crypto.randomBytes(32).toString('base64url'),
       pairedAt: now(), lastSeen: now(),
     };
@@ -161,6 +161,10 @@ function createAuth({ dataDir, now = Date.now }) {
     changeDevices((list) => { const d = list.find((x) => x.id === deviceId); if (!d) return null; d.lastSeen = now(); return list; });
   }
   const devices = () => devicesNow().filter((d) => !d.pending).map(({ id, name, pairedAt, lastSeen }) => ({ id, name, pairedAt, lastSeen }));
+  const clean = (name) => String(name || '').replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, 40);
+  function rename(deviceId, name) { // the person's own name for a phone, on the PC (Dec 28, 2026)
+    return !!clean(name) && !!changeDevices((list) => { const d = list.find((x) => x.id === deviceId); if (!d) return null; d.name = clean(name); return list; });
+  }
   function remove(deviceId) {
     if (!changeDevices((list) => (list.some((d) => d.id === deviceId) ? list.filter((d) => d.id !== deviceId) : null))) return false;
     for (const fn of removedFns) { try { fn(deviceId); } catch { /* a listener's own problem */ } }
@@ -174,7 +178,7 @@ function createAuth({ dataDir, now = Date.now }) {
   const has = (deviceId) => devicesNow().some((d) => d.id === deviceId);
   const onRemoved = (fn) => { removedFns.push(fn); };
 
-  return { newPairing, pair, challenge, check, verify, touch, devices, pending, confirm, remove, has, onRemoved };
+  return { newPairing, pair, challenge, check, verify, touch, devices, pending, confirm, rename, remove, has, onRemoved };
 }
 
 module.exports = { createAuth, ALPHABET, checkCode, addrKey, writePrivate, readJson };

@@ -5,7 +5,7 @@ About it: Bobo Claude is a desktop window over Claude Code, Codex and Gemini cha
 1. Claude Code must be installed and signed in on the PC (https://docs.claude.com/en/docs/claude-code/setup). Check with `claude --version`.
 2. Download the .exe from the Releases page and run it. It is not code signed, so Windows SmartScreen may need "More info", then "Run anyway".
 3. For the phone: the phone app only talks over HTTPS. The easiest way is Tailscale (free): install it on the PC and the phone with the same account; on login.tailscale.com under DNS switch on MagicDNS and HTTPS certificates; on the PC run `tailscale serve --bg 7879`. It prints an address that ends in .ts.net. With an own domain, an HTTPS reverse proxy to 127.0.0.1:7879 works instead.
-4. In Bobo Claude: Settings > Connect phone. Type that address (without https://), press "Switch on", then restart Bobo Claude.
+4. In Bobo Claude: Settings > Phone > Set up. Type that address (without https://), press "Switch on", then restart Bobo Claude.
 5. Install the .apk on the phone (allow installing from the browser when Android asks). Open it, type the address and the code from "Show a pairing code", tap Connect.
 6. Compare the six digits on both screens and press "Same" on the PC only if they match.
 

@@ -1005,8 +1005,11 @@ function organiseNow(op) {
     const f = prefs.folders.find((x) => x.id === op.id);
     if (f) { for (const k of f.order) { metaOf(k).folder = null; cleanMeta(k); } prefs.folders = prefs.folders.filter((x) => x !== f); }
   } else if (op.kind === 'move-folder') {
-    const i = prefs.folders.findIndex((x) => x.id === op.id); const j = i + op.dir;
-    if (i >= 0 && j >= 0 && j < prefs.folders.length) [prefs.folders[i], prefs.folders[j]] = [prefs.folders[j], prefs.folders[i]];
+    const i = prefs.folders.findIndex((x) => x.id === op.id); const f = prefs.folders[i];
+    if (op.to !== undefined) { // dragged onto another folder's heading (Dec 28, 2026)
+      const at = prefs.folders.find((x) => x.id === op.to);
+      if (f && at && at !== f) { prefs.folders.splice(i, 1); prefs.folders.splice(prefs.folders.indexOf(at) + (op.after ? 1 : 0), 0, f); }
+    } else { const j = i + op.dir; if (f && j >= 0 && j < prefs.folders.length) [prefs.folders[i], prefs.folders[j]] = [prefs.folders[j], f]; }
   } else if (op.kind === 'read-aloud') { prefs.readAloud = !!op.on; if (!op.on) voice.stopSpeaking();
   } else if (op.kind === 'chrome') { prefs.chrome = !!op.on;
   } else if (op.kind === 'compact-list') { prefs.compactList = !!op.on; // the clean layout (Dec 21, 2026): one-line chat rows, as before the cards
@@ -1136,7 +1139,7 @@ handle('settings-menu', () => {
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
     { label: 'Unattended runs...', icon: 'shield', click: () => act.unattended() },
-    ...(host.phoneSetup ? [{ label: 'Connect phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
+    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
     { label: 'Messages when you are away...', icon: 'bell', click: () => act.reach() }, // Telegram, and on a server the phone's push (Dec 18, 2026)
     { type: 'separator' },
     { label: 'Notes...', icon: 'note', click: () => send('ask', { kind: 'notes' }) }, // package I, Dec 18, 2026

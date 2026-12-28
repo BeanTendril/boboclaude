@@ -79,11 +79,12 @@
     state.set(el, st);
   }
 
-  // The brand mark: three tokens fanned out (one window, many accounts).
-  const brand = (size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
-    <rect x="1.5" y="7" width="11" height="11" rx="3.2" transform="rotate(-10 7 12.5)" fill="var(--eng-gemini)"/>
-    <rect x="11.5" y="7" width="11" height="11" rx="3.2" transform="rotate(10 17 12.5)" fill="var(--eng-codex)"/>
-    <rect x="6.5" y="5" width="11" height="11" rx="3.2" fill="var(--eng-claude)" stroke="var(--side)" stroke-width="1.6"/></svg>`;
+  // The brand mark (Dec 28, 2026): the face of the app's icon.
+  const brand = (size = 18) => `<svg viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true">
+    <rect width="512" height="512" rx="115" fill="#d8704a"/>
+    <path d="M256 92c-100 0-176 68-176 156 0 46 21 87 56 116l-14 64 76-33c18 5 38 8 58 8 100 0 176-67 176-155S356 92 256 92z" fill="#fff6ee"/>
+    <circle cx="196" cy="236" r="28" fill="#2b1d17"/><circle cx="316" cy="236" r="28" fill="#2b1d17"/>
+    <path d="M212 298q44 40 88 0" fill="none" stroke="#2b1d17" stroke-width="24" stroke-linecap="round"/></svg>`;
 
   window.SeatToken = { make, update, hueOf, initials, left, brand };
 })();
