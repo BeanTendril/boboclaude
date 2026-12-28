@@ -21,7 +21,7 @@ No keys or accounts come with it: everything stays yours, on your computer. The 
 
 ### Working together
 
-**Settings > Work together...** invites somebody to one folder of your PC with a link: the same chats and to-do list, for an hour or with no end, and everything runs on your PC. The guest switches between **Local** and **Remote** at the top left of their own Bobo Claude. See [docs/guests.md](docs/guests.md).
+**Settings > Work together...** invites somebody to one folder of your PC with a link: the same chats and to-do list, for an hour or with no end, and everything runs on your PC. A guest can do in it what you can; **Permissions** switches single things off for one of them. The guest switches between **Local** and **Remote** at the top left of their own Bobo Claude. See [docs/guests.md](docs/guests.md).
 
 ### Updating
 
@@ -235,9 +235,11 @@ a hidden helper but a chat of its own, with its own history, that you can open a
   switched off.
 - **It watches the PC.** As many workers at once as you need, here and in the cloud. None is started on this PC with less than 1.5 GB of memory
   free; the others wait their turn and say why.
+- **Workers have their own settings.** In a lead chat two buttons stand under the message box: **Lead** is this chat, **Workers** sets the account,
+  model, effort and mode of every worker that starts from then on. It holds whatever the lead names; in the cloud only the account counts.
 - **It remembers.** A rule you state once ("always target main") goes into the project, and every later worker gets it. See, add or remove
   them in **Context**.
-- **It cannot run away.** On this PC a worker never has more rights than the lead. In the cloud it runs commands without asking, on Claude's
+- **It cannot run away.** On this PC a worker has the lead's rights, unless you set others under **Workers**. In the cloud it runs commands without asking, on Claude's
   machine and a copy of the project, so a lead that is not on Full asks you once per project first. A lead in Ask mode starts nothing, and after
   twelve tasks without a word from you it stops and asks.
 

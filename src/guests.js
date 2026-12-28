@@ -9,7 +9,7 @@ const { readJson, writePrivate } = require('../server/auth');
 const HOUR = 3600e3; const DAY = 24 * HOUR; const MAX_WAITING = 5;
 const TIMES = [1, 8, 24, 168, 720, 0]; // hours of access the host can choose; 0: no end (Dec 28, 2026)
 // What a guest may do besides reading (Dec 28, 2026): everything, until the host switches one off. Kept as the list of what is off, so a guest from before has all of it.
-const RIGHTS = [['write', 'Write, start chats, stop, queue and to-dos'], ['answer', 'Answer questions, plans and permission requests'], ['pick', 'Choose account, model and effort'], ['mode', 'Give more permissions, up to Bypass'],
+const RIGHTS = [['write', 'Write: chats, projects, to-dos, stop, queue'], ['answer', 'Answer questions, plans and permission requests'], ['pick', 'Choose account, model and effort'], ['mode', 'Give more permissions, up to Bypass'],
   ['files', 'Send files'], ['changes', 'Changes: see, commit, push, pull request, rewind'], ['terminal', 'Use the terminal'], ['organise', 'Rename, archive and fork chats'], ['delete', 'Delete chats for good']];
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));

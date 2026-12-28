@@ -36,7 +36,7 @@ function draw(s) {
   $('#send button').disabled = $('#text').disabled = $('#run').disabled = !o;
   if (!o) { log.replaceChildren(el('p', 'm step', s.chats.length ? 'Choose a chat.' : 'No chats in this project yet.')); $('#todo').replaceChildren(); return; }
   const row = (who, text) => { const d = el('div', 'm' + (!who ? ' step' : who === 'Claude' ? '' : ' me')); if (who) d.append(el('b', '', who)); d.append(text); return d; };
-  log.replaceChildren(...o.items.map((i) => row(i.who, i.text)), ...(o.live ? [row('Claude', o.live.asks ? 'Waiting for the host to answer a question.' : o.live.text || 'Working...')] : []), ...o.queue.map((q) => row('Waiting to be sent', q.text)));
+  log.replaceChildren(...o.items.map((i) => row(i.who, i.text)), ...(o.live ? [row('Claude', o.live.asks ? 'Claude waits for an answer: give it in Bobo Claude, or the host does.' : o.live.text || 'Working...')] : []), ...o.queue.map((q) => row('Waiting to be sent', q.text)));
   if (end) log.scrollTop = log.scrollHeight;
   $('#todo').replaceChildren(...o.todo.map((t) => { const li = el('li'); const c = el('input'); c.type = 'checkbox'; c.checked = t.on; c.id = 't' + t.id; c.onchange = () => act('todo', { op: 'on', id: t.id, on: c.checked }); const l = el('label', '', t.text); l.htmlFor = c.id; l.append(el('small', '', t.by)); const x = el('button', '', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + t.text); x.onclick = () => act('todo', { op: 'remove', id: t.id }); li.append(c, l, x); return li; }));
 }

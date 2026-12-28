@@ -185,3 +185,7 @@ html.phone .usage-line { gap: 2px 16px; padding-top: 6px; } html.phone .usage-li
 html.phone .who-default { height: 44px; padding: 0 10px; font-size: 13px; }
 @keyframes who-sheet { from { transform: translateY(28px); opacity: 0; } }
 @keyframes who-fade { from { opacity: 0; } }
+/* a chat that leads a project (Dec 28, 2026): whose settings each button holds is written on it */
+.under-box.leads .who-pill::before { content: "Lead"; margin-left: 2px; font-weight: 600; color: var(--fg-3); }
+.wk-tag { font-weight: 600; color: var(--fg-3); } .wk-words { min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.wk-ctx { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; }

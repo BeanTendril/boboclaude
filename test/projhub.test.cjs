@@ -331,3 +331,12 @@ test('the app is closed while words, or a move, are on their way to the cloud: t
     w.store.patchTask(w.p.id, w.task(0).id, { state: 'working' }); w.hub.started(); assert.equal(w.task(0).state, 'working', 'one that works in the cloud went on without the app');
   } finally { w.done(); }
 });
+
+test('new workers run with what the user set for workers, whatever the lead names; without it as the lead does', async () => {
+  const w = world(); try {
+    await start(w, 'One'); assert.deepEqual([w.started[0].opts.newChat.model, w.started[0].opts.newChat.effort, w.started[0].opts.newChat.mode], ['opus', 'max', 'full']); await w.end(w.started[0]);
+    assert.deepEqual(await w.handlers['project-update'](w.p.id, { worker: { model: 'sonnet', effort: 'low', mode: 'edit', rubbish: 1 } }), { ok: true }); await start(w, 'Two', { model: 'haiku', effort: 'high' });
+    const n = w.started[1].opts.newChat; assert.deepEqual([n.model, n.effort, n.mode, n.accountId], ['sonnet', 'low', 'edit', 'main-claude']); assert.deepEqual(w.hub.view()[0].worker, { model: 'sonnet', effort: 'low', mode: 'edit' }); assert.deepEqual([w.task(1).model, w.task(1).effort], ['sonnet', 'low']); assert.match(w.hub.leadNote(w.p.id), /The user chose what workers run with/); await w.end(w.started[1]);
+    await w.handlers['project-update'](w.p.id, { worker: { mode: 'root' } }); assert.deepEqual(w.hub.view()[0].worker, {}); await start(w, 'Three', { model: 'haiku' }); assert.equal(w.started[2].opts.newChat.model, 'haiku');
+  } finally { w.done(); }
+});

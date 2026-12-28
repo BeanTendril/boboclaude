@@ -26,10 +26,31 @@
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
   function renderHeader() {
+    renderWorkers();
     const b = $('#proj-btn'); if (!b) return; const p = lead(); const w = p ? null : workerOf(); b.hidden = !p && !w; if (b.hidden) { if (S.open) close(); return; }
     b.classList.toggle('on', S.open); b.classList.toggle('waits', !!(p && p.counts.waiting)); b.setAttribute('aria-expanded', String(S.open));
     $('#proj-long').textContent = p ? (p.tasks.length ? plural(p.counts.open || p.tasks.length, 'task') : 'Tasks') : w.p.name; $('#proj-short').textContent = p && p.counts.open ? String(p.counts.open) : '';
     b.title = p ? `The project "${p.name}": ${p.words}. Open its tasks.` : `This chat works on "${w.t.title}" for the project "${w.p.name}". Back to its lead chat.`; b.setAttribute('aria-label', b.title);
+  }
+
+  // ---------- what new workers run with (Dec 28, 2026) ----------
+  // Beside the button for this chat itself, under the message box; both then say whose they are. The same button is in Context, for the phone.
+  const MODES = [['full', 'Bypass permissions'], ['edit', 'Edit files'], ['ask', 'Ask only']]; const accountsNow = () => (typeof accounts === 'object' && accounts ? accounts : []);
+  function workerWords(p) {
+    const w = p.worker || {}; const a = w.accountId && accountsNow().find((x) => x.id === w.accountId); const cap = (t) => t[0].toUpperCase() + t.slice(1);
+    return [a && a.label, w.model && ((accountsNow().flatMap((x) => (x.models && x.models.options) || []).find((o) => o.value === w.model) || {}).label || w.model), w.effort && cap(w.effort), w.mode && MODES.find(([v]) => v === w.mode)[1]].filter(Boolean).join(', ') || 'same as lead';
+  }
+  function workerMenu(p, at) {
+    const w = p.worker || {}; const acct = accountsNow().find((x) => x.id === (w.accountId || p.leadAccount)); const info = (acct && acct.models) || {}; const opts = info.options || []; const m = acct && acct.engine === 'codex' ? opts.find((o) => o.value === (w.model || info.default)) : null; const efforts = m && m.efforts && m.efforts.length ? m.efforts : (info.efforts && info.efforts.options) || [];
+    const run = []; const set = async (x) => { const r = await M.projectUpdate(p.id, { worker: { ...w, ...x } }); if (r && r.error && window.tmUI) window.tmUI.toast(r.error); };
+    const pick = (label, k, list, x = {}) => ({ id: 's' + k, label, sub: [['', 'Same as the lead chat'], ...list].map(([v, text]) => ({ id: String(run.push(() => set({ ...x, [k]: v })) - 1), type: 'radio', label: text, checked: (w[k] || '') === v })) });
+    const items = [{ id: 'h', label: 'Workers that start from now on', head: true, enabled: false }, pick('Account', 'accountId', accountsNow().filter((x) => (x.engine === 'claude' || x.engine === 'codex') && x.signedIn && !x.off).map((x) => [x.id, x.label]), { model: '', effort: '' }), pick('Model', 'model', opts.filter((o) => o.value).map((o) => [o.value, o.label]), { effort: '' }), ...(efforts.length ? [pick('Effort', 'effort', efforts.map((o) => [o.value, o.label]))] : []), pick('Mode', 'mode', MODES), { type: 'separator' }, { id: 'c', label: "In Claude's cloud only the account counts", head: true, enabled: false }];
+    window.TMMenu.open({ items, at: { anchor: at.getBoundingClientRect() }, onPick: (id) => { if (run[id]) run[id](); } });
+  }
+  const workerButton = (p, cls) => { const b = button(cls, '', () => { const now = lead(); if (now) workerMenu(now, b); }, 'What new workers of this project run with: account, model, effort and mode. Click to change.'); b.append(ic('tasks', 14), el('b', 'wk-tag', 'Workers'), el('span', 'wk-words', workerWords(p)), ic('chevronDown', 12)); b.setAttribute('aria-haspopup', 'menu'); return b; };
+  function renderWorkers() {
+    const box = $('#under-box'); if (!box || phone()) return; const p = lead(); const old = $('#worker-pill'); const sig = p ? workerWords(p) : ''; box.classList.toggle('leads', !!p);
+    if (!p) { if (old) old.remove(); return; } if (old && old.dataset.sig === sig) return; const b = workerButton(p, 'mode-chip'); b.id = 'worker-pill'; b.dataset.sig = sig; if (old) old.replaceWith(b); else box.append(b);
   }
 
   // ---------- opening and closing ----------
@@ -146,7 +167,7 @@
     const seg = (value, list, pick) => { const s = el('div', 'tk-seg'); s.setAttribute('role', 'group'); for (const [v, text, icon] of list) { const b = button(v === value ? 'on' : '', '', () => pick(v)); if (icon) b.append(ic(icon, 14)); b.append(el('span', null, text)); b.setAttribute('aria-pressed', String(v === value)); s.append(b); } return s; };
     const rm = button('ghost-btn tk-rm', 'Remove this project...', async () => { if (rm.dataset.sure) { const r = await M.projectRemove(p.id); if (r && r.error) note.textContent = r.error; return; } rm.dataset.sure = '1'; rm.textContent = 'Remove it? Its chats, copies and branches stay'; setTimeout(() => { if (rm.isConnected) { delete rm.dataset.sure; rm.textContent = 'Remove this project...'; } }, 5000); });
     const folder = button('tk-folder', '', () => { if (M.reveal && p.leadKey) M.openFile ? M.openFile(p.folder) : null; }, p.folder); folder.append(ic('folder', 14), el('span', null, p.folder)); folder.disabled = !M.openFile;
-    return [field('Name', name), field('Goal', goal), el('h3', 'tk-h3', 'What it remembers'), mem, add, el('h3', 'tk-h3', 'How it runs'), field('Workers start', seg(p.where, [['pc', 'On this PC', 'pc'], ['cloud', "In Claude's cloud", 'cloud']], (v) => save({ where: v })), p.repo ? 'The lead can pick the other place for a task, and you can move one at any time.' : 'This folder is not in git, so its workers run on this PC, in the folder itself.'),
+    return [field('Name', name), field('Goal', goal), el('h3', 'tk-h3', 'What it remembers'), mem, add, el('h3', 'tk-h3', 'How it runs'), field('Workers start', seg(p.where, [['pc', 'On this PC', 'pc'], ['cloud', "In Claude's cloud", 'cloud']], (v) => save({ where: v })), p.repo ? 'The lead can pick the other place for a task, and you can move one at any time.' : 'This folder is not in git, so its workers run on this PC, in the folder itself.'), field('New workers run with', workerButton(p, 'ghost-btn wk-ctx')),
       field('Folder', folder), note, rm];
   }
 

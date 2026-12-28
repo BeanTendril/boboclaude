@@ -2,7 +2,7 @@
 // that turns what you ask into TASKS, and gives each task to a WORKER, which is a full chat of its own, on this PC or in Claude's cloud.
 // This file is what is remembered and the rules, as plain functions; it starts nothing. The hub's side is src/projhub.js, the cloud's
 // src/cloud.js, the window's src/ui/projects.js. Kept in projects.json in the app's data folder.
-//   project: { id, name, goal, folder, leadKey, where: 'pc'|'cloud', memory: [{ id, text }], tasks, createdAt, archivedAt }
+//   project: { id, name, goal, folder, leadKey, where: 'pc'|'cloud', worker: { accountId, model, effort, mode }, memory: [{ id, text }], tasks, createdAt, archivedAt }
 //   task:    { id, title, brief, state, where, key, keys, cloudId, cloudUrl, accountId, model, effort, own, copy, steps: [{ text, done }],
 //              note (app: the app's own words, like "You stopped it."), question, outputs: [{ kind: 'pr'|'link'|'file', label, url|file }], after: [task ids], createdAt, startedAt, stateAt }
 //   states:  queued (waits for a place), working, waiting (on you: a question, or it stopped), review (something to look at), done
@@ -17,6 +17,11 @@ const NEED_MB = 1500; // what one more worker on this PC takes, with its tool se
 const oneLine = (t, n) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
 const block = (t, n) => String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n).trim();
 const isFolder = (f) => { try { return fs.statSync(f).isDirectory(); } catch { return false; } };
+// what new workers run with, as the user set it (Dec 28, 2026); what is not in it is as the lead has it
+function cleanWorker(w) { const x = w && typeof w === 'object' ? w : {}; const o = { accountId: oneLine(x.accountId, 80), model: oneLine(x.model, 80), effort: oneLine(x.effort, 12), mode: ['ask', 'edit', 'full'].includes(x.mode) ? x.mode : '' }; return Object.fromEntries(Object.entries(o).filter(([, v]) => v)); }
+// what this task's worker runs with: the user's choice, then the lead's own words for the task ('' for what the lead chat's setting decides).
+// An account or a model of the user's goes alone: the lead's belong to another pair.
+function runsWith(p, t) { const w = p.worker || {}; const own = t.teleport || (!w.accountId && !w.model); return { accountId: own ? t.accountId : w.accountId || '', model: w.model || (own ? t.model : ''), effort: w.effort || (own ? t.effort : ''), mode: w.mode || '' }; }
 const placeOf = (w) => (w === 'cloud' ? 'cloud' : 'pc');
 
 // ---------- what a worker says about its task ----------
@@ -119,7 +124,7 @@ function createProjects({ dir, now = Date.now, newId = () => crypto.randomBytes(
   function update(id, patch) {
     const p = get(id); if (!p) return { error: 'That project is gone.' }; const x = patch || {};
     if ('name' in x) { const name = oneLine(x.name, 80); if (!name) return { error: 'Give the project a name.' }; p.name = name; }
-    if ('goal' in x) p.goal = block(x.goal, 2000); if ('where' in x) p.where = placeOf(x.where);
+    if ('goal' in x) p.goal = block(x.goal, 2000); if ('where' in x) p.where = placeOf(x.where); if ('worker' in x) p.worker = cleanWorker(x.worker);
     if ('cloudOk' in x) p.cloudOk = !!x.cloudOk; if ('archived' in x) p.archivedAt = x.archived ? now() : 0; save(); return { project: p };
   }
   function setLead(id, key) {
@@ -161,4 +166,4 @@ function createProjects({ dir, now = Date.now, newId = () => crypto.randomBytes(
   function forget(id, mid) { const p = get(id); if (!p) return false; const n = p.memory.length; p.memory = p.memory.filter((m) => m.id !== mid); if (p.memory.length !== n) save(); return p.memory.length !== n; }
   return { list: () => load().slice(), get, byLead, byWorker, create, update, setLead, remove, addTask, task, patchTask, report, removeTask, remember, forget, save, saveNow };
 }
-module.exports = { createProjects, cleanReport, readReport, afterRun, settled, next, counts, words, STATES, NEED_MB };
+module.exports = { runsWith, createProjects, cleanReport, readReport, afterRun, settled, next, counts, words, STATES, NEED_MB };

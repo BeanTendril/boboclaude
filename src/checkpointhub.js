@@ -139,7 +139,7 @@ function createCheckpointHub(d) {
       out.rewound = true; out.leaf = w.leaf;
       if (s0.engine === 'mixed' && d.mixedCut) d.mixedCut(key, rec.turnAt);
     } else if (doChat) { // the fork first: it changes nothing in the folder, and the original chat stays
-      const f = await d.forkChat(key, { upTo: rec.pos || null, turnAt: rec.turnAt || 0, quiet });
+      const f = await d.forkChat(key, { upTo: rec.pos || null, turnAt: rec.turnAt || 0, ...(quiet ? { quiet } : {}) });
       if (f.error) return { error: f.error };
       out.forkKey = f.key;
     }

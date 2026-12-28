@@ -47,7 +47,7 @@ function createProjHub(d) {
   function view() {
     return store.list().map((p) => {
       const c = rules.counts(p); const byId = new Map(p.tasks.map((t) => [t.id, t.title])); const repo = d.isRepo(p.folder); const l = d.lead(p.leadKey);
-      return { id: p.id, name: p.name, goal: p.goal, folder: p.folder, repo, leadKey: p.leadKey, leadEngine: l ? l.acct.engine : '', where: p.where, memory: p.memory, archived: !!p.archivedAt, createdAt: p.createdAt, counts: c, words: rules.words(c),
+      return { id: p.id, name: p.name, goal: p.goal, folder: p.folder, repo, leadKey: p.leadKey, leadEngine: l ? l.acct.engine : '', leadAccount: l ? l.acct.id : '', where: p.where, worker: p.worker || {}, memory: p.memory, archived: !!p.archivedAt, createdAt: p.createdAt, counts: c, words: rules.words(c),
         tasks: p.tasks.map((t) => { const a = t.accountId ? d.account(t.accountId) : null; return { id: t.id, title: t.title, brief: t.brief, state: t.state, where: t.where, key: t.where === 'cloud' ? '' : t.key, url: t.cloudUrl, accountId: t.accountId, who: a ? d.label(a) : '', engine: a ? a.engine : 'claude', model: t.model, effort: t.effort,
           copy: t.copy ? { branch: t.copy.branch, path: t.copy.path } : null, steps: t.steps, note: t.app && t.state === 'queued' ? '' : t.note, question: t.question, last: t.last || '', outputs: t.outputs, why: t.state === 'queued' ? why.get(t.id) || '' : '', step: t.state === 'working' ? step.get(t.id) || '' : '', asking: asking.has(t.id), unsent: t.say && t.say.typed && !sending.has(t.id) && (t.state === 'queued' || t.state === 'waiting') ? t.say.text : '',
           after: (t.after || []).map((id) => byId.get(id)).filter(Boolean), createdAt: t.createdAt, startedAt: t.startedAt, stateAt: t.stateAt }; }) };
@@ -73,6 +73,7 @@ function createProjHub(d) {
       '- Split the work so that no two workers change the same files. Use "after" when a task needs the result of another. A follow-up in the same area goes to the worker that knows it (project_message_task), not to a new one.',
       '- There is no fixed number of workers at a time: start all the tasks you need at once. The app only holds one back while this PC has too little free memory.',
       `- Where: "pc" when a task needs this PC (the user's browsers, logins, a local database, files that are not on GitHub); "cloud" when the code is on GitHub and nothing here is needed. This project's usual place is ${p.where === 'cloud' ? 'the cloud' : 'this PC'}.${d.onGitHub(p.folder) ? '' : ' It has no GitHub remote, so what a cloud worker commits cannot reach this PC: for a change in the code use "pc", or have the cloud worker send the text in its answer.'} The user can move a task to the other place at any time, with a click on it.`,
+      p.worker && Object.keys(p.worker).length && '- The user chose what workers run with, under the message box, and that holds whatever you name: leave account, model and effort out of project_start_task.',
       '- When a worker stops, look at what it made (its pull request, its files) before you believe it. If something is not right, tell the worker. Then tell the user in a few plain sentences what is finished, what they should look at, and the one thing you need from them, if any.',
       '- Bring only real decisions to the user. Never merge a pull request, publish or send anything unless the user said so in this chat.',
       '- When the user states a rule or a decision that should last ("always target main"), save it with project_remember: every later worker gets it.',
@@ -122,7 +123,7 @@ function createProjHub(d) {
       const n = rules.next(p, { freeMb });
       for (const t of p.tasks) { const w = n.why[t.id] || ''; if (w !== (why.get(t.id) || '')) { if (w) why.set(t.id, w); else why.delete(t.id); push(); } }
       for (const t of n.start) {
-        const account = (t.accountId && d.account(t.accountId)) || d.lead(p.leadKey)?.acct;
+        const own = rules.runsWith(p, t).accountId; const account = (own && d.account(own)) || d.lead(p.leadKey)?.acct;
         const route = d.claudeRoute?.(account);
         if (route && !route.account) { why.set(t.id, 'Waiting for the only enabled Claude account to have usage available.'); push(); continue; }
         if (t.where !== 'cloud') freeMb -= rules.NEED_MB;
@@ -141,7 +142,7 @@ function createProjHub(d) {
   }
   async function launchHere(p, t, g) {
     const lead = d.lead(p.leadKey); if (!lead) return fail(p, t, 'The lead chat of the project is gone, so nothing says how this worker should run. Right-click another Claude chat and choose to lead this project with it.');
-    const picked = (t.accountId && d.account(t.accountId)) || d.roomy(lead.acct);
+    const w = rules.runsWith(p, t); const picked = (w.accountId && d.account(w.accountId)) || d.roomy(lead.acct);
     const route = d.claudeRoute?.(picked);
     const acct = route ? route.account : picked;
     if (!acct) return fail(p, t, 'The only enabled Claude account is waiting for its usage reset.');
@@ -151,9 +152,9 @@ function createProjHub(d) {
       if (!made.error) { patch(p, t, { copy: { path: made.path, branch: made.branch } }); cwd = made.path; } if (!mine(t, g)) return { error: 'It was stopped.' }; if (made.error) return fail(p, t, made.error); // (a copy that came after a stop is kept for when it goes on)
     }
     const same = acct.engine === lead.acct.engine; const now = store.task(p.id, t.id); const home = !!t.teleport; const s = home ? t.say : null;
-    const newChat = { accountId: acct.id, cwd, mode: lead.mode || 'edit', model: t.model || (same ? lead.model || '' : ''), effort: t.effort || (same ? lead.effort || '' : ''), title: t.title, ...(home ? { teleport: t.cloudId } : {}) };
-    step.set(t.id, 'Starting'); const st = d.startRun('new:' + Math.random().toString(36).slice(2, 10), home ? BACK + adds(p, s) : briefFor(p, now, acct.engine === 'claude' ? 'claude' : 'plain', cwd), { newChat, from: { key: p.leadKey, title: p.name }, hop: 0, reportBack: false, message: t.title, task: { pid: p.id, tid: t.id }, stay: !!t.accountId });
-    if (st.error) return fail(p, t, st.error); g.entry = st.entry; g.took = s; patch(p, t, { accountId: acct.id }); d.keyOf(st.entry).then((key) => { if (key) named(st.entry, key); }); return { ok: true };
+    const newChat = { accountId: acct.id, cwd, mode: w.mode || lead.mode || 'edit', model: w.model || (same ? lead.model || '' : ''), effort: w.effort || (same ? lead.effort || '' : ''), title: t.title, ...(home ? { teleport: t.cloudId } : {}) };
+    step.set(t.id, 'Starting'); const st = d.startRun('new:' + Math.random().toString(36).slice(2, 10), home ? BACK + adds(p, s) : briefFor(p, now, acct.engine === 'claude' ? 'claude' : 'plain', cwd), { newChat, from: { key: p.leadKey, title: p.name }, hop: 0, reportBack: false, message: t.title, task: { pid: p.id, tid: t.id }, stay: !!w.accountId });
+    if (st.error) return fail(p, t, st.error); g.entry = st.entry; g.took = s; patch(p, t, { accountId: acct.id, model: w.model, effort: w.effort }); d.keyOf(st.entry).then((key) => { if (key) named(st.entry, key); }); return { ok: true };
   }
   // The worker's chat got its real name (its history file is there): from now on the task has a chat. It may come late, even after
   // that start was stopped and a newer one took its place: then the newer one keeps the task.
@@ -175,7 +176,7 @@ function createProjHub(d) {
       : yes(`Do you trust the project "${name}"?`, 'Claude Code asks this once for each folder and login, because files in a project can run code without asking. It is the folder ' + ((x && x.folder) || '') + '.', 'Yes, I trust it');
   }
   async function launchCloud(p, t, g) {
-    const acct = cloudAccount(p, t); if (!acct) return fail(p, t, 'A cloud worker needs a Claude account with a plan.'); const lead = d.lead(p.leadKey);
+    const acct = cloudAccount(p, { accountId: rules.runsWith(p, t).accountId }); if (!acct) return fail(p, t, 'A cloud worker needs a Claude account with a plan.'); const lead = d.lead(p.leadKey);
     if (!p.cloudOk && (!lead || lead.mode !== 'full')) { // in the cloud nobody is asked before a command: more than an Ask or Edit chat may do here
       if (!await yes(`Let the workers of "${p.name}" run in Claude's cloud?`, "There a worker runs commands without asking you first: on a machine of Claude's, on a copy of the project, not on this PC. You are asked once for this project, because its lead chat may not do that here.", 'Yes, let them')) return mine(t, g) ? fail(p, t, "You said no to workers in Claude's cloud for this project.") : { error: 'It was stopped.' };
       store.update(p.id, { cloudOk: true }); if (!mine(t, g)) return { error: 'It was stopped.' };

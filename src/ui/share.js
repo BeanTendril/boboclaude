@@ -9,24 +9,33 @@
   const row = (...kids) => { const r = el('div', 'rc-row'); r.append(...kids.filter(Boolean)); return r; };
   const field = (tag, label, value) => { const i = el(tag, 'rc-in'); i.setAttribute('aria-label', label); if (value !== undefined) i.value = value; return i; };
   const folders = (label, value, fn) => { const s = field('select', label); for (const f of new Set([...(value ? [value] : []), ...st.folders])) { const o = el('option', '', `${base(f)}  (${f})`); o.value = f; s.append(o); } if (value) s.value = value; s.onchange = () => fn(s.value); return s; };
-  const body = root.querySelector('.rc-body'); let st = null; let msg = ''; let folder = ''; let hours = 24;
+  const body = root.querySelector('.rc-body'); let st = null; let msg = ''; let folder = ''; let hours = 24; let shown = ''; // shown: the guest whose permissions are open
   const TIMES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [168, '1 week'], [720, '30 days'], [0, 'No end']];
   const times = (label, value, fn) => { const s = field('select', label); for (const [h, t] of TIMES) { const o = el('option', '', t); o.value = h; s.append(o); } s.value = value; s.style.flex = '0 0 auto'; s.onchange = () => fn(Number(s.value)); return s; };
   const base = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || p;
 
+  // what this guest may do: everything until you switch it off; it holds from their next click on
+  const rights = (g) => {
+    const on = st.rights.length - g.off.length; const b = btn('ghost-btn', on === st.rights.length ? 'Permissions: all' : `Permissions: ${on} of ${st.rights.length}`, () => { shown = shown === g.id ? '' : g.id; draw(); }); b.setAttribute('aria-expanded', String(shown === g.id)); return b;
+  };
+  const manager = (g) => {
+    if (shown !== g.id) return null; const box = el('div', 'sh-rights'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', `What ${g.name} may do`);
+    for (const [name, text] of st.rights) { const l = el('label', 'sh-right'); const c = el('input'); c.type = 'checkbox'; c.checked = !g.off.includes(name); c.dataset.right = name; c.onchange = async () => { take(await M.shareRight({ id: g.id, name, on: c.checked })); const again = body.querySelector(`[data-right="${name}"]`); if (again) again.focus(); }; l.append(c, el('span', '', text)); box.append(l); }
+    return box;
+  };
   const take = (r) => { if (r && r.error) msg = r.error; else if (r) { st = { ...st, ...r }; msg = ''; } draw(); };
   function draw() {
     if (root.hidden || !st) return;
     const pick = folders('Folder to share', st.folders.includes(folder) ? folder : '', (f) => { folder = f; }); folder = pick.value;
     const link = btn('ghost-btn', 'Copy an invite link', async () => { const r = await M.shareInvite({ cwd: folder, hours }); if (r.error) { take(r); return; } await navigator.clipboard.writeText(r.url); await look(); msg = 'Copied. The link works once, for a day. You still let them in here.'; draw(); }); link.disabled = !folder;
-    const waiting = st.guests.filter((g) => g.pending).map((g) => row(el('span', 'rc-say', `"${g.name}" wants to join ${base(g.cwd)}`), btn('upd-btn', 'Let in', async () => take(await M.shareConfirm(g.id))), btn('ghost-btn', 'No', async () => take(await M.shareRemove(g.id)))));
-    const people = st.guests.filter((g) => !g.pending).map((g) => row(el('span', 'rc-say', g.name), el('span', 'rc-fine', !g.ends ? '' : g.ends > Date.now() ? 'until ' + new Date(g.ends).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'time is over'), folders(`The folder ${g.name} sees`, g.cwd, async (f) => take(await M.shareFolder({ id: g.id, cwd: f }))), times(`How long ${g.name} may come in, from now`, g.hours, async (h) => take(await M.shareAccess({ id: g.id, hours: h }))), btn('ghost-btn', 'Remove', async () => { if (window.confirm(`Remove ${g.name}? They are out at once.`)) take(await M.shareRemove(g.id)); })));
+    const waiting = st.guests.filter((g) => g.pending).flatMap((g) => [row(el('span', 'rc-say', `"${g.name}" wants to join ${base(g.cwd)}`), btn('upd-btn', 'Let in', async () => take(await M.shareConfirm(g.id))), rights(g), btn('ghost-btn', 'No', async () => take(await M.shareRemove(g.id)))), manager(g)]).filter(Boolean);
+    const people = st.guests.filter((g) => !g.pending).flatMap((g) => [row(el('span', 'rc-say', g.name), el('span', 'rc-fine', !g.ends ? '' : g.ends > Date.now() ? 'until ' + new Date(g.ends).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'time is over'), folders(`The folder ${g.name} sees`, g.cwd, async (f) => take(await M.shareFolder({ id: g.id, cwd: f }))), times(`How long ${g.name} may come in, from now`, g.hours, async (h) => take(await M.shareAccess({ id: g.id, hours: h }))), rights(g), btn('ghost-btn', 'Remove', async () => { if (window.confirm(`Remove ${g.name}? They are out at once.`)) take(await M.shareRemove(g.id)); })), manager(g)]).filter(Boolean);
     const url = field('input', 'Invite link'); url.placeholder = 'https://.../m/g/#...'; const name = field('input', 'Your name'); name.placeholder = 'Your name'; name.maxLength = 30; name.style.flex = '0 1 130px';
 
     body.replaceChildren(
       ...(st.ready ? [] : [sec('First, give this PC an address', el('p', 'rc-say', 'Guests come in the same way as your phone. Switch it on under Phone > Set up.'), btn('ghost-btn', 'Open Phone', () => { close(); window.openPhone(); }))]),
       ...(waiting.length ? [sec('Waiting for you', ...waiting)] : []),
-      sec('Invite somebody', el('p', 'rc-fine', 'They see every chat in this folder, old ones too, with its steps, and write in them as if you did from your phone: on the chat\'s account, in its mode. In a chat with Bypass permissions they can run anything on this PC, so invite only people you trust.'), row(pick, times('How long they may come in', hours, (h) => { hours = h; }), link),
+      sec('Invite somebody', el('p', 'rc-fine', 'They see every chat in this folder, old ones too, and can do there what you can: write, answer, change the mode, use the terminal, delete. That lets them run anything on this PC, so invite only people you trust. What one of them may not do you switch off under Permissions.'), row(pick, times('How long they may come in', hours, (h) => { hours = h; }), link),
         st.links ? row(el('span', 'rc-fine', `${st.links} unused link${st.links === 1 ? '' : 's'}`), btn('ghost-btn', 'Cancel them', async () => take(await M.shareNoLinks()))) : null),
       sec('Who can come in', ...(people.length ? people : [el('p', 'rc-fine', 'Nobody yet.')])),
       sec('Join somebody else', row(url, name, btn('ghost-btn', 'Join', async () => { const r = await M.shareJoin({ url: url.value, name: name.value }); take(r); if (!r.error) close(); })),

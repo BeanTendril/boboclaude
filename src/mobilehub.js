@@ -74,6 +74,7 @@ function createMobileHub(d) {
     // for a guest's window (Dec 28, 2026): the hub's own calls about one chat (which ones: server/mobile/guests.js), what a window hears when it opens one, a fork and a deletion without this PC's window
     hub: (name, key, ...args) => (find(key) ? d.handlers[name](null, key, ...args) : null), opened: (key) => { if (find(key)) d.opened(key); }, saveFile: (name, bytes) => d.handlers['save-attachment'](null, name, bytes),
     fork: (key) => d.forkChat(key, { quiet: true }), remove: (key) => d.dropChat(find(key)), withReview: (send) => d.review().wrapSend(send),
+    projects: () => d.projects(), project: (name, ...args) => d.handlers['project-' + name](null, ...args),
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
     lock: () => d.lock(), // the one Claude account that may run now, or ''

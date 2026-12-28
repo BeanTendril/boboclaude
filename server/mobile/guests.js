@@ -74,10 +74,19 @@ function createGuestDoor({ client, publicHost, log }) {
     }
     return { n: evN, list };
   }
-  const ROW = ['key', 'engine', 'title', 'updated', 'running', 'active', 'waiting', 'asking', 'askKind', 'limited', 'agents'];
+  const ROW = ['key', 'engine', 'title', 'updated', 'running', 'active', 'waiting', 'asking', 'askKind', 'limited', 'agents', 'project', 'worker', 'parent'];
   const LIVE = ['user', 'userAt', 'text', 'thinking', 'phase', 'prep', 'setup', 'engine', 'startedAt', 'step', 'running', 'sub', 'steps', 'subSteps', 'said'];
   const mine = (g, key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c || !client.guests.within(c.cwd, g.cwd)) throw gone('That chat is not shared with you.'); return c; };
   const words = (t, max = TEXT_MAX) => { if (typeof t !== 'string' || !t.trim()) throw bad('There is nothing to send.'); if (t.length > max) throw new CallError('too-big', 'That is too long.'); return t.trim(); };
+  // the projects led by a chat of the shared folder (one that has no lead yet: in the folder), without where things are on this PC
+  const near = (g, dir) => path.join(path.basename(g.cwd), path.relative(g.cwd, dir));
+  const projectsOf = (g) => {
+    const names = shown(); const open = (key) => { const c = key && client.chat(key); return !!c && client.guests.within(c.cwd, g.cwd); };
+    return client.projects().filter((p) => client.guests.within(p.folder, g.cwd) && (!p.leadKey || open(p.leadKey))).map((p) => ({ ...p, folder: near(g, p.folder), tasks: p.tasks.map((t) => {
+      const r = t.asking && t.key && !g.off.includes('answer') ? client.run(t.key) : null;
+      return { ...t, who: (names.find((a) => a.id === t.accountId) || { label: '' }).label, key: open(t.key) ? t.key : '', copy: t.copy ? { branch: t.copy.branch } : null, ...(r && r.live.ask ? { ask: r.live.ask } : {}) };
+    }) }));
+  };
   const need = (g, right) => { if (g.off.includes(right)) throw new CallError('not-allowed', 'The host has switched that off for you.'); };
   // files come in parts, for a proxy may take only small requests: guest id -> Map(the app's name for it -> { name, parts, size, path, at })
   const files = new Map(); const filesOf = (g) => { if (!files.has(g.id)) files.set(g.id, new Map()); const l = files.get(g.id); for (const [k, f] of l) if (Date.now() - f.at > 10 * 60e3) l.delete(k); return l; };
@@ -110,7 +119,7 @@ function createGuestDoor({ client, publicHost, log }) {
         if (!known) client.opened(a.key); ev = news(g, a.key, known && Number.isInteger(a.ev) ? a.ev : 0); if (!known) ev.list = ev.list.filter((e) => e.ch !== 'term'); // a terminal is read whole when its panel opens
         Object.assign(out, { prefs: only(c, ['accountId', 'model', 'effort', 'mode']), live, queue: client.waiting(a.key).filter((q) => !(r && (r.live.said || []).some((x) => x.id === q.id))), todoRev: sha(JSON.stringify(client.guestTodo(a.key))) });
       }
-      const rev = sha(JSON.stringify([out, a.key || ''])); const accRev = sha(JSON.stringify(accounts)); return { rev, open, ev, accRev, ...(a.accRev === accRev ? {} : { accounts }), ...(a.rev === rev ? {} : out) };
+      const rev = sha(JSON.stringify([out, a.key || ''])); const accRev = sha(JSON.stringify(accounts)); const projects = projectsOf(g); const projRev = sha(JSON.stringify(projects)); return { projRev, ...(a.projRev === projRev ? {} : { projects }), rev, open, ev, accRev, ...(a.accRev === accRev ? {} : { accounts }), ...(a.rev === rev ? {} : out) };
     },
     // the messages before the ones the app has; low: where its first one stands
     async older(g, a) {
@@ -120,7 +129,7 @@ function createGuestDoor({ client, publicHost, log }) {
     },
     start(g, a) {
       need(g, 'write'); const text = textOf(a); const base = fresh(g); const p = { ...base, ...allowed(g, picks(a.pick), base.mode) };
-      const key = p.accountId && client.newChat({ ...p, cwd: g.cwd }, text);
+      const lead = a.project ? projectsOf(g).find((x) => x.id === a.project && !x.leadKey) : null; const key = p.accountId && client.newChat({ ...p, cwd: g.cwd }, text); if (key && lead) client.project('lead', lead.id, key);
       return key ? { ...relay(g, key, text, a.files), key } : { error: 'The chat could not be made on the PC.' };
     },
     set(g, a) {
@@ -147,6 +156,18 @@ function createGuestDoor({ client, publicHost, log }) {
     async organise(g, a) {
       mine(g, a.key); need(g, 'organise'); const p = {}; if (typeof a.title === 'string' && a.title.trim()) p.title = a.title.trim().slice(0, 200); if (typeof a.archived === 'boolean') p.archived = a.archived;
       return await client.organise(a.key, p) === false ? { error: 'That did not work on the PC.' } : {};
+    },
+    // a project of the shared folder: its tasks, its settings, a new one
+    async project(g, a) {
+      need(g, 'write'); const x = Array.isArray(a.args) ? a.args : []; const o = x[0] && typeof x[0] === 'object' ? x[0] : {}; const done = async (...l) => { const r = await client.project(...l); return { r: r === undefined ? null : r }; };
+      if (a.op === 'create') {
+        const folder = path.resolve(path.dirname(g.cwd), String(o.folder || '') || g.cwd); if (!client.guests.within(folder, g.cwd)) throw bad('Only the shared folder can be the folder of a project here.'); if (o.leadKey) mine(g, o.leadKey);
+        return done('create', { name: o.name, goal: o.goal, where: o.where, folder, leadKey: o.leadKey || '' });
+      }
+      const p = projectsOf(g).find((y) => y.id === a.id); if (!p) throw gone('That project is not shared with you.');
+      if (a.op === 'task') return done('task', p.id, String(x[0]), String(x[1]), x[2]); if (a.op === 'remember' || a.op === 'forget') return done(a.op, p.id, x[0]); if (a.op === 'remove') return done('remove', p.id); if (a.op !== 'update') throw bad('No such change.');
+      const w = o.worker && typeof o.worker === 'object' ? o.worker : null; if (w) { const was = p.worker || {}; if (['accountId', 'model', 'effort'].some((k) => (w[k] || '') !== (was[k] || ''))) { need(g, 'pick'); if (w.accountId) picks({ accountId: w.accountId }); } if ((w.mode || '') !== (was.mode || '') && w.mode !== 'ask') need(g, 'mode'); }
+      return done('update', p.id, only(o, ['name', 'goal', 'where', 'worker', 'archived'])); // never cloudOk: that yes is the host's
     },
     async fork(g, a) { mine(g, a.key); need(g, 'organise'); const r = await client.fork(a.key); return r.error ? { error: r.error } : { key: r.key }; },
     async delete(g, a) { mine(g, a.key); need(g, 'delete'); const error = await client.remove(a.key); plain.delete(a.key); views.delete(a.key); return error ? { error } : {}; },
