@@ -82,7 +82,10 @@ const desktopHost = {
   isLooking: () => !!(win && win.isFocused()),
   isShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), // on the screen at all (Dec 22, 2026): nothing is counted for a window nobody can see
   signIn: (a) => engine.openSignIn(root(), a), // a console window where you sign in; your password never passes through the app
-  restart: () => { if (gateway) app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])] }); else app.relaunch(); app.exit(0); }, // as it is now: with its window or without
+  restart: () => { // the portable .exe unpacks to a temp folder that goes away: start the .exe itself again (Dec 28, 2026)
+    const o = process.env.PORTABLE_EXECUTABLE_FILE ? { execPath: process.env.PORTABLE_EXECUTABLE_FILE } : {};
+    if (gateway) o.args = [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])];
+    app.relaunch(o); app.exit(0); }, // as it is now: with its window or without
   // Keep the PC awake while a run or helper agent works (Dec 18, 2026): the hub tells; the server's host has no such method.
   keepAwake(on) {
     if (on && powerBlock == null) powerBlock = powerSaveBlocker.start('prevent-app-suspension');
