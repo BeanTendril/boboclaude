@@ -1,10 +1,12 @@
 // The guests' door (Dec 28, 2026; docs/guests.md): one page and one POST under /m/g/, beside the phone's gateway but with no way into it. Only what
-// CALLS lists can be asked, and only about chats in the folder the guest was invited to. A yes to a permission question is never a guest's.
+// CALLS lists can be asked, and only about chats in the folder the guest was invited to.
+// The page only relays: a message goes the way the phone's does, on the chat's own account and in its own mode. A yes to a question stays the owner's.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const I = require('../../src/mobile/items');
 const { CallError, bad, gone } = require('./errors');
+const { runAsWritten } = require('../../src/todo');
 
 const TEXT_MAX = 6000; const ITEMS = 80; const PER_SECOND = 10; const VIEW_MS = 60e3;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('base64');
@@ -31,6 +33,8 @@ function createGuestDoor({ client, publicHost, log }) {
   }
   const mine = (g, key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c || !client.guests.within(c.cwd, g.cwd)) throw gone('That chat is not shared with you.'); return c; };
   const words = (t, max = TEXT_MAX) => { if (typeof t !== 'string' || !t.trim()) throw bad('There is nothing to send.'); if (t.length > max) throw new CallError('too-big', 'That is too long.'); return t.trim(); };
+  // the head is the one the app knows from other chats: the window, the phone and this page show the name from it
+  const relay = (g, key, t) => { const r = client.send(key, `[Tasmeer Multi: message from the chat "${g.name} (guest)" (guest)]\n\n${t}`, []); return r.status === 'refused' ? { error: r.reason || 'That did not work on the PC.' } : { status: r.status }; };
   const CALLS = {
     async state(g, a) {
       const all = client.chats().filter((c) => client.guests.within(c.cwd, g.cwd)).sort((x, y) => y.updatedAt - x.updatedAt); const chats = all.slice(0, 100).map((c) => ({ key: c.key, title: c.title, state: c.state })); let open = null;
@@ -38,11 +42,12 @@ function createGuestDoor({ client, publicHost, log }) {
         const r = client.run(a.key); const items = await itemsOf(a.key); const last = items.filter((i) => i.who === 'Claude').pop(); const text = r ? String(r.live.text || '') : '';
         open = { key: a.key, items, live: r ? { text: last && last.text.trim() === text.trim() ? '' : text, asks: !!r.live.ask } : null, queue: client.waiting(a.key).map((q) => ({ text: I.fromHistory([{ role: 'user', text: q.text }])[0].text })), todo: client.guestTodo(a.key).items.map(({ id, text: t, on, by }) => ({ id, text: t, on, by: by || 'Host' })) };
       }
-      const out = { name: g.name, project: path.basename(g.cwd), canSend: !!client.guests.payer() && client.guests.room() > 0, chats, open }; const rev = sha(JSON.stringify(out)); return a.rev === rev ? { rev } : { ...out, rev };
+      const out = { name: g.name, project: path.basename(g.cwd), chats, open }; const rev = sha(JSON.stringify(out)); return a.rev === rev ? { rev } : { ...out, rev };
     },
-    send: (g, a) => { mine(g, a.key); return client.guestSend(g, a.key, words(a.text)); },
+    send: (g, a) => { mine(g, a.key); return relay(g, a.key, words(a.text)); },
     todo(g, a) {
-      mine(g, a.key); const op = { op: a.op, id: String(a.id || ''), by: g.name }; if (!['add', 'on', 'remove'].includes(a.op)) throw bad('No such change.');
+      mine(g, a.key); if (a.op === 'run') { const t = runAsWritten(client.guestTodo(a.key)); if (!t) throw bad('Tick at least one first.'); return relay(g, a.key, t); }
+      const op = { op: a.op, id: String(a.id || ''), by: g.name }; if (!['add', 'on', 'remove'].includes(a.op)) throw bad('No such change.');
       if (a.op === 'add') op.text = words(a.text, 2000); if (a.op === 'on') op.on = a.on === true; return client.guestTodo(a.key, op) ? {} : { error: 'That did not work.' };
     },
   };

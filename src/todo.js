@@ -37,4 +37,6 @@ function runMessage(list) {
     'To make something stand out for the person (a question, a problem, the summary), put it in a quote that starts with [!ATTENTION]: the app paints it orange. Use it only for what they must notice.',
     ...todo.map((x, i) => `## ${i + 1}. ${x.text.trim().split('\n')[0]}\n${x.prompt.trim()}`)].join('\n\n');
 }
-module.exports = { clean, merge, change, promptAsk, runMessage, MAX_ITEMS };
+// a guest runs the ticked ones as they are written: one without a prompt is its own prompt
+const runAsWritten = (list) => { const l = clean(list); return runMessage({ ...l, items: l.items.map((x) => ({ ...x, prompt: x.prompt.trim() ? x.prompt : x.text })) }); };
+module.exports = { clean, merge, change, runAsWritten, promptAsk, runMessage, MAX_ITEMS };

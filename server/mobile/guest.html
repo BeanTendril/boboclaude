@@ -20,7 +20,7 @@ aside h2 { margin: 4px 0 8px; font-size: 15px; } aside form { padding: 8px 0; bo
 <div id="door"><p id="say">Connecting...</p><form id="join" hidden><input type="text" id="name" maxlength="30" placeholder="Your name" aria-label="Your name" autocomplete="name"><button>Join</button></form></div>
 <nav id="chats" aria-label="Chats" hidden></nav>
 <main hidden><div id="log" role="log"></div><div id="note" role="status"></div><form id="send"><textarea id="text" rows="2" maxlength="6000" placeholder="Write to Claude on the host's PC" aria-label="Message"></textarea><button>Send</button></form></main>
-<aside hidden><h2>To-do</h2><ul id="todo"></ul><form id="add"><input type="text" id="what" maxlength="2000" placeholder="What do you want?" aria-label="New to-do"><button>Add</button></form></aside>
+<aside hidden><h2>To-do</h2><ul id="todo"></ul><form id="add"><input type="text" id="what" maxlength="2000" placeholder="What do you want?" aria-label="New to-do"><button>Add</button></form><button id="run" type="button">Run the ticked ones</button></aside>
 <script>
 const $ = (s) => document.querySelector(s); const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 let token = location.hash.slice(1); if (token) history.replaceState(null, '', location.pathname); // the link must not stay in the history
@@ -33,7 +33,7 @@ function draw(s) {
   $('#door').hidden = true; for (const x of ['#chats', 'main', 'aside']) $(x).hidden = false; $('#title').textContent = s.project; $('#me').textContent = s.name;
   $('#chats').replaceChildren(...s.chats.map((c) => { const b = el('button', c.state === 'working' || c.state === 'waiting' ? 'busy' : '', c.title); b.type = 'button'; b.setAttribute('aria-current', String(c.key === key)); b.onclick = () => { key = c.key; rev = ''; look(); }; return b; }));
   const o = s.open; const log = $('#log'); const end = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-  $('#send button').disabled = $('#text').disabled = !o || !s.canSend; $('#text').placeholder = s.canSend ? "Write to Claude on the host's PC" : 'The host has not set up an account for guests, or this month\'s limit is used up.';
+  $('#send button').disabled = $('#text').disabled = $('#run').disabled = !o;
   if (!o) { log.replaceChildren(el('p', 'm step', s.chats.length ? 'Choose a chat.' : 'No chats in this project yet.')); $('#todo').replaceChildren(); return; }
   const row = (who, text) => { const d = el('div', 'm' + (!who ? ' step' : who === 'Claude' ? '' : ' me')); if (who) d.append(el('b', '', who)); d.append(text); return d; };
   log.replaceChildren(...o.items.map((i) => row(i.who, i.text)), ...(o.live ? [row('Claude', o.live.asks ? 'Waiting for the host to answer a question.' : o.live.text || 'Working...')] : []), ...o.queue.map((q) => row('Waiting to be sent', q.text)));
@@ -51,6 +51,7 @@ async function look() {
 $('#join').onsubmit = async (e) => { e.preventDefault(); const r = await call('join', { token, name: $('#name').value }); if (r.error) $('#say').textContent = r.error; else { token = ''; look(); } };
 $('#send').onsubmit = async (e) => { e.preventDefault(); const t = $('#text'); if (!t.value.trim() || $('#send button').disabled) return; if (await act('send', { text: t.value })) t.value = ''; };
 $('#text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#send').requestSubmit(); } };
+$('#run').onclick = async () => { $('#run').disabled = true; await act('todo', { op: 'run' }); };
 $('#add').onsubmit = async (e) => { e.preventDefault(); const t = $('#what'); if (t.value.trim() && await act('todo', { op: 'add', text: t.value })) t.value = ''; };
 look();
 </script></body></html>
