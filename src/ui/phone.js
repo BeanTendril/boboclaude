@@ -38,7 +38,12 @@
       return r;
     });
 
+    const get = btn('ghost-btn', 'Download the phone app', () => M().openExternal('https://github.com/BeanTendril/boboclaude/releases/latest'));
+    const copy = btn('ghost-btn', 'Copy setup prompt', async () => { await navigator.clipboard.writeText(await M().phonePrompt()); msg = 'Copied. Paste it into your AI chat and it will walk you through the setup.'; draw(); });
+    const help = el('div', 'rc-row'); help.append(get, copy);
+
     body.replaceChildren(
+      help,
       sec('1. Give this PC an address', el('p', 'rc-say', 'The phone only talks over HTTPS. The easiest way is Tailscale: free, nothing to open on your router.'),
         steps('Install Tailscale on this PC and on the phone, and sign in to the same account on both.',
           'In the Tailscale admin page (login.tailscale.com, DNS) switch on MagicDNS and HTTPS certificates.',
@@ -46,7 +51,7 @@
           'It prints an address that ends in .ts.net. That is the address for step 2.'),
         el('p', 'rc-fine', `With your own domain instead, point an HTTPS reverse proxy at 127.0.0.1:${st.port} (docs/android-host.md).`)),
       sec('2. Switch it on', el('p', 'rc-state', state), row, st.enabled !== st.running || msg.startsWith('Saved') ? restart : null),
-      sec('3. Pair the phone', steps('Install the Bobo Claude app (the .apk from the project\'s Releases page) and open it.',
+      sec('3. Pair the phone', steps('Install the phone app ("Download the phone app" above) and open it.',
         'Type the address from step 2 and the code from here, then tap Connect.',
         'Compare the six digits on the two screens and press Same.'),
         st.running ? make : el('p', 'rc-fine', 'The code appears here once step 2 is running.'), st.running ? shown : null, ...waiting),

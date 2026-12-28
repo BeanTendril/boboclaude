@@ -30,6 +30,7 @@ function create(dataDir, running) {
       return status();
     },
     code: () => auth().newPairing(),
+    prompt: () => fs.readFileSync(path.join(__dirname, 'setup-prompt.md'), 'utf8'), // for the person's own AI
     confirm(id) { auth().confirm(String(id)); return status(); },
     remove(id) { auth().remove(String(id)); return status(); },
   };

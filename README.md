@@ -15,6 +15,8 @@ This is a changed copy of [Tasmeer Multi](https://github.com/TasmeerJamali/tasme
 1. **Windows:** download the `.exe` and run it. It needs Claude Code installed; you sign in with your own account. Windows may warn that the file is not signed.
 2. **Phone:** install the `.apk` on Android. In the Windows app open **Settings > Connect phone...** and follow the three steps there.
 
+Stuck, or want to be walked through it? Paste [the setup prompt](src/setup-prompt.md) into your own AI chat (in the app: **Connect phone > Copy setup prompt**).
+
 No keys or accounts come with it: everything stays yours, on your computer. The released `.apk` has no phone notifications. For those, make your own free Firebase project, build the app with its `google-services.json` in `android/app/`, and put its service key at `%APPDATA%\Tasmeer Multi\fcm-key.json`.
 
 ## What's new

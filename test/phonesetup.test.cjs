@@ -22,6 +22,7 @@ test('switch on, pair, confirm by the six digits, remove', () => {
     const s = p.save({ enabled: true, address: 'pc.example.com' });
     assert.deepEqual([s.enabled, s.address, s.port, s.running], [true, 'pc.example.com', 7999, false]);
 
+    assert.match(p.prompt(), /tailscale serve/);
     const { code } = p.code();
     assert.match(code, /^.{4}-.{4}$/);
     createAuth({ dataDir: dir }).pair(code, 'Test phone', 'c'.repeat(24)); // the phone's side
