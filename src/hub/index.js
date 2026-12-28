@@ -190,7 +190,7 @@ function pushOrg() { send('org', { meta: prefs.meta, folders: prefs.folders, pin
   compactList: !!prefs.compactList, folderNames: prefs.folderNames === true, keepAwake: prefs.keepAwake !== false, canKeepAwake: canKeepAwake(), // the settings switch: only where the PC is this app's own (Dec 18, 2026)
   // auto-switch (Dec 7, 2026): for the account switcher's panel: on or off, each account's rule, the sliders' range
   autoSwitch: { on: prefs.autoSwitch !== false, rules: prefs.autoSwitchRules || {}, range: autoswitch.RANGE, defaults: autoswitch.ruleOf({}, '') } }); }
-let wasActive = new Set(); let lastPushed = '';
+let wasActive = new Set(); let lastPushed = ''; let lastRows = [];
 function markRead(key) { if (prefs.unread && prefs.unread[key]) { delete prefs.unread[key]; savePrefs(); pushSessions(); } }
 // Chats started before the list knew about sub-chats: asked of their file once, and remembered.
 function parentOf(s) {
@@ -216,7 +216,7 @@ function pushSessions() {
     const limited = !!(prefs.limited && prefs.limited[s.key]) && !runs.has(s.key); const cont = limited ? sched.contView(s.key) : null; const wtree = wt.info(s.cwd); // "Continue at reset": cont (Dec 18, 2026)
     return { key: s.key, engine: s.engine, title: s.title, cwd: s.cwd, updated: s.updated, running: runs.has(s.key), active, ...(!active && P.helpersOf(s.key) > 0 ? { waiting: true } : {}), asking, askKind, limited, ...(cont ? { cont } : {}), ...(wtree ? { wt: wtree } : {}), done: !!prefs.unread[s.key], archivedFile: !!s.archivedFile, archived: !!s.archived, starred: !!s.starred, record: !!s.record, agents: P.agentsOf(s.key), ...(parentOf(s) ? { parent: parentOf(s) } : {}), ...(projHub ? projHub.facts(s.key) : {}), ...(s.engines ? { engines: s.engines } : {}) };
   });
-  wasActive = nowActive;
+  wasActive = nowActive; lastRows = out;
   if (changed) savePrefs();
   const sig = JSON.stringify(out.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.asking, s.askKind, s.limited, s.cont && [s.cont.on, s.cont.at], s.wt && [s.wt.branch, s.wt.gone, s.wt.note], s.done, s.updated, s.agents, s.archived, s.starred, s.project, s.worker, s.parent]));
   if (sig !== lastPushed) { lastPushed = sig; send('sessions', out); }
@@ -3199,7 +3199,7 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ guests: () => guests, guestTodo, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ guests: () => guests, guestTodo, rows: () => lastRows, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 let guests = null; // src/guests.js
@@ -3209,6 +3209,7 @@ function createAppHub({ root: dir, host: h, opts = {} }) {
   guests = guestLib.create({ dataDir: dir, changed: () => send('share', {}) });
   return {
     handlers, guests, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
+    has: (key) => sessions.some((s) => s.key === key), // is that chat still in the list
     recentFolders: () => [...new Set(sessions.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.cwd).filter(Boolean))], // the folders the chats ran in, newest first
     windowBounds: { get: () => prefs.bounds, set: (b) => { prefs.bounds = b; savePrefs(); } }, // the desktop window's size and place
   };

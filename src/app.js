@@ -656,7 +656,7 @@ function renderRelay(p) { // a message this chat sent another chat, or a chat it
 }
 // ---------- files a run showed you, questions it asked, plans it proposed (from the chat file) ----------
 const IMG = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
-const fileUrl = (p) => 'file:///' + String(p).replace(/\\/g, '/').split('/').map((s, i) => (i === 0 && /^[A-Za-z]:$/.test(s) ? s : encodeURIComponent(s))).join('/');
+const fileUrl = (p) => (window.tmRemote && window.tmRemote.on ? 'data:,' : 'file:///' + String(p).replace(/\\/g, '/').split('/').map((s, i) => (i === 0 && /^[A-Za-z]:$/.test(s) ? s : encodeURIComponent(s))).join('/')); // a path another PC sent is never opened here (Dec 28, 2026)
 // Files you attached (Nov 25, 2026): the app sends their paths after your words ("Attached file(s) (open
 // from these paths):" and a "- path" line each), so Claude, Codex or Gemini can open them. In the chat they
 // show as the files themselves, as the Claude app shows them: pictures whole above your words, other files
@@ -1446,8 +1446,10 @@ function renderPicker() {
     }
     sel.append(g);
   }
-  if (prefs) sel.value = prefs.accountId;
-  const acct = acctById(sel.value);
+  let acct;
+  if (window.tmRemote && window.tmRemote.on) { // the Remote tab (Dec 28, 2026): the host's account answers, and which one it is stays there
+    acct = { id: 'host', engine: 'claude', label: 'Host', signedIn: true, models: { default: '', options: [] } }; const o = el('option', null, 'Host'); o.value = o.dataset.short = 'Host'; o.dataset.swatch = T.hueOf(acct); sel.textContent = ''; sel.append(o);
+  } else { if (prefs) sel.value = prefs.accountId; acct = acctById(sel.value); }
   if (!pickTok) { pickTok = T.make(acct, 16); $('#acct-seat').append(pickTok); } else T.update(pickTok, acct); // 16 px, in the who-answers pill (Dec 21, 2026: the clean layout)
   if (prefs) $('#mode').value = prefs.mode || 'full';
   renderModels(acct); renderEfforts(acct); applyChrome(); renderUsageLine(acct); renderCrumbMark();

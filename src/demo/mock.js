@@ -583,6 +583,7 @@
     delete lives[key]; s.running = false; emit('live', { key, live: null }); emit('sessions', sessions);
     return 'sent';
   }
+  const demoRemote = new URLSearchParams(location.search).has('remote'); // &remote: with the Local and Remote tabs
   window.multi = {
     // the to-do panel (Dec 28, 2026)
     todoGet: async () => ({ mode: 'one', items: [{ id: '1', text: 'Make the login button bigger', prompt: 'In the sign-in screen, make the button 48 px high and check it on a phone width.', on: true }, { id: '2', text: 'Write the release note', prompt: '', on: true }, { id: '3', text: 'Old idea, not now', prompt: '', on: false }] }),
@@ -590,7 +591,7 @@
     // Settings > Connect phone (Dec 28, 2026)
     phoneStatus: async () => ({ enabled: true, running: true, address: 'my-pc.tail1234.ts.net', port: 7879, devices: [{ id: '1', name: 'Old phone', lastSeen: Date.now() }], pending: [{ id: '2', name: 'New phone', check: '481 920' }] }),
     phoneSave: async () => window.multi.phoneStatus(), phoneCode: async () => ({ code: 'ABCD-EFGH' }), phoneConfirm: async () => window.multi.phoneStatus(), phoneRemove: async () => window.multi.phoneStatus(), phonePrompt: async () => 'Help me set up Bobo Claude.', phoneRename: async () => window.multi.phoneStatus(), phoneInstall: async () => ({ ok: true }),
-    onShare() {}, shareStatus: async () => ({ ready: true, links: 1, joined: ['https://pat.example.com/m/g/'], folders: ['C:\\work\\shop', 'C:\\work\\site'], guests: [{ id: 'a', name: 'Pat', cwd: 'C:\\work\\shop', pending: true }, { id: 'b', name: 'Sam', cwd: 'C:\\work\\site', lastSeen: Date.now() - 6e5 }] }), phoneUsb: async () => ({ adb: true, own: false, latest: '1.4.0', devices: [{ serial: 'R5C', state: 'device', model: 'SM G998B', version: '1.3.0', old: true }, { serial: 'X1', state: 'unauthorized', model: '', version: '' }] }),
+    onShare() {}, onRemote: on('remote'), shareGo: async (id) => emit('remote', { on: id, state: id ? 'ok' : '', list: [{ id: 'p', name: 'shop', host: 'pat.example.com' }] }), shareStatus: async () => ({ ready: true, links: 1, remote: { on: '', state: '', list: demoRemote ? [{ id: 'p', name: 'shop', host: 'pat.example.com' }] : [] }, folders: ['C:\\work\\shop', 'C:\\work\\site'], guests: [{ id: 'a', name: 'Pat', cwd: 'C:\\work\\shop', pending: true }, { id: 'b', name: 'Sam', cwd: 'C:\\work\\site', lastSeen: Date.now() - 6e5, hours: 24, ends: Date.now() + 8e7 }] }), phoneUsb: async () => ({ adb: true, own: false, latest: '1.4.0', devices: [{ serial: 'R5C', state: 'device', model: 'SM G998B', version: '1.3.0', old: true }, { serial: 'X1', state: 'unauthorized', model: '', version: '' }] }),
     onSelectMode: on('select-mode'), // several chats at once (Dec 20, 2026)
     onAccounts: on('accounts'), onSessions: on('sessions'), onView: on('view'), onAppend: on('append'), onPrepend: on('prepend'),
     onLive: on('live'), onPrefs: on('chat-prefs'), onAsk: on('ask'), onSelect: on('select'), onCollapsed: on('collapsed'),

@@ -2,13 +2,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const guestLib = require('../src/guests');
 const { makePc, until } = require('./helpers/mobile-rig.cjs');
 const ORIGIN = 'https://tasmeer.example.com';
 async function pc(f) { const p = makePc(); try { await f(p); } finally { await p.stop(); } }
 const api = (p, m, a, cookie, headers = {}) => p.request('POST', '/m/g/api', { host: 'tasmeer.example.com', headers: { origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: JSON.stringify({ m, a }) });
-async function join(p, cwd, name = 'Pat') {
-  const { token } = await p.host.do('guests', 'invite', cwd); const r = await api(p, 'join', { token, name }); assert.equal(r.status, 200, r.raw);
+async function join(p, cwd, name = 'Pat', hours = 0) {
+  const { token } = await p.host.do('guests', 'invite', cwd, hours); const r = await api(p, 'join', { token, name }); assert.equal(r.status, 200, r.raw);
   const cookie = String(r.headers['set-cookie']).split(';')[0]; const [w] = (await p.host.do('guests', 'status')).guests; return { token, cookie, id: w.id };
 }
 
@@ -70,4 +72,48 @@ test('the to-do list is one list for both, and a guest can run the ticked ones',
   await until(() => p.userTexts(c).length === 2, 15000, 'the list'); const text = p.userTexts(c)[1]; assert.ok(text.startsWith(PRE + 'To-do list (1)')); assert.match(text, /## 1\. yours\nyours$/);
   await api(p, 'todo', { key: c.key, op: 'remove', id: l.items[1].id }, g.cookie);
   assert.deepEqual((await p.host.call('todo-get', c.key)).items.map((x) => x.on), [false]);
+}));
+
+test('access lasts as long as the host chose, from the moment of Let in; it can be changed, and no end means no end', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-guests-')); let t = 1e12; const H = 3600e3;
+  try {
+    const g = guestLib.create({ dataDir: dir, now: () => t }); const cwd = path.join(dir, 'shop');
+    assert.match(g.invite(cwd, 5).error, /how long/i, 'only the times offered');
+    const a = g.join(g.invite(cwd, 1).token, 'Pat'); t += 2 * H; g.confirm(a.id);
+    assert.equal(g.who(a.id, a.key).name, 'Pat', 'waiting did not use it up'); assert.equal(g.status().guests[0].ends, t + H);
+    t += H; assert.equal(g.who(a.id, a.key), null, 'over'); assert.equal(g.status().guests.length, 1, 'still listed, to be let in again');
+    g.access(a.id, 24); assert.equal(g.who(a.id, a.key).name, 'Pat'); g.access(a.id, 0); t += 5000 * 24 * H; assert.equal(g.who(a.id, a.key).name, 'Pat', 'no end');
+    assert.ok(g.access(a.id, 7).error); assert.equal(g.status().guests[0].ends, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the app gets the shared chats as its own window draws them: rows, steps, only what is new, and nothing about accounts', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', ['hi', { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'echo one' } }]]]); const other = p.chat('other', [['private', 'things']]); await p.start();
+  const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
+  const ask = async (a) => (await api(p, 'app', a, g.cookie)).json; const a = await ask({ key: c.key });
+  assert.deepEqual(a.rows.map((r) => [r.key, r.title]), [[c.key, 'hello']]); assert.equal(a.project, 'shop'); assert.equal(a.rows[0].cwd, 'shop');
+  assert.ok(a.open.items.some((i) => i.role === 'assistant' && i.text === 'hi') && a.open.items.length === 3, 'the step too');
+  assert.ok(!/Claude two|main-claude|c-two/.test(JSON.stringify(a)));
+  const b = await ask({ key: c.key, gen: a.open.gen, hi: a.open.hi, rev: a.rev }); assert.deepEqual([b.rows, b.open.items], [undefined, []], 'nothing new, nothing sent');
+  assert.equal((await ask({ key: other.key })).open, null);
+  await api(p, 'send', { key: c.key, text: 'more' }, g.cookie); let n; await until(async () => { n = await ask({ key: c.key, gen: a.open.gen, hi: a.open.hi }); return n.open && n.open.items.some((i) => i.role === 'assistant') || new Promise((r) => setTimeout(r, 200)); }, 15000, 'the answer');
+  assert.equal(n.open.gen, a.open.gen); assert.equal(n.open.items[0].text, PRE + 'more');
+  await new Promise((r) => setTimeout(r, 1100)); // the calls above used up this second's share
+  for (const m of ['set-prefs', 'answer', 'organise']) assert.equal((await api(p, m, { key: c.key, mode: 'full' }, g.cookie)).status, 404);
+  assert.equal((await api(p, 'stop', { key: other.key }, g.cookie)).status, 404);
+}));
+
+test('a guest starts a chat in the shared folder with what the newest chat there runs with', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
+  await p.host.call('set-prefs', c.key, { accountId: 'c-two', mode: 'ask' });
+  const r = (await api(p, 'start', { text: 'a new thing' }, g.cookie)).json; assert.match(r.key, /^mixed:/);
+  await until(() => p.starts().length === 1, 15000, 'the start'); const { argv, cwd } = p.starts()[0]; assert.equal(argv[argv.indexOf('--permission-mode') + 1], 'default'); if (cwd) assert.equal(path.resolve(cwd), path.resolve(c.cwd));
+  const rows = (await api(p, 'app', {}, g.cookie)).json.rows; assert.equal(rows.find((x) => x.key === r.key).title, 'a new thing');
+}));
+
+test('a guest\'s window saves the to-do list whole: the host\'s newer line stays, and whose line it is cannot be made up', () => pc(async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
+  await p.host.call('todo-save', c.key, { mode: 'one', items: [{ id: 'a', text: 'mine', prompt: 'do mine', on: true }, { id: 'h', text: 'new here', prompt: '', on: true }] }, []);
+  await api(p, 'todo', { key: c.key, op: 'save', seen: ['a'], list: { mode: 'one', items: [{ id: 'a', text: 'mine', prompt: 'do it well', on: true, by: 'Eve' }, { id: 'z', text: 'theirs', prompt: '', on: false }] } }, g.cookie);
+  const { items } = await p.host.call('todo-get', c.key); assert.deepEqual(items.map((x) => [x.id, x.prompt, x.by || '']), [['a', 'do it well', ''], ['z', '', 'Pat'], ['h', '', '']]);
 }));

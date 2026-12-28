@@ -74,8 +74,8 @@ contextBridge.exposeInMainWorld('multi', {
   onProjects: on('projects'),
   onProjectShow: on('project-show'),
   phoneStatus: () => ipcRenderer.invoke('phone-status'), phoneSave: (o) => ipcRenderer.invoke('phone-save', o), phoneCode: () => ipcRenderer.invoke('phone-code'), phonePrompt: () => ipcRenderer.invoke('phone-prompt'), phoneUsb: () => ipcRenderer.invoke('phone-usb'), phoneInstall: (s) => ipcRenderer.invoke('phone-install', s), phoneRename: (o) => ipcRenderer.invoke('phone-rename', o),
-  shareStatus: () => ipcRenderer.invoke('share-status'), shareInvite: (f) => ipcRenderer.invoke('share-invite', f), shareConfirm: (id) => ipcRenderer.invoke('share-confirm', id),
-  shareRemove: (id) => ipcRenderer.invoke('share-remove', id), shareNoLinks: () => ipcRenderer.invoke('share-no-links'), shareOpen: (u) => ipcRenderer.invoke('share-open', u), shareForget: (u) => ipcRenderer.invoke('share-forget', u), // Dec 28, 2026
+  shareStatus: () => ipcRenderer.invoke('share-status'), shareInvite: (o) => ipcRenderer.invoke('share-invite', o), shareAccess: (o) => ipcRenderer.invoke('share-access', o), shareJoin: (o) => ipcRenderer.invoke('share-join', o), shareGo: (id) => ipcRenderer.invoke('share-go', id), onRemote: on('remote'), shareConfirm: (id) => ipcRenderer.invoke('share-confirm', id),
+  shareRemove: (id) => ipcRenderer.invoke('share-remove', id), shareNoLinks: () => ipcRenderer.invoke('share-no-links'), shareForget: (u) => ipcRenderer.invoke('share-forget', u), // Dec 28, 2026
   phoneConfirm: (id) => ipcRenderer.invoke('phone-confirm', id), phoneRemove: (id) => ipcRenderer.invoke('phone-remove', id), // Dec 28, 2026
   settingsMenu: () => ipcRenderer.invoke('settings-menu'),
   // Our own right-click menu (Dec 20, 2026): every menu arrives here to be drawn (src/ui/menu.js); the pick goes back.

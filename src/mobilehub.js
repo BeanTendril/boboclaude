@@ -46,12 +46,13 @@ function createMobileHub(d) {
     try { const buf = Buffer.alloc(64 * 1024); let end = fs.fstatSync(fd).size; while (end > 0) { const from = Math.max(0, end - buf.length); const n = fs.readSync(fd, buf, 0, end - from, from); const i = buf.subarray(0, n).lastIndexOf(10); if (i >= 0) return from + i + 1; end = from; } return 0; } finally { fs.closeSync(fd); }
   }
   const reader = {
-    async open(key) {
+    // how: what to read of a step. The phone needs results and call ids; a guest's app draws the window's own items (PLAIN, Dec 28, 2026).
+    async open(key, how = FULL) {
       if (!find(key)) return null; const s = await d.withFiles(find(key));
-      if (s.engine === 'mixed') { const r = d.readMixed(s, FULL); return { key, items: marked(r.items), start: 0, files: r.files.map((f) => ({ ...f, leaf: d.leafOf(f.engine, f.file) })) }; }
-      const end = lastLineEnd(s.file); const r = d.history.readBefore(s.engine, s.file, end, FULL); return { key, items: marked(r.items), start: r.start, files: [{ engine: s.engine, file: s.file, end, leaf: d.leafOf(s.engine, s.file) }] };
+      if (s.engine === 'mixed') { const r = d.readMixed(s, how); return { key, how, items: marked(r.items), start: 0, files: r.files.map((f) => ({ ...f, leaf: d.leafOf(f.engine, f.file) })) }; }
+      const end = lastLineEnd(s.file); const r = d.history.readBefore(s.engine, s.file, end, how); return { key, how, items: marked(r.items), start: r.start, files: [{ engine: s.engine, file: s.file, end, leaf: d.leafOf(s.engine, s.file) }] };
     },
-    older(v) { if (!v.start) return []; const r = d.history.readBefore(v.files[0].engine, v.files[0].file, v.start, FULL); v.start = r.start; return marked(r.items); },
+    older(v) { if (!v.start) return []; const r = d.history.readBefore(v.files[0].engine, v.files[0].file, v.start, v.how); v.start = r.start; return marked(r.items); },
     // -> the new items, or null when the chat went another way (taken back): it must be opened again
     newer(v) {
       const s = find(v.key); if (!s) return []; const m = s.engine === 'mixed' ? d.mixedOf(v.key) : null; const out = [];
@@ -59,7 +60,7 @@ function createMobileHub(d) {
       for (const f of v.files) {
         let size = 0; try { size = fs.statSync(f.file).size; } catch { continue; } if (size < f.end) return null; if (size === f.end) continue;
         const b = d.branchOf(f.engine, f.file); if (b && f.leaf && b.wentAnotherWay(f.leaf)) return null; if (b) f.leaf = b.leaf;
-        try { const r = d.history.readAfter(f.engine, f.file, f.end, FULL); f.end = r.end; out.push(...(m ? d.mixedItems(m, f.engine, r.items) : r.items)); } catch { /* busy: the next look reads it */ }
+        try { const r = d.history.readAfter(f.engine, f.file, f.end, v.how); f.end = r.end; out.push(...(m ? d.mixedItems(m, f.engine, r.items) : r.items)); } catch { /* busy: the next look reads it */ }
       }
       return marked(m ? d.byTime(out) : out);
     },
@@ -68,6 +69,7 @@ function createMobileHub(d) {
 
   const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
+    rows: () => d.rows().filter((r) => find(r.key)).map((r) => ({ ...r, title: d.titleFor(r.key) })), // the window's list as it was last drawn
     get guests() { return d.guests(); }, guestTodo: (key, change) => d.guestTodo(key, change), // Dec 28, 2026: server/mobile/guests.js
     begin: () => attached.begin(), // before the first phone can write
     foreign: (text) => d.history.readAs(text).some(attached.has), // the very words of a message the app attached files to
