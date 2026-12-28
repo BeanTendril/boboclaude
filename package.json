@@ -1,0 +1,55 @@
+{
+  "name": "tasmeer-multi",
+  "productName": "Tasmeer Multi",
+  "version": "1.4.2",
+  "description": "One window over your Claude Code, Codex and Gemini chats: any account answers any chat.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TasmeerJamali/tasmeer-multi.git"
+  },
+  "homepage": "https://github.com/TasmeerJamali/tasmeer-multi#readme",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "gemini",
+    "antigravity",
+    "electron",
+    "desktop"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "dist": "npx --yes electron-builder@25.1.8 --win portable"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "playwright-core": "1.62.1"
+  },
+  "build": {
+    "appId": "local.tasmeer-multi",
+    "productName": "Tasmeer Multi",
+    "asar": false,
+    "files": [
+      "src/**/*",
+      "server/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "dependencies": {
+    "ws": "8.23.0"
+  },
+  "bin": {
+    "tasmeer-multi-server": "server/cli.js"
+  },
+  "optionalDependencies": {
+    "qrcode-terminal": "0.12.0"
+  }
+}

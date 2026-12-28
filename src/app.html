@@ -1,0 +1,461 @@
+<!doctype html>
+<html class="still">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob: file:">
+<title>Bobo Claude</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui/clean-shared.css"><!-- the clean layout (Dec 21, 2026): shared pieces, then one file per region -->
+<link rel="stylesheet" href="ui/clean-side.css">
+<link rel="stylesheet" href="ui/clean-main.css">
+<link rel="stylesheet" href="ui/clean-composer.css">
+<link rel="stylesheet" href="ui/brand.css"><!-- the engines' official logos (Dec 21, 2026, round 2): the only place engine marks are drawn -->
+<link rel="stylesheet" href="ui/slash.css"><!-- the "/" menu of every engine (Dec 21, 2026, round 2) -->
+<link rel="stylesheet" href="ui/projects.css"><!-- projects: the Tasks panel beside a lead chat (Dec 24, 2026) -->
+<link rel="stylesheet" href="ui/motion.css"><!-- the endless motions, drawn only when they moved (Dec 22, 2026; tools/motion-steps.cjs writes it) -->
+</head>
+<body>
+<div id="shell">
+  <aside id="side" data-fit><!-- the clean layout (Dec 21, 2026): top row, search row, the list, the footer; the filters, browsers and accounts are popovers (src/ui/sidebar.js) -->
+    <div class="side-top">
+      <div class="brand"><span id="brand-mark" class="brand-mark"></span><span class="brand-name">Bobo Claude</span></div>
+      <button id="side-close" class="icon-btn" title="Hide the sidebar (Ctrl+B)" aria-label="Hide the sidebar"><span data-icon="sidebar"></span></button>
+      <button id="phone-accts" class="phone-only seat-btn" type="button" aria-label="Accounts and usage"></button>
+      <button id="phone-more" class="icon-btn phone-only" type="button" aria-label="Settings"><span data-icon="more" data-size="20"></span></button>
+    </div>
+    <div class="find">
+      <div class="srow">
+        <label class="search"><span data-icon="search" data-size="16"></span><input id="search" placeholder="Search" aria-label="Search chats" spellcheck="false"><kbd>Ctrl K</kbd></label>
+        <button id="filter-btn" class="icon-btn s-ic" type="button" title="Filter the chats" aria-label="Filter the chats" aria-haspopup="true" aria-expanded="false"><span data-sicon="filter"></span><i class="s-dot" hidden></i></button>
+        <button id="newf-btn" class="icon-btn s-ic" type="button" title="New folder" aria-label="New folder"><span data-sicon="folderPlus"></span></button>
+        <button id="new" class="icon-btn s-ic new-row" type="button" title="New chat (Ctrl N)" aria-label="New chat"><span data-sicon="compose"></span><span class="new-label">New chat</span></button>
+        <button id="nav-projects" class="nav-row win-only" type="button"><span data-icon="tasks" data-size="17"></span>Projects</button>
+        <button id="nav-more" class="nav-row win-only" type="button"><span data-icon="more" data-size="17"></span>More</button>
+      </div>
+      <p id="search-note" class="search-note" role="status" hidden></p>
+    </div>
+    <div id="filter-pop" class="filter-pop" role="dialog" aria-label="Filter the chats" hidden>
+      <div class="filters" id="filter" role="tablist">
+        <button data-f="all" class="on">All</button>
+        <button data-f="claude" title="Claude Code chats"><span class="emark claude"></span>Claude</button>
+        <button data-f="codex" title="Codex chats"><span class="emark codex"></span>Codex</button>
+        <button data-f="antigravity" title="Gemini chats (Antigravity)"><span class="emark antigravity"></span>Gemini</button>
+        <button data-f="star" class="f-icon" title="Starred"><span data-icon="star" data-size="14"></span><span class="f-label">Starred</span></button>
+        <button data-f="archived" class="f-icon" title="Archived"><span data-icon="archive" data-size="14"></span><span class="f-label">Archived</span></button>
+      </div>
+    </div>
+    <nav id="chats" aria-label="Chats"></nav>
+    <div id="selbar" role="toolbar" aria-label="Selected chats" hidden><!-- several chats at once (Dec 20, 2026): Ctrl+click, Shift+click, or Select in a chat's menu -->
+      <span class="sb-count"><b id="sb-n">0</b> selected</span>
+      <button id="sb-archive" type="button" class="sb-ic" title="Archive the selected chats" aria-label="Archive the selected chats"><span data-icon="archive" data-size="15"></span></button>
+      <button id="sb-delete" type="button" class="danger" title="Delete the selected chats permanently (Del)"><span data-icon="trash" data-size="14"></span>Delete</button>
+      <button id="sb-more" type="button" class="sb-ic" title="More for the selected chats: move, pin" aria-label="More for the selected chats"><span data-icon="more" data-size="15"></span></button>
+      <button id="sb-x" type="button" class="sb-ic sb-x" title="Clear the selection (Esc)" aria-label="Clear the selection"><span data-icon="close" data-size="15"></span></button>
+    </div>
+    <div id="side-foot" class="side-foot">
+      <button id="settings-btn" class="icon-btn" type="button" title="Settings (Ctrl+,)" aria-label="Settings" hidden><span data-sicon="gear"></span></button><!-- the keep-awake switch (Dec 18, 2026) -->
+      <button id="theme" class="icon-btn" title="Theme"></button>
+      <button id="brow-btn" class="icon-btn" type="button" title="Browsers: the Chrome, Edge and Brave profiles your chats may use" aria-label="Browsers" aria-haspopup="true" aria-expanded="false" hidden><span data-icon="globe"></span><span class="b-count"></span></button>
+      <button id="acct-strip" class="acct-strip" type="button" title="Accounts and usage" aria-label="Accounts and usage" aria-haspopup="true" aria-expanded="false"></button>
+    </div>
+    <section id="browsers-panel" aria-label="Browsers" hidden>
+      <div class="acct-head">
+        <button id="brow-toggle" class="sect-toggle" title="Show or hide your browsers: the Chrome, Edge and Brave profiles your chats may use"><span class="chev" data-icon="chevronDown" data-size="14"></span>Browsers <span id="brow-count" class="count"></span></button>
+        <span id="brow-dots" class="acct-dots brow-dots" hidden></span>
+      </div>
+      <p id="brow-note" class="brow-note" hidden></p>
+      <div id="browsers"></div>
+    </section>
+    <section id="acct-panel" aria-label="Accounts">
+      <div class="acct-head">
+        <button id="acct-toggle" class="sect-toggle" title="Show or hide the account list"><span class="chev" data-icon="chevronDown" data-size="14"></span>Accounts <span id="acct-count" class="count"></span></button>
+        <span id="acct-dots" class="acct-dots"></span>
+        <span class="grow"></span>
+        <button id="usage-refresh" class="icon-btn" title="Check usage now. You never need to: it checks on its own every 3 minutes, when you come back to the window, after each reply and right after a limit resets, and live while a run goes."><span data-icon="refresh" data-size="15"></span></button>
+        <button id="add-acct" class="icon-btn" title="Add an account"><span data-icon="plus" data-size="15"></span></button>
+      </div>
+      <div id="accounts"></div>
+    </section>
+  </aside>
+
+  <div id="resizer" title="Drag to resize. Double-click to reset. Ctrl+B hides the sidebar."></div>
+  <main id="main">
+    <header id="top" data-fit><!-- the clean layout (Dec 21, 2026): a bare 48 px bar. The folder, the history file and the last reply's model moved into the details card below (#details); Changes, Terminal and Side chat keep their buttons and are in the card too -->
+      <button id="back" class="icon-btn phone-only" type="button" aria-label="Back to the chats"><span data-icon="chevronLeft" data-size="22"></span></button>
+      <button id="win-menu" class="icon-btn win-only" type="button" title="Menu" aria-label="Menu"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.25h11M2.5 8h11M2.5 11.75h7"/></svg></button>
+      <button id="side-toggle" class="icon-btn" title="Show or hide the sidebar (Ctrl+B)" aria-label="Show or hide the sidebar"><span data-icon="sidebar"></span></button>
+      <button id="nav-back" class="icon-btn win-only" type="button" title="Back (Alt+Left)" aria-label="Back" disabled><span data-icon="chevronLeft" data-size="16"></span></button>
+      <button id="nav-fwd" class="icon-btn win-only" type="button" title="Forward (Alt+Right)" aria-label="Forward" disabled><span data-icon="chevronRight" data-size="16"></span></button>
+      <nav class="crumbs" aria-label="Chat">
+        <span id="crumb-mono" class="crumb-mono" aria-hidden="true"></span>
+        <span id="crumb-proj" class="crumb-proj"></span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <span id="title" class="crumb-title"></span>
+      </nav>
+      <span id="ctx" class="ctx" hidden><span id="ctx-text" class="ctx-text"></span><button id="ctx-compact" class="ctx-compact" type="button" hidden>Compact</button></span><!-- how full the chat's context is (Dec 18, 2026) -->
+      <button id="update" class="upd-btn" type="button" hidden></button><!-- a newer version is ready (Dec 28, 2026) -->
+      <button id="proj-btn" class="chg-btn" type="button" hidden aria-expanded="false"><span data-icon="tasks" data-size="15"></span><span id="proj-long"></span><span id="proj-short"></span></button><!-- the tasks of the project this chat leads; on a worker's chat, back to its project (Dec 24, 2026) -->
+      <button id="changes-btn" class="chg-btn" type="button" hidden aria-expanded="false"><span data-icon="changes" data-size="15"></span><span id="changes-long" class="chg-long"></span><span id="changes-short" class="chg-short"></span><span id="changes-diff" class="chg-diff"></span></button><!-- the Changes panel, with how many files changed (Dec 18, 2026); +n -n once known -->
+      <button id="todo-btn" class="ghost-btn" type="button" hidden aria-expanded="false" title="To-do: list what you want, then run it in this chat">To-do</button>
+      <button id="term-btn" class="icon-btn term-btn" type="button" hidden aria-expanded="false" title="Terminal: run commands in this chat's folder" aria-label="Terminal"><span data-icon="terminal" data-size="16"></span><span id="term-dot" class="term-dot" hidden></span></button><!-- the terminal panel; the dot shows a command running (Dec 19, 2026) -->
+      <button id="side-chat" class="icon-btn" type="button" hidden title="Side chat: a copy of this chat beside it, deleted after the time you pick" aria-label="Side chat"><span data-icon="sidechat" data-size="16"></span><span id="side-count" class="side-count" hidden></span></button>
+      <button id="details-btn" class="icon-btn" type="button" aria-expanded="false" aria-controls="details" title="Details: folder, history file, model, worktree, changes, helpers" aria-label="Details"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="11.5" height="10" rx="2"/><path d="M9.75 3v10"/></svg></button>
+      <button id="chat-more" class="icon-btn" type="button" aria-label="Chat menu" title="This chat's menu (the same as a right-click on it)"><span data-icon="more" data-size="20"></span></button>
+    </header>
+    <div id="details-scrim" class="details-scrim" hidden></div>
+    <aside id="details" class="dcard" hidden aria-label="Details of this chat"><!-- the details card (Dec 21, 2026): src/ui/details.js; pure parts in src/ui/details-core.js -->
+      <div class="dc-group">
+        <button id="folder" class="dc-row folder-btn" type="button"><span data-icon="folder" data-size="15"></span><span id="folder-path" class="folder-path dc-text"></span></button>
+        <button id="reveal" class="dc-row" type="button" title="Show the history file"><span data-icon="file" data-size="15"></span><span class="dc-text">History file</span><span class="dc-aside">Show</span></button>
+        <div id="dc-model" class="dc-row dc-quiet" hidden><span id="crumb-mark" class="emark"></span><span id="ran" class="ran dc-text"></span></div>
+        <button id="dc-tree" class="dc-row" type="button" hidden title="This chat has its own worktree: its menu has Show folder and Remove worktree"><span data-icon="fork" data-size="15"></span><span id="dc-branch" class="dc-text"></span><span id="dc-tree-aside" class="dc-aside"></span></button>
+      </div>
+      <div class="dc-group" id="dc-tools">
+        <button id="dc-changes" class="dc-row" type="button" hidden><span data-icon="changes" data-size="15"></span><span class="dc-text">Changes</span><span id="dc-changes-n" class="dc-aside"></span></button>
+        <button id="dc-term" class="dc-row" type="button" hidden><span data-icon="terminal" data-size="15"></span><span class="dc-text">Terminal</span><span id="dc-term-n" class="dc-aside"></span></button>
+        <button id="dc-side" class="dc-row" type="button" hidden><span data-icon="sidechat" data-size="15"></span><span class="dc-text">Side chat</span><span id="dc-side-n" class="dc-aside"></span></button>
+      </div>
+      <div class="dc-group dc-helpers" id="dc-helpers" hidden>
+        <div class="dc-head"><span>Helpers</span><span id="dc-helpers-n" class="dc-aside"></span></div>
+        <div id="dc-helpers-list" class="dc-list"></div>
+      </div>
+    </aside>
+    <div id="prw" class="prw" hidden data-fit><span id="prw-text" class="prw-text"></span><button id="prw-act" class="prw-act" type="button">Stop</button></div><!-- Watch this PR: "Watching PR #12" with Stop (Dec 18, 2026) -->
+
+    <div id="cpstrip" class="prw cpstrip" hidden data-fit role="status"><span id="cps-text" class="prw-text"></span><button id="cps-act" class="prw-act" type="button">Redo</button></div><!-- "Rewound to 3:41 PM. Redo" (checkpoints, Dec 18, 2026): src/ui/checkpoints.js -->
+
+    <section id="welcome" hidden data-fit>
+      <h1>New chat</h1>
+      <p>Pick who answers. You can switch accounts in the middle of a chat.</p>
+      <div id="seats" class="seats"></div>
+      <div id="wl-proj" class="wl-proj" hidden data-fit></div>
+      <button id="wl-start" class="wl-start" type="button" title="One lead chat that gives the work to several workers, here and in Claude's cloud"><span data-icon="tasks" data-size="15"></span>Start a project</button>
+    </section>
+
+    <section id="log" aria-live="polite"></section>
+
+    <div id="dock">
+      <div id="pony" class="pony" hidden><!-- the ponytail plugin's band, when it is on for the account that answers (Dec 27, 2026) -->
+        <span class="pony-dot"></span><b id="pony-level"></b><span id="pony-nums"></span><span class="ub-gap"></span>
+        <button type="button" id="pony-review" title="Send /ponytail-review to this chat">Review</button><button type="button" id="pony-audit" title="Send /ponytail-audit to this chat">Audit</button><button type="button" id="pony-board" title="Open the board of all tasks in the browser">Board</button><button type="button" id="pony-more" aria-expanded="false">Details</button>
+        <div id="pony-details" class="pony-details" hidden></div>
+      </div>
+      <form id="composer" data-fit>
+        <div id="slash" class="pop slash" hidden data-fit></div>
+        <div id="notice" class="notice" hidden></div>
+        <div id="wt-row" class="wt-row" hidden><button type="button" id="wt-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="wt-label"></button><span id="wt-label" class="wt-label">Own worktree</span><span id="wt-hint" class="wt-hint"></span></div>
+        <div id="voice-hint" class="notice voice" hidden><span data-icon="mic" data-size="14"></span><span>Listening with Windows voice typing. Talk and it types here. Click anywhere or press Esc to stop, then Enter to send.</span></div>
+        <div id="attach" class="attach" hidden></div>
+        <div id="reviewbar" class="reviewbar" hidden><button type="button" id="review-chip" class="review-chip" aria-haspopup="true" aria-expanded="false"></button></div><!-- review comments from the Changes panel: one chip (Dec 18, 2026) -->
+        <div id="reviewlist" class="pop stashed reviewlist" hidden data-fit></div>
+        <div id="stashed" class="pop stashed" role="menu" hidden data-fit></div>
+        <textarea id="input" rows="1" placeholder="Ask anything, / for skills" spellcheck="true"></textarea>
+        <div class="bar"><!-- the clean layout (Dec 21, 2026): attach and the Dot's name at the left; the mode chip, the who-answers pill, mic and send at the right -->
+          <div class="bar-l">
+            <button type="button" id="attach-btn" class="icon-btn" title="Attach files (or paste, or drop them here)"><span data-icon="plus"></span></button>
+            <span id="dot-who" class="dot-who" hidden></span>
+            <div id="stashbar" class="stashbar" hidden><!-- prompt stash (Dec 18, 2026): park the box, bring it back -->
+              <button type="button" id="stash-btn" class="stash-btn" title="Park what is in the box and its files, to bring back later (Ctrl+Shift+S)" hidden>Stash</button>
+              <button type="button" id="stashed-btn" class="stash-btn" aria-haspopup="true" aria-expanded="false" title="Bring a parked message back" hidden>Stashed (0)</button>
+            </div>
+          </div>
+          <div class="bar-r">
+            <button type="button" id="mode-chip" class="mode-chip" hidden></button>
+            <button type="button" id="low-chip" class="low-chip" hidden></button>
+            <button type="button" id="who-pill" class="who-pill" aria-haspopup="true" aria-expanded="false" aria-controls="who-pop" title="Who answers: account, model, effort and mode for this chat"><span id="acct-seat" class="seat-slot"></span><span id="who-model" class="who-model"></span><span id="who-eff" class="who-eff"></span><span class="who-dotlab">Options</span><span class="who-chev" data-icon="chevronDown" data-size="12"></span></button>
+            <button type="button" id="mic" class="icon-btn" title="Talk to type (or double-click the message box)" aria-label="Talk"><span data-icon="mic"></span></button>
+            <button type="button" id="go-now" class="ghost-btn send-now" hidden>Send now</button>
+            <button id="go" class="send" type="submit" title="Send (Enter)" aria-label="Send"></button>
+          </div>
+        </div>
+        <div id="who-scrim" class="who-scrim" hidden></div>
+        <div id="who-pop" class="pop who-pop" role="dialog" aria-label="Who answers" hidden data-fit><!-- one popover: account, model, effort, mode, the two switches, the usage -->
+          <div id="who-lists" class="who-lists"></div>
+          <div class="who-sec who-switches" aria-label="Switches">
+            <div class="who-sw" data-sw="chrome"><span id="who-lab-chrome" class="who-lab">Browser in this chat</span><button type="button" id="chrome" class="icon-btn toggle who-swbtn" role="switch" aria-label="Claude in Chrome"><span data-icon="globe"></span></button></div>
+            <div class="who-sw" data-sw="speaker"><span class="who-lab">Read replies aloud</span><button type="button" id="speaker" class="icon-btn toggle who-swbtn" role="switch" aria-label="Read replies aloud"></button></div>
+          </div>
+          <div class="who-store" hidden><!-- the real selects the code reads; the popover's rows set them and send 'change' -->
+            <label class="select acct-pick" title="Who answers next"><select id="acct"></select></label>
+            <div class="joined">
+              <label class="select" title="Model for this chat"><select id="model"></select></label>
+              <label class="select" title="Effort: how hard the model thinks"><select id="effort"></select></label>
+            </div>
+            <label class="select" title="What it may do"><select id="mode">
+              <option value="full">Bypass (auto)</option>
+              <option value="edit">Edit files</option>
+              <option value="ask">Ask only</option>
+              <option value="plan">Plan first</option>
+            </select></label>
+          </div>
+        </div>
+        <input type="file" id="file-pick" multiple hidden>
+      </form>
+      <div id="under-box" class="under-box" hidden><button type="button" id="ub-folder" class="ub-item"><span data-icon="folder" data-size="13"></span><span id="ub-folder-name" class="ub-name"></span></button><span id="ub-branch" class="ub-item" hidden><span data-icon="fork" data-size="13"></span><span id="ub-branch-name" class="ub-name"></span></span><span class="ub-gap"></span></div>
+      <div id="usage-line" class="usage-line" hidden></div><!-- both limits of the account that answers, by name (back under the box Dec 22, 2026) -->
+    </div>
+  </main>
+  <div id="sc-resizer" hidden title="Drag to resize the side chat. Double-click to reset."></div>
+  <aside id="changes" hidden aria-label="Changes"><!-- what this chat changed: three views, a comment on any line, commit, push, pull request (Dec 18, 2026) -->
+    <header id="ch-head" data-fit>
+      <button id="ch-close" class="icon-btn" type="button" title="Close the Changes panel" aria-label="Close the Changes panel"><span class="sc-x" data-icon="close" data-size="15"></span><span class="sc-back" data-icon="chevronLeft" data-size="22"></span></button>
+      <div class="sc-titles"><div class="sc-title">Changes</div><div id="ch-sub" class="sc-parent"></div></div>
+      <button id="ch-refresh" class="icon-btn" type="button" title="Read the changes again" aria-label="Read the changes again"><span data-icon="refresh" data-size="15"></span></button>
+    </header>
+    <div id="ch-views" class="ch-views" role="tablist" aria-label="What to compare">
+      <button id="ch-view-uncommitted" type="button" role="tab" class="on">Uncommitted</button>
+      <button id="ch-view-branch" type="button" role="tab">This branch</button>
+      <button id="ch-view-last" type="button" role="tab">Last reply</button>
+    </div>
+    <p id="ch-help" class="ch-help"></p>
+    <div id="ch-sum" class="ch-sum" hidden></div>
+    <section id="ch-body" class="ch-body" aria-live="polite"></section>
+    <footer id="ch-foot" data-fit>
+      <div id="ch-pr" class="ch-pr" hidden></div>
+      <p id="ch-msg" class="ch-msg" role="status" hidden></p>
+      <div class="ch-actions">
+        <button id="ch-commit" class="ghost-btn ch-act" type="button">Commit...</button>
+        <button id="ch-push" class="ghost-btn ch-act" type="button">Push</button>
+        <button id="ch-open" class="ghost-btn ch-act" type="button">Open PR...</button>
+      </div>
+    </footer>
+    <div id="ch-dlg" class="ch-dlg" hidden></div>
+  </aside>
+  <aside id="tasks" hidden aria-label="Tasks of this project"><!-- a project's tasks, one worker each (Dec 24, 2026): src/ui/projects.js -->
+    <header id="tk-top" data-fit>
+      <button id="tk-close" class="icon-btn" type="button" title="Close the tasks" aria-label="Close the tasks"><span class="sc-x" data-icon="close" data-size="15"></span><span class="sc-back" data-icon="chevronLeft" data-size="22"></span></button>
+      <div class="sc-titles"><div id="tk-name" class="sc-title"></div><div id="tk-sub" class="sc-parent"></div></div>
+    </header>
+    <div class="ch-views" role="tablist" aria-label="This project">
+      <button id="tk-tab-tasks" type="button" role="tab" class="on">Tasks<span id="tk-count"></span></button>
+      <button id="tk-tab-context" type="button" role="tab">Context</button>
+    </div>
+    <section id="tk-body" class="tk-body" aria-live="polite"></section>
+    <form id="tk-box" data-fit hidden>
+      <p id="tk-msg" class="tk-msg" role="status" hidden></p>
+      <div id="tk-acts" class="tk-acts"></div>
+      <div class="tk-inrow"><textarea id="tk-in" rows="1" spellcheck="true" aria-label="Write to this worker"></textarea><button id="tk-go" class="send" type="submit" aria-label="Send" title="Send (Enter)" disabled><span data-icon="send" data-size="16"></span></button></div>
+      <div id="tk-who" class="tk-who"></div>
+    </form>
+  </aside>
+  <aside id="todo" hidden aria-label="To-do list"></aside><!-- src/ui/todo.js (Dec 28, 2026) -->
+  <aside id="term" hidden aria-label="Terminal"><!-- a terminal for this chat: pipes, not a PTY; up to 4 tabs, history, Stop, Copy and Send to chat (Dec 19, 2026) -->
+    <header id="tm-head" data-fit>
+      <button id="tm-close" class="icon-btn" type="button" title="Hide the terminal (a running command keeps running)" aria-label="Hide the terminal"><span class="sc-x" data-icon="close" data-size="15"></span><span class="sc-back" data-icon="chevronLeft" data-size="22"></span></button>
+      <div class="sc-titles"><div class="sc-title">Terminal</div><div id="tm-sub" class="sc-parent"></div></div>
+      <button id="tm-clear" class="ghost-btn tm-clear" type="button" title="Clear this terminal's output (Ctrl+L)">Clear</button>
+    </header>
+    <div id="tm-tabs" class="tm-tabs" role="tablist" aria-label="Terminals of this chat" hidden></div>
+    <p id="tm-note" class="tm-note"></p>
+    <div id="tm-confirm" class="tm-confirm" role="alertdialog" hidden></div>
+    <section id="tm-out" class="tm-out" tabindex="0" aria-label="Terminal output">
+      <p id="tm-top" class="tm-top" hidden></p>
+      <div id="tm-lines" class="tm-lines"></div>
+      <div id="tm-empty" class="tm-emptyline"></div>
+      <button id="tm-jump" class="tm-jump" type="button" hidden>Jump to latest</button>
+    </section>
+    <div id="tm-selbar" class="tm-selbar" hidden></div>
+    <form id="tm-box" data-fit>
+      <p id="tm-msg" class="tm-msg" role="status" hidden></p>
+      <div class="tm-row">
+        <span id="tm-prompt" class="tm-prompt" aria-hidden="true">$</span>
+        <textarea id="tm-in" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Command"></textarea>
+        <button id="tm-stop" class="ghost-btn tm-stopbtn" type="button" title="Stop the running command (Ctrl+C)" hidden>Stop</button>
+        <button id="tm-go" class="send" type="submit" aria-label="Run" title="Run (Enter)" disabled><span data-icon="send" data-size="16"></span></button>
+      </div>
+      <div id="tm-tools" class="tm-tools">
+        <button id="tm-selmode" class="ghost-btn tm-tool" type="button" aria-pressed="false" title="Pick lines of the output to copy or send to the chat">Select lines</button>
+        <button id="tm-copy" class="ghost-btn tm-tool" type="button" title="Copy the picked lines">Copy</button>
+        <button id="tm-send" class="ghost-btn tm-tool" type="button" title="Put the picked lines in your message as a code block, so Claude can see them">Send to chat</button>
+      </div>
+    </form>
+  </aside>
+  <aside id="sidechat" hidden aria-label="Side chat">
+    <header id="sc-head" data-fit>
+      <button id="sc-close" class="icon-btn" type="button" title="Close the side chat (it stays until its time is up)" aria-label="Close the side chat"><span class="sc-x" data-icon="close" data-size="15"></span><span class="sc-back" data-icon="chevronLeft" data-size="22"></span></button>
+      <div class="sc-titles"><div id="sc-title" class="sc-title">Side chat</div><div id="sc-parent" class="sc-parent"></div></div>
+      <span id="sc-left" class="sc-left" title="When the time is up this side chat is deleted for good. Files it changed stay changed."></span>
+      <select id="sc-switch" class="sc-switch" hidden aria-label="This chat's side chats"></select>
+      <button id="sc-new" class="icon-btn" type="button" title="Another side chat of this chat" aria-label="Another side chat"><span data-icon="plus" data-size="15"></span></button>
+      <button id="sc-more" class="icon-btn" type="button" title="Keep it, change its time, or delete it" aria-label="Side chat menu"><span data-icon="more" data-size="16"></span></button>
+    </header>
+    <section id="sc-log" aria-live="polite"><div class="sc-hist"></div><div class="sc-live"></div></section>
+    <form id="sc-box" data-fit>
+      <div id="sc-note" class="sc-note"></div>
+      <div id="sc-attach" class="attach" hidden></div>
+      <div class="sc-row">
+        <button type="button" id="sc-attach-btn" class="icon-btn" title="Attach files to the side chat (or paste a screenshot, or drop files on this panel)" aria-label="Attach files to the side chat"><span data-icon="clip"></span></button>
+        <select id="sc-mode" aria-label="What the side chat may do"><option value="ask">Ask</option><option value="edit">Edit</option></select>
+        <textarea id="sc-input" rows="1" placeholder="Ask the side chat..." spellcheck="true"></textarea>
+        <button id="sc-go" class="send" type="submit" aria-label="Send" disabled></button>
+      </div>
+      <input type="file" id="sc-file-pick" multiple hidden>
+    </form>
+  </aside>
+</div>
+
+<div id="modal" hidden>
+  <form id="m-form" class="dialog" data-fit>
+    <h2 id="m-title"></h2>
+    <p id="m-help"></p>
+    <div id="m-engine" class="seg" hidden>
+      <label><input type="radio" name="eng" value="claude" checked><span class="emark claude"></span> Claude Code</label>
+      <label><input type="radio" name="eng" value="codex"><span class="emark codex"></span> Codex</label>
+    </div>
+    <input id="m-input" autocomplete="off" spellcheck="false">
+    <button type="button" id="m-key" class="m-key" hidden>Or use your own API key, with any model</button>
+    <div class="row end">
+      <button type="button" id="m-cancel" class="ghost-btn">Cancel</button>
+      <button type="submit" class="primary" id="m-ok">OK</button>
+    </div>
+  </form>
+</div>
+<!-- a new project: a lead chat and its workers (Dec 24, 2026) -->
+<div id="projdlg" hidden>
+  <form id="pj-form" class="dialog" data-fit autocomplete="off">
+    <h2>New project</h2>
+    <p id="pj-help"></p>
+    <label class="k-field"><span>Name</span><input id="pj-name" maxlength="80" placeholder="For example: Faster checkout"></label>
+    <label class="k-field"><span>What do you want to get done?</span><textarea id="pj-goal" rows="2" maxlength="2000" placeholder="One or two sentences. Every worker gets them."></textarea></label>
+    <label class="k-field"><span>Folder</span><input id="pj-folder" list="pj-folders" spellcheck="false"></label><datalist id="pj-folders"></datalist>
+    <div class="k-field"><span>Its workers start</span><div id="pj-where" class="tk-seg" role="group" aria-label="Where its workers start"><button type="button" data-v="pc"><span data-icon="pc" data-size="14"></span>On this PC</button><button type="button" data-v="cloud"><span data-icon="cloud" data-size="14"></span>In Claude's cloud</button></div></div>
+    <p id="pj-msg" role="status" hidden></p>
+    <div class="row end"><button type="button" id="pj-cancel" class="ghost-btn">Cancel</button><button type="submit" class="primary" id="pj-ok">Create</button></div>
+  </form>
+</div>
+<!-- an account with your own API key, any model (Dec 5, 2026): the key stays on the computer that runs the agent -->
+<div id="keydlg" hidden>
+  <form id="k-form" class="dialog" data-fit autocomplete="off">
+    <h2 id="k-title">Add an API key account</h2>
+    <label class="k-field"><span>Provider</span><select id="k-provider"></select></label>
+    <p id="k-help"></p>
+    <div id="k-engine" class="seg" hidden>
+      <label><input type="radio" name="keng" value="claude" checked><span class="emark claude"></span> Through Claude Code</label>
+      <label><input type="radio" name="keng" value="codex"><span class="emark codex"></span> Through Codex</label>
+    </div>
+    <label class="k-field" id="k-base-row" hidden><span>Address</span><input id="k-base" spellcheck="false"></label>
+    <label class="k-field"><span>API key</span><input id="k-key" type="password" spellcheck="false"></label>
+    <div class="k-field"><span>Model</span><div class="k-model"><input id="k-model" list="k-models" spellcheck="false"><button type="button" id="k-list" class="ghost-btn">List models</button></div></div>
+    <datalist id="k-models"></datalist>
+    <label class="k-field"><span>Name</span><input id="k-name" spellcheck="false" placeholder="Optional"></label>
+    <p id="k-msg" role="status"></p>
+    <div class="row end">
+      <button type="button" id="k-cancel" class="ghost-btn">Cancel</button>
+      <button type="submit" class="primary" id="k-ok">Add</button>
+    </div>
+  </form>
+</div>
+<div id="resetdlg" hidden><!-- an account's limit resets: see them, use one (Dec 8, 2026) -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rs-title" data-fit>
+    <h2 id="rs-title">Resets</h2>
+    <p id="rs-lead"></p>
+    <div id="rs-list" class="rs-list" role="list"></div>
+    <p id="rs-msg" role="status"></p>
+    <div class="row end"><button type="button" id="rs-close" class="ghost-btn">Close</button></div>
+  </div>
+</div>
+<div id="phonedlg" hidden><!-- Connect phone (Dec 28, 2026): src/ui/phone.js -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ph-title" data-fit>
+    <h2 id="ph-title">Connect phone</h2>
+    <div class="rc-body"></div>
+    <p class="rc-msg" role="status" hidden></p>
+    <div class="row end"><button type="button" class="ghost-btn rc-close">Close</button></div>
+  </div>
+</div>
+<div id="reachdlg" hidden><!-- Telegram and phone messages when you are away (Dec 18, 2026): src/ui/reach.js -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rc-title" data-fit>
+    <h2 id="rc-title">Messages when you are away</h2>
+    <p class="rc-lead"></p>
+    <div class="rc-body"></div>
+    <p class="rc-msg" role="status" hidden></p>
+    <p class="rc-note"></p>
+    <div class="row end"><button type="button" class="ghost-btn rc-close">Close</button></div>
+  </div>
+</div>
+<div id="cpdlg" hidden><!-- Rewind to here (checkpoints, Dec 18, 2026): src/ui/checkpoints.js -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cp-title" data-fit>
+    <h2 id="cp-title">Rewind to here</h2>
+    <p class="cp-what"></p>
+    <div class="cp-choices"></div>
+    <p class="cp-note"></p>
+    <p class="cp-msg" role="status" hidden></p>
+    <div class="row end"><button type="button" class="ghost-btn cp-cancel">Cancel</button></div>
+  </div>
+</div>
+<div id="palette" hidden><!-- the command palette (Dec 18, 2026): src/ui/palette.js, matching in src/ui/palette-core.js -->
+  <div class="pal-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input class="pal-in" type="text" role="combobox" aria-expanded="false" aria-controls="pal-list" aria-autocomplete="list" placeholder="Find a chat, a folder or an action" spellcheck="false" autocomplete="off">
+    <div class="pal-list" id="pal-list" role="listbox" aria-label="Results"></div>
+    <div class="pal-foot" hidden></div>
+    <div class="pal-hint"><span><kbd>Up</kbd><kbd>Down</kbd> choose</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
+  </div>
+</div>
+<div id="keysdlg" hidden><!-- every shortcut, and how to change them (Dec 18, 2026) -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ks-title" data-fit>
+    <h2 id="ks-title">Shortcuts</h2>
+    <div class="ks-body"></div>
+    <div class="ks-notes" hidden></div>
+    <p class="ks-file"></p>
+    <div class="row end"><button type="button" class="ghost-btn ks-open" hidden>Open keybindings.json</button><button type="button" class="ghost-btn ks-close">Close</button></div>
+  </div>
+</div>
+<div id="bsetup" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="bs-title" data-fit>
+    <h2 id="bs-title"></h2>
+    <p id="bs-lead"></p>
+    <div id="bs-body" class="bs-body">
+      <ol class="bs-steps">
+        <li id="bs-step1"></li>
+        <li>Click Load unpacked.</li>
+        <li>Paste this folder (it is already copied) and click Select Folder.</li>
+      </ol>
+      <div class="bs-path"><code id="bs-path"></code><button type="button" id="bs-copy" class="ghost-btn">Copy</button></div>
+      <p id="bs-status" class="bs-status" role="status">Waiting for the extension to connect...</p>
+      <p class="bs-fine" id="bs-files">For uploads: on the extension's Details, turn on Allow access to file URLs.</p>
+      <p class="bs-fine">If the browser says your organization blocks Developer mode, this profile cannot take the extension.</p>
+    </div>
+    <div class="row end"><button type="button" id="bs-close" class="ghost-btn">Close</button></div>
+  </div>
+</div>
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Picture" hidden>
+  <div class="viewer-stage"><img id="viewer-img" alt=""><p id="viewer-missing" class="viewer-missing" hidden>This picture is not on this PC any more.</p></div>
+  <div class="viewer-bar">
+    <span id="viewer-name" class="viewer-name"></span>
+    <button type="button" id="viewer-folder" class="ghost-btn">Show in folder</button>
+    <button type="button" id="viewer-close" class="icon-btn" aria-label="Close" title="Close (Esc)"><span data-icon="close"></span></button>
+  </div>
+</div>
+<script src="ui/spring.js"></script>
+<script src="ui/icons.js"></script>
+<script src="ui/token.js"></script>
+<script src="ui/side-core.js"></script>
+<script src="ui/reach.js"></script>
+<script src="ui/phone.js"></script><!-- Connect phone (Dec 28, 2026) -->
+<script src="ui/keys.js"></script>
+<script src="ui/palette-core.js"></script>
+<script src="ui/monogram.js"></script><script src="ui/details-core.js"></script><!-- the project badge (Dec 21, 2026) -->
+<script src="ui/palette.js"></script><!-- the command palette and the keys (Dec 18, 2026) -->
+<script src="ui/menu-core.js"></script><script src="ui/menu.js"></script><!-- our own right-click menu (Dec 20, 2026) -->
+<script src="markdown.js"></script>
+<script src="agents.js"></script>
+<script src="dropdown.js"></script>
+<script src="ui/slash-core.js"></script><script src="ui/slash.js"></script><!-- the "/" menu (Dec 21, 2026, round 2) -->
+<script src="ui/picker.js"></script><!-- the who-answers pill and its popover (Dec 21, 2026) -->
+<script src="net/multi.js"></script>
+<script src="demo/load.js"></script>
+<script src="net/ui.js"></script>
+<script src="group.js"></script>
+<script src="ui/changes.js"></script>
+<script src="ui/projects.js"></script><!-- projects (Dec 24, 2026) -->
+<script src="ui/term-core.js"></script><script src="ui/terminal.js"></script><!-- the terminal (Dec 19, 2026) -->
+<script src="ui/details.js"></script><!-- the details card (Dec 21, 2026) -->
+<script src="ui/checkpoints.js"></script><!-- Rewind to here, the redo strip (Dec 18, 2026) -->
+<script src="ui/sidebar.js"></script><!-- the sidebar popovers and footer (Dec 21, 2026) -->
+<script src="ui/todo.js"></script><!-- the to-do panel (Dec 28, 2026): before app.js, to hear the first chat -->
+<script src="app.js"></script>
+<script src="ui/find.js"></script><!-- Ctrl+F in the open chat (Dec 28, 2026) -->
+<script src="schedui.js"></script><!-- schedules, unattended runs, continue at reset (Dec 18, 2026) -->
+<script src="memui.js"></script><!-- notes, learn from a chat, chat bundles, recipes (Dec 18, 2026) -->
+</body>
+</html>

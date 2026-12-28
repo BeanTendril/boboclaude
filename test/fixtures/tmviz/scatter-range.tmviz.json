@@ -1,0 +1,25 @@
+{
+  "tmviz": 1,
+  "title": "Answer time and size",
+  "summary": "Larger answers take longer, with one slow small one at 2 KB.",
+  "chart": {
+    "type": "scatter",
+    "x": { "label": "Size (KB)", "type": "number" },
+    "y": { "label": "Time", "unit": "ms" },
+    "series": [
+      { "name": "Requests", "points": [
+        { "x": 1, "y": 110 },
+        { "x": 2, "y": 940, "note": "first request after a restart" },
+        { "x": 4.5, "y": 180 },
+        { "x": 9, "y": 260 },
+        { "x": 16, "y": 410 },
+        { "x": 25, "y": 590 }
+      ] }
+    ]
+  },
+  "controls": [
+    { "type": "range", "axis": "x", "label": "Size" },
+    { "type": "range", "axis": "y", "label": "Time" }
+  ],
+  "ask": "Why did the request of {x} KB in {series} take {y} ms?"
+}

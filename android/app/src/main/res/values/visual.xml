@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charts, pictures, files and pages (ui/visual, ui/artifacts, preview). -->
+<resources>
+    <string name="full_screen">Full screen</string>
+    <string name="zoom_in">Larger</string>
+    <string name="zoom_out">Smaller</string>
+    <string name="visual_not_drawn">This drawing cannot be shown here</string>
+    <string name="kind_bar">Bar chart</string>
+    <string name="kind_line">Line chart</string>
+    <string name="kind_area">Area chart</string>
+    <string name="kind_scatter">Scatter chart</string>
+    <string name="kind_pie">Pie chart</string>
+    <string name="kind_flow">Flow chart</string>
+    <string name="flow_step">%1$s to %2$s</string>
+    <string name="nothing_matches">Nothing matches these filters</string>
+    <string name="series_n">Series %1$d</string>
+    <string name="filter_all">All</string>
+    <string name="show_all">Show all</string>
+    <string name="value_before">Value before</string>
+    <string name="value_next">Next value</string>
+    <string name="the_value">the value</string>
+    <string name="ask_about">Ask about this</string>
+    <string name="ask_default">What is behind {series} at {x} ({y})?</string>
+    <string name="show_values">Show the values</string>
+    <string name="show_drawing">Show the drawing</string>
+    <string name="picture_named">Picture: %1$s</string>
+    <string name="file_coming">%1$s of %2$s</string>
+    <string name="file_cancel">Cancel loading</string>
+    <string name="file_loading">Loading...</string>
+    <string name="file_open_with">Open with another app</string>
+    <string name="file_save">Save</string>
+    <string name="file_saved">Saved</string>
+    <string name="file_no_app">No app on this phone can do that</string>
+    <string name="file_not_shown">This file cannot be shown here.</string>
+    <string name="file_installer">This file installs an app, so it is not opened from here. Save it if you want to keep it.</string>
+    <string name="file_cut">Only the beginning is shown. Open it with another app to see all of it.</string>
+    <string name="page_note">A page from your chat. It cannot reach the internet or this app.</string>
+    <string name="page_no_wall">This phone cannot keep a page away from the internet, so it is not shown here.</string>
+    <string name="artifacts_chat">Files from this chat</string>
+    <string name="artifacts_refresh">Load again</string>
+    <string name="artifacts_none">No chat has shown a file yet.</string>
+    <string name="artifacts_loading">Looking through your chats...</string>
+    <string name="artifact_chat">To the chat: %1$s</string>
+    <string name="notice_file_too_big">This file is larger than 50 MB</string>
+    <plurals name="more_values">
+        <item quantity="one">and %1$d more value</item>
+        <item quantity="other">and %1$d more values</item>
+    </plurals>
+    <plurals name="others">
+        <item quantity="one">%1$d other</item>
+        <item quantity="other">%1$d others</item>
+    </plurals>
+</resources>
