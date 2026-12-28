@@ -1139,7 +1139,7 @@ handle('settings-menu', () => {
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
     { label: 'Unattended runs...', icon: 'shield', click: () => act.unattended() },
-    ...(host.phoneSetup ? [{ label: 'Connect phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
+    ...(host.phoneSetup ? [{ label: 'Phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
     { label: 'Messages when you are away...', icon: 'bell', click: () => act.reach() }, // Telegram, and on a server the phone's push (Dec 18, 2026)
     { type: 'separator' },
     { label: 'Notes...', icon: 'note', click: () => send('ask', { kind: 'notes' }) }, // package I, Dec 18, 2026

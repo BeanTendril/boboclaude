@@ -1114,11 +1114,12 @@ function queueNodes(k) { // your messages (and other chats') waiting for this ch
 // Claude Code takes it (it echoes each message it takes). Since Dec 3, 2026 (Tasmeer: "new mesg and a force msg claude
 // ona curent task it should and must read that") Enter sends there too: Claude reads it after the step it is on; Send
 // now makes Claude Code stop that step so Claude reads it now. Until Claude has it: "Read it now" and "Take back".
-function saidNodes(k) {
+function saidNodes(k, taken) { // taken: Claude has read it, so it sits inside the reply, above what comes after (Dec 28, 2026)
   const live = lives[k]; if (!live || live.done || live.error || !live.said || !live.said.length || !cur) return [];
-  const landed = (m) => cur.items.some((it) => it.role === 'user' && it.text.trim() === m.text.trim() && (tsOf(it) || 0) >= m.at - 2000);
+  const same = (t) => t.replace(/\r\n/g, '\n').trim();
+  const landed = (m) => cur.items.some((it) => it.role === 'user' && same(it.text) === same(m.text) && (tsOf(it) || 0) >= m.at - 2000);
   const firstWaiting = live.said.find((m) => !m.taken && !m.now); // "Read it now" once: it stops the step for all of them
-  return live.said.filter((m) => !landed(m)).map((m) => {
+  return live.said.filter((m) => !!m.taken === taken && !landed(m)).map((m) => {
     const w = el('div', 'user-wrap live-part said');
     const row = el('div', 'stamp said-row');
     row.append(el('span', 'said-words', m.taken ? 'Claude has it' : live.reading ? 'Stopping the step it is on: Claude reads it now' : m.now ? 'Sent now: Claude stops the step it is on and reads it' : 'Sent: Claude reads it after the step it is on'));
@@ -1192,6 +1193,7 @@ function liveNodes() {
     const from = start > 0 && cur.items[start - 1].role === 'user' ? start - 1 : start;
     const n = turnNode(k, cur.items.slice(from), (live.running || []).map((x) => x.id).filter(Boolean)); if (n.childNodes.length) box.append(n);
   }
+  box.append(...saidNodes(k, true));
   const text = live.text || (h ? h.text : '');
   if (text) { const d = el('div', 'body'); d.innerHTML = window.renderMarkdown(text); box.append(d); liveTextAt[k] = Date.now(); }
   if (asking) box.append(askCard(k, live));
@@ -1224,7 +1226,7 @@ function movedNote(m) {
 const atBottom = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
 function finishLog(log, stick) {
   log.querySelectorAll(':scope > .live-part, :scope > .empty-note').forEach((n) => n.remove());
-  const ln = cur ? [...liveNodes(), ...agentsNodes(cur.key), ...saidNodes(cur.key), ...queueNodes(cur.key)] : []; for (const n of ln) log.append(n);
+  const ln = cur ? [...liveNodes(), ...agentsNodes(cur.key), ...saidNodes(cur.key, false), ...queueNodes(cur.key)] : []; for (const n of ln) log.append(n);
   if (cur && !cur.items.length && !ln.length && cur.key !== 'new') log.append(el('div', 'empty-note', cur.error ? 'Could not read this chat: ' + cur.error : 'No messages to show in this chat.'));
   if (stick || (cur && cur.justOpened)) { log.scrollTop = log.scrollHeight; if (cur) cur.justOpened = false; }
 }
@@ -1818,6 +1820,7 @@ $('#k-form').addEventListener('submit', async (e) => {
   } catch (err) { keyMsg('Could not save: ' + String(err && err.message || err), true); } finally { ok.disabled = false; }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#keydlg').hidden) { e.preventDefault(); e.stopPropagation(); closeKeyDialog(); } }, true);
+window.tmRename = (value, save) => ask({ title: 'Rename phone', value, ok: 'Save' }, save); // the Phone dialog's (Dec 28, 2026)
 function askFolder(k) { ask({ title: 'New folder', placeholder: 'Folder name', ok: 'Create' }, (v) => M.organise({ kind: 'new-folder', name: v, ...(Array.isArray(k) ? { keys: k } : { key: k }) })); } // k: a chat, or several (Dec 20, 2026)
 // ---------- limit resets (Dec 8, 2026) ----------
 // Tasmeer: "I want to see and when I want to activate it, I want to activate it from over here, whether that's the
@@ -2203,21 +2206,15 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- voice ----------
-// Double-click the message box (or press Talk): Handy, or Windows voice typing, types what you say into it.
+// Double-click the message box (or press Talk): Windows voice typing types what you say into it.
 let hintTimer = null;
 function talk() {
   if (!M.voiceType) return; // Windows voice typing: the desktop app only
   input.focus();
-  Promise.resolve(M.voiceType()).then((by) => {
-    if (by === 'handy') { // the same button ends it, and Handy shows its own recording mark (Dec 27, 2026)
-      if (window.tmUI) window.tmUI.toast((handyOn = !handyOn) ? 'Listening with Handy. Press the microphone again to stop.' : 'Writing it down...');
-      return;
-    }
-    $('#voice-hint').hidden = false; input.classList.add('listening');
-    clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
-  });
+  M.voiceType();
+  $('#voice-hint').hidden = false; input.classList.add('listening');
+  clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
 }
-let handyOn = false;
 function endTalk() { $('#voice-hint').hidden = true; input.classList.remove('listening'); }
 input.addEventListener('dblclick', (e) => { e.preventDefault(); talk(); });
 $('#mic').addEventListener('click', talk);

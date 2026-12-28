@@ -31,6 +31,8 @@ test('switch on, pair, confirm by the six digits, remove', () => {
     assert.match(w.check, /^\d{3} \d{3}$/);
     assert.equal(p.confirm(w.id).devices.length, 1);
     assert.equal(p.status().devices[0].key, undefined, 'a key never reaches the window');
+    assert.equal(p.rename({ id: w.id, name: '  Kitchen\n phone ' }).devices[0].name, 'Kitchen phone');
+    assert.equal(p.rename({ id: w.id, name: '  ' }).devices[0].name, 'Kitchen phone', 'never an empty name');
     assert.equal(p.remove(w.id).devices.length, 0);
 
     assert.equal(p.save({ enabled: false, address: '' }).enabled, false);

@@ -60,6 +60,21 @@ function sameNeeds(appDir, stageDir, electron) {
   return JSON.stringify(a.dependencies || {}) === JSON.stringify(b.dependencies || {}) && (!electron || !wants || wants === electron);
 }
 
+// the newest release's phone app, checked like an update: { version, asset } or null
+async function phoneApp(get = fetch) {
+  const r = await get(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'bobo-claude-updater' }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return null;
+  for (const asset of (await r.json()).assets || []) {
+    const version = /-(\d+\.\d+\.\d+)-android\.apk$/.exec(asset.name)?.[1];
+    if (version && /^sha256:[0-9a-f]{64}$/.test(asset.digest || '') && String(asset.browser_download_url).startsWith(`https://github.com/${REPO}/releases/download/`)) return { version, asset };
+  }
+  return null;
+}
+async function download(asset, file, get = fetch) {
+  const r = await get(asset.browser_download_url, { signal: AbortSignal.timeout(10 * 60000) }); if (!r.ok) throw new Error('GitHub said ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer()); verify(asset, buf); fs.writeFileSync(file, buf); return file;
+}
+
 function create({ appDir, portableExe = '', version, fetch: get = fetch, run = spawn }) {
   const stage = portableExe ? portableExe + '.new' : appDir + '-update'; // beside what it replaces: a rename, not a copy
   let ready = null;
@@ -97,4 +112,4 @@ function create({ appDir, portableExe = '', version, fetch: get = fetch, run = s
   return { check, apply };
 }
 
-module.exports = { newer, pick, verify, swapApp, sameNeeds, create };
+module.exports = { newer, pick, verify, swapApp, sameNeeds, create, phoneApp, download };

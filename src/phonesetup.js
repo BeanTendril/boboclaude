@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { createAuth } = require('../server/auth');
+const adb = require('./adb');
+const releases = require('./selfupdate');
 
 // a bare host name, as typed or pasted with https:// and a slash; '' when it is not one
 function cleanHost(s) {
@@ -31,6 +33,27 @@ function create(dataDir, running) {
     },
     code: () => auth().newPairing(),
     prompt: () => fs.readFileSync(path.join(__dirname, 'setup-prompt.md'), 'utf8'), // for the person's own AI
+    // phones on a USB cable. An .apk the person built themselves (phone-app.apk, say with notifications) goes before the release's.
+    async usb() {
+      const exe = adb.find(); if (!exe) return { adb: false, devices: [] };
+      try {
+        const own = fs.existsSync(path.join(dataDir(), 'phone-app.apk'));
+        const latest = own ? null : await releases.phoneApp().catch(() => null);
+        return { adb: true, own, latest: latest ? latest.version : '', devices: await adb.list(adb.runner(exe)) };
+      } catch (e) { return { adb: true, devices: [], error: String(e.message).slice(0, 200) }; }
+    },
+    async install(serial) {
+      const exe = adb.find(); if (!exe) return { error: 'adb is not on this PC.' };
+      try {
+        let apk = path.join(dataDir(), 'phone-app.apk');
+        if (!fs.existsSync(apk)) {
+          const latest = await releases.phoneApp(); if (!latest) return { error: 'The newest release has no phone app, or GitHub cannot be reached.' };
+          apk = await releases.download(latest.asset, path.join(dataDir(), 'phone-download.apk'));
+        }
+        return await adb.install(adb.runner(exe), String(serial), apk);
+      } catch (e) { return { error: String(e.message).slice(0, 200) }; }
+    },
+    rename({ id, name } = {}) { auth().rename(String(id), String(name)); return status(); },
     confirm(id) { auth().confirm(String(id)); return status(); },
     remove(id) { auth().remove(String(id)); return status(); },
   };

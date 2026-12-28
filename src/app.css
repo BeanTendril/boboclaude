@@ -663,6 +663,8 @@ html.phone .as-head .switch[aria-checked="true"]::after { transform: translateX(
 /* messages when you are away (Dec 18, 2026): Telegram and the phone's push, one section each; a phone sheet opens it, so it sits above the sheet (70), under the toasts (75) */
 #reachdlg, #phonedlg { z-index: 72; }
 #phonedlg[hidden] { display: none; }
+#phonedlg .ph-tab[aria-pressed="true"] { background: var(--btn); color: var(--fg); font-weight: 600; }
+#modal { z-index: 80; }
 #phonedlg .dialog { width: min(520px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 #reachdlg .dialog { width: min(480px, 92vw); max-height: calc(100vh - 48px); overflow: auto; }
 html.phone #reachdlg .dialog { max-height: calc(100dvh - 24px); }
