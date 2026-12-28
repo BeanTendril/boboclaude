@@ -2,7 +2,7 @@
 // that turns what you ask into TASKS, and gives each task to a WORKER, which is a full chat of its own, on this PC or in Claude's cloud.
 // This file is what is remembered and the rules, as plain functions; it starts nothing. The hub's side is src/projhub.js, the cloud's
 // src/cloud.js, the window's src/ui/projects.js. Kept in projects.json in the app's data folder.
-//   project: { id, name, goal, folder, leadKey, where: 'pc'|'cloud', pc, cloud, memory: [{ id, text }], tasks, createdAt, archivedAt }
+//   project: { id, name, goal, folder, leadKey, where: 'pc'|'cloud', memory: [{ id, text }], tasks, createdAt, archivedAt }
 //   task:    { id, title, brief, state, where, key, keys, cloudId, cloudUrl, accountId, model, effort, own, copy, steps: [{ text, done }],
 //              note (app: the app's own words, like "You stopped it."), question, outputs: [{ kind: 'pr'|'link'|'file', label, url|file }], after: [task ids], createdAt, startedAt, stateAt }
 //   states:  queued (waits for a place), working, waiting (on you: a question, or it stopped), review (something to look at), done
@@ -16,7 +16,6 @@ const NEED_MB = 1500; // what one more worker on this PC takes, with its tool se
 
 const oneLine = (t, n) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
 const block = (t, n) => String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n).trim();
-const within = (v, low, high, or) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : or; };
 const isFolder = (f) => { try { return fs.statSync(f).isDirectory(); } catch { return false; } };
 const placeOf = (w) => (w === 'cloud' ? 'cloud' : 'pc');
 
@@ -75,19 +74,17 @@ function afterRun(task, end) {
 }
 // A worker that says it is finished and never said how far it was: its plan is done (else the panel reads "0 of 5" beside a finished task).
 const settled = (steps, state) => ((state === 'review' || state === 'done') && steps.length && !steps.some((s) => s.done) ? steps.map((s) => ({ ...s, done: true })) : steps);
-// Which queued tasks may start now, oldest first, and why the others wait. One that waits for you holds no place.
-// busyPc: how many work on this PC in all projects together. Words to one that rests, and moves, go before tasks that never began (first).
-function next(p, { freeMb = Infinity, busyPc } = {}) {
-  const busy = { pc: 0, cloud: 0 }; const byId = new Map(p.tasks.map((t) => [t.id, t])); const start = []; const why = {};
-  for (const t of p.tasks) if (t.state === 'working') busy[placeOf(t.where)] += 1;
-  let free = freeMb; if (busyPc !== undefined) busy.pc = busyPc;
+// Which queued tasks may start now, oldest first, and why the others wait: as many as the memory of this PC takes (no fixed number since Dec 28, 2026).
+// Words to one that rests, and moves, go before tasks that never began (first).
+function next(p, { freeMb = Infinity } = {}) {
+  const byId = new Map(p.tasks.map((t) => [t.id, t])); const start = []; const why = {};
+  let free = freeMb;
   for (const t of [...p.tasks.filter((x) => x.first), ...p.tasks.filter((x) => !x.first)]) {
-    if (t.state !== 'queued') continue; const place = placeOf(t.where); const max = place === 'cloud' ? p.cloud : p.pc;
+    if (t.state !== 'queued') continue; const place = placeOf(t.where);
     const first = t.first ? null : (t.after || []).map((id) => byId.get(id)).find((x) => x && x.state !== 'done');
     if (first) { why[t.id] = `Starts after "${first.title}".`; continue; }
-    if (busy[place] >= max) { why[t.id] = `Waits for a free place: ${max} ${max === 1 ? 'works' : 'work'} ${place === 'cloud' ? 'in the cloud' : 'on this PC'} at a time.`; continue; }
     if (place === 'pc' && free < NEED_MB) { why[t.id] = `Waits for memory: ${(freeMb / 1000).toFixed(1)} GB is free on this PC, a worker needs about ${(NEED_MB / 1000).toFixed(1)} GB.`; continue; }
-    if (place === 'pc') free -= NEED_MB; busy[place] += 1; start.push(t);
+    if (place === 'pc') free -= NEED_MB; start.push(t);
   }
   return { start, why };
 }
@@ -116,13 +113,13 @@ function createProjects({ dir, now = Date.now, newId = () => crypto.randomBytes(
     const i = input || {}; const name = oneLine(i.name, 80); if (!name) return { error: 'Give the project a name.' };
     const folder = String(i.folder || '').trim(); if (!isFolder(folder)) return { error: 'Pick a folder that exists for the project.' };
     if (load().length >= MAX_PROJECTS) return { error: `There are already ${MAX_PROJECTS} projects. Remove one first.` };
-    const project = { id: newId(), name, goal: block(i.goal, 2000), folder, leadKey: '', where: placeOf(i.where), pc: within(i.pc, 1, 3, 2), cloud: within(i.cloud, 1, 8, 4), memory: [], tasks: [], createdAt: now(), archivedAt: 0 };
+    const project = { id: newId(), name, goal: block(i.goal, 2000), folder, leadKey: '', where: placeOf(i.where), memory: [], tasks: [], createdAt: now(), archivedAt: 0 };
     items.push(project); save(); return { project };
   }
   function update(id, patch) {
     const p = get(id); if (!p) return { error: 'That project is gone.' }; const x = patch || {};
     if ('name' in x) { const name = oneLine(x.name, 80); if (!name) return { error: 'Give the project a name.' }; p.name = name; }
-    if ('goal' in x) p.goal = block(x.goal, 2000); if ('where' in x) p.where = placeOf(x.where); if ('pc' in x) p.pc = within(x.pc, 1, 3, p.pc); if ('cloud' in x) p.cloud = within(x.cloud, 1, 8, p.cloud);
+    if ('goal' in x) p.goal = block(x.goal, 2000); if ('where' in x) p.where = placeOf(x.where);
     if ('cloudOk' in x) p.cloudOk = !!x.cloudOk; if ('archived' in x) p.archivedAt = x.archived ? now() : 0; save(); return { project: p };
   }
   function setLead(id, key) {

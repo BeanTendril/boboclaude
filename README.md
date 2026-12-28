@@ -233,8 +233,8 @@ a hidden helper but a chat of its own, with its own history, that you can open a
   lost: if it could not be sent, the task shows it, and **Send it** tries again.
   This uses Claude Code's own `--cloud` and `--teleport`, so it needs a Claude plan with cloud sessions, and your organization may have them
   switched off.
-- **It watches the PC.** Two workers at once on this PC (one to three, in **Context**), and none is started with less than 1.5 GB of memory
-  free; the others wait their turn and say why. Four at once in the cloud (up to eight).
+- **It watches the PC.** As many workers at once as you need, here and in the cloud. None is started on this PC with less than 1.5 GB of memory
+  free; the others wait their turn and say why.
 - **It remembers.** A rule you state once ("always target main") goes into the project, and every later worker gets it. See, add or remove
   them in **Context**.
 - **It cannot run away.** On this PC a worker never has more rights than the lead. In the cloud it runs commands without asking, on Claude's

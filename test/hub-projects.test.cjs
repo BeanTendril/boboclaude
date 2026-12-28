@@ -32,7 +32,7 @@ function inChild(body, extra = {}, { prefs = {}, second = false } = {}) { // sec
   try { const out = JSON.parse(execFileSync(process.execPath, ['-e', script], { env, encoding: 'utf8', windowsHide: true, timeout: 80000 })); if (out && out.threw) throw new Error(out.threw); return out; }
   finally { clean(tmp); }
 }
-const BEGIN = `const made = await hub.handlers['project-create'](null, { name: 'Shop', goal: 'A faster shop', folder: REPO, pc: 2, leadKey: LEAD }); if (made.error) throw new Error(made.error);
+const BEGIN = `const made = await hub.handlers['project-create'](null, { name: 'Shop', goal: 'A faster shop', folder: REPO, leadKey: LEAD }); if (made.error) throw new Error(made.error);
   hub.handlers.send(null, LEAD, '[STEP] go'); const la = await until(() => argvs()[0], 'the lead'); const lead = envOf(la); const start = (title, brief) => tool(lead, 'project_start_task', { title, brief });`;
 
 test('a lead starts workers: each in a copy of its own, a question is shown, the answer goes back, the next one starts, the lead is told', () => {

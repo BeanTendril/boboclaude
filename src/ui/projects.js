@@ -147,7 +147,7 @@
     const rm = button('ghost-btn tk-rm', 'Remove this project...', async () => { if (rm.dataset.sure) { const r = await M.projectRemove(p.id); if (r && r.error) note.textContent = r.error; return; } rm.dataset.sure = '1'; rm.textContent = 'Remove it? Its chats, copies and branches stay'; setTimeout(() => { if (rm.isConnected) { delete rm.dataset.sure; rm.textContent = 'Remove this project...'; } }, 5000); });
     const folder = button('tk-folder', '', () => { if (M.reveal && p.leadKey) M.openFile ? M.openFile(p.folder) : null; }, p.folder); folder.append(ic('folder', 14), el('span', null, p.folder)); folder.disabled = !M.openFile;
     return [field('Name', name), field('Goal', goal), el('h3', 'tk-h3', 'What it remembers'), mem, add, el('h3', 'tk-h3', 'How it runs'), field('Workers start', seg(p.where, [['pc', 'On this PC', 'pc'], ['cloud', "In Claude's cloud", 'cloud']], (v) => save({ where: v })), p.repo ? 'The lead can pick the other place for a task, and you can move one at any time.' : 'This folder is not in git, so its workers run on this PC, in the folder itself.'),
-      field('At once on this PC', seg(p.pc, [[1, '1'], [2, '2'], [3, '3']], (v) => save({ pc: v })), 'Each one needs about 1.5 GB of memory. The others wait their turn.'), field("At once in Claude's cloud", seg(p.cloud, [[1, '1'], [2, '2'], [4, '4'], [6, '6'], [8, '8']], (v) => save({ cloud: v }))), field('Folder', folder), note, rm];
+      field('Folder', folder), note, rm];
   }
 
   // ---------- a new project ----------

@@ -93,7 +93,7 @@ html[data-chat="new"]:not(.phone) .crumb-proj { cursor: pointer; } html[data-cha
 .user-wrap:hover .stamp, .user-wrap:focus-within .stamp, .user-wrap.queued .stamp { opacity: 1; }
 .stamp .icon-btn { width: 24px; height: 24px; border-radius: var(--r-row); }
 .stamp-text { padding: 0 4px; }
-.user-wrap .cp-row { margin-top: -22px; }
+.user-wrap .stamp .cp-row { margin: 0 4px 0 0; }
 .msg.assistant { gap: 8px; }
 .body { font-size: 14.5px; line-height: 1.65; }
 .code { border-radius: var(--r-ctl); }
