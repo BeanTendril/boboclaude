@@ -197,6 +197,7 @@ function groupHead(id, name, count, opts = {}) {
   head.onclick = () => { collapsed[id] = !collapsed[id]; M.setCollapsed(collapsed); renderSide(); };
   if (opts.menu) { head.oncontextmenu = (e) => { e.preventDefault(); if (!isPhone()) opts.menu(); }; longPress(head, opts.menu); }
   if (opts.dropTo) dropTarget(head, (k) => M.organise({ kind: 'move', key: k, to: opts.dropTo }));
+  if (opts.folder && !isPhone()) folderDrag(head, opts.folder);
   return head;
 }
 // A drop target for a dragged chat: highlights while a chat is over it, then runs `onDrop(key)`.
@@ -205,6 +206,27 @@ function dropTarget(node, onDrop) {
   node.ondragleave = () => node.classList.remove('drop-into');
   node.ondrop = (e) => { e.preventDefault(); const k = drag; clearDrop(); if (k) onDrop(k); };
   return node;
+}
+// A folder's heading is dragged above or below another folder (Dec 28, 2026); a chat dropped on it still goes into it.
+let dragFolder = null;
+function folderDrag(head, id) {
+  const chatOver = head.ondragover; const chatDrop = head.ondrop;
+  const lower = (e) => { const r = head.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+  const clear = () => head.classList.remove('drop-before', 'drop-after');
+  head.draggable = true;
+  head.ondragstart = (e) => { dragFolder = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); };
+  head.ondragend = () => { dragFolder = null; };
+  head.ondragover = (e) => {
+    if (!dragFolder) return chatOver(e);
+    if (dragFolder === id) return;
+    e.preventDefault(); head.classList.toggle('drop-after', lower(e)); head.classList.toggle('drop-before', !lower(e));
+  };
+  head.addEventListener('dragleave', clear);
+  head.ondrop = (e) => {
+    if (!dragFolder) return chatDrop(e);
+    e.preventDefault(); clear(); const from = dragFolder; dragFolder = null;
+    M.organise({ kind: 'move-folder', id: from, to: id, after: lower(e) });
+  };
 }
 // The New chat button says "Draft" too when the new chat has something unsent (in place of its Ctrl N hint).
 function newDraftMark() {
@@ -306,7 +328,7 @@ function renderSide() {
   // Your folders (in your order)
   for (const f of org.folders) {
     const items = f.order.map((k) => byKey.get(k)).filter(Boolean).filter((s) => !placed.has(s.key));
-    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', cls: 'sect', dropTo: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
+    add(headFor('__f_' + f.id, f.name, items.length, { icon: 'folder', cls: 'sect', dropTo: f.id, folder: f.id, menu: () => M.folderMenu(f.id), title: 'Your folder. Drag chats in; right-click to rename or delete.' }));
     if (!collapsed['__f_' + f.id]) for (const s of items) addRow(s, f.id);
     for (const s of items) placed.add(s.key);
   }

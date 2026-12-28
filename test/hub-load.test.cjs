@@ -47,6 +47,22 @@ test('every window call has a hub handler or is desktop-only', () => {
   assert.deepEqual(missing, []);
 });
 
+test('a folder dragged above or below another takes that place', () => {
+  const got = inChild(`
+    const hub = createAppHub({ root: DATA, host: recordingHost(), opts: { where: 'server', browsers: false } });
+    hub.start(); const org = (op) => hub.handlers.organise(null, op);
+    for (const name of ['a', 'b', 'c']) await org({ kind: 'new-folder', name });
+    const folders = () => rec.filter(([ch]) => ch === 'org').pop()[1].folders;
+    const id = (n) => folders().find((f) => f.name === n).id; const names = () => folders().map((f) => f.name).join('');
+    const seen = [];
+    await org({ kind: 'move-folder', id: id('c'), to: id('a') }); seen.push(names());
+    await org({ kind: 'move-folder', id: id('c'), to: id('b'), after: true }); seen.push(names());
+    await org({ kind: 'move-folder', id: id('a'), to: 'gone' }); await org({ kind: 'move-folder', id: id('a'), to: id('a') }); seen.push(names());
+    await org({ kind: 'move-folder', id: id('a'), dir: 1 }); seen.push(names());
+    return seen;`);
+  assert.deepEqual(got, ['cab', 'abc', 'abc', 'bac']);
+});
+
 test('events leave through host.emit', () => {
   const got = inChild(`
     const hub = createAppHub({ root: DATA, host: recordingHost(), opts: { where: 'server', browsers: false } });
