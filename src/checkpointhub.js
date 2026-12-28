@@ -126,7 +126,7 @@ function createCheckpointHub(d) {
   }
 
   // ---------- rewind ----------
-  async function rewind(key, n, what) {
+  async function rewind(key, n, what, quiet) { // quiet: asked for by a guest, so a fork does not open in this PC's window (Dec 28, 2026)
     what = ['files', 'chat', 'both', 'fork', 'forkboth'].includes(what) ? what : 'files'; // chat/both: this chat goes back (Dec 21, 2026); fork/forkboth: a new chat, as chat/both did before
     const rec = recOf(key, n); if (!rec) return { error: 'There is no saved copy for that message.' };
     const doFiles = what !== 'chat' && what !== 'fork'; const doChat = what !== 'files'; const inPlace = what === 'chat' || what === 'both';
@@ -139,7 +139,7 @@ function createCheckpointHub(d) {
       out.rewound = true; out.leaf = w.leaf;
       if (s0.engine === 'mixed' && d.mixedCut) d.mixedCut(key, rec.turnAt);
     } else if (doChat) { // the fork first: it changes nothing in the folder, and the original chat stays
-      const f = await d.forkChat(key, { upTo: rec.pos || null, turnAt: rec.turnAt || 0 });
+      const f = await d.forkChat(key, { upTo: rec.pos || null, turnAt: rec.turnAt || 0, quiet });
       if (f.error) return { error: f.error };
       out.forkKey = f.key;
     }
@@ -211,7 +211,7 @@ function createCheckpointHub(d) {
 
   d.handle('checkpoints', (_e, key) => stateOf(String(key || '')));
   d.handle('checkpoint-info', (_e, key, n) => info(String(key || ''), n));
-  d.handle('rewind', (_e, key, n, what) => rewind(String(key || ''), n, String(what || '')));
+  d.handle('rewind', (_e, key, n, what, quiet) => rewind(String(key || ''), n, String(what || ''), quiet === true));
   d.handle('rewind-redo', (_e, key) => redo(String(key || '')));
   d.handle('checkpoint-now', (_e, key) => now(String(key || '')));
   d.handle('checkpoint-mode', (_e, m) => setMode(String(m || '')));

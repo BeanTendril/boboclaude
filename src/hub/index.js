@@ -1316,11 +1316,17 @@ async function deleteChat(key) {
       + `This erases its history from your PC. It cannot be undone, and it disappears from ${s.engine === 'codex' ? 'the Codex app and the terminal' : s.engine === 'antigravity' ? 'Antigravity' : 'Orca, the terminal and the Claude app'} too.\n\nFile: ${s.file}`,
   });
   if (r.response !== 1) return;
-  const err = await eraseChat(s);
-  if (err) { host.message({ type: 'error', message: 'Could not delete it.', detail: err }); return; }
-  forgetChat(key);
+  const err = await dropChat(s);
+  if (err) host.message({ type: 'error', message: 'Could not delete it.', detail: err });
+}
+// the deleting itself, once somebody said yes (a guest is asked in their own window, Dec 28, 2026): '' when done, else what went wrong
+async function dropChat(s) {
+  if (runs.has(s.key)) return 'This chat is running right now. Stop it first, then delete it.';
+  const err = await eraseChat(s); if (err) return err;
+  forgetChat(s.key); if (termHub) termHub.closeChat(s.key);
   savePrefs(); pushOrg(); refreshSessions();
-  if (view?.key === key) { openChat('new'); send('select', 'new'); }
+  if (view?.key === s.key) { openChat('new'); send('select', 'new'); }
+  return '';
 }
 // A chat's files, gone: its history (Codex deletes its own chat, files and records; the file is removed here only if Codex
 // cannot), the Claude app's record of it, Antigravity's journal, the side folder (helpers, tool output), and for a mixed
@@ -1375,11 +1381,8 @@ async function deleteMixed(s) { // its record and each engine's file for it
     detail: 'This erases its history from your PC, from every engine that answered it. It cannot be undone.\n\nFiles:\n' + (s.parts || []).map((x) => x.file).join('\n'),
   });
   if (r.response !== 1) return;
-  const err = await eraseChat(s);
-  if (err) { host.message({ type: 'error', message: 'Could not delete it.', detail: err }); return; }
-  forgetChat(s.key);
-  savePrefs(); pushOrg(); refreshSessions();
-  if (view?.key === s.key) { openChat('new'); send('select', 'new'); }
+  const err = await dropChat(s);
+  if (err) host.message({ type: 'error', message: 'Could not delete it.', detail: err });
 }
 handle('export-chat', (_e, key) => exportChat(key));
 async function exportChat(key) {
@@ -1606,7 +1609,7 @@ handle('side-new', async (_e, parentKey, minutes) => { const r = await createSid
 // gets its name in Codex's own list; a mixed chat: each part so, in a new record with its finished turns. A reply still
 // being written is not part of the copy. The fork keeps the chat's account, model and folder, and opens at once.
 const NOTHING_TO_FORK = 'Nothing in this chat to copy yet. Wait for its first reply to finish, then fork it.';
-async function forkChat(key, { upTo = null, turnAt = 0 } = {}) { // "Rewind to here" (Dec 18, 2026): upTo = copy the Claude history through this entry only; turnAt = a shared chat keeps only the turns before it
+async function forkChat(key, { upTo = null, turnAt = 0, quiet = false } = {}) { // "Rewind to here" (Dec 18, 2026): upTo = copy the Claude history through this entry only; turnAt = a shared chat keeps only the turns before it
   if (!key || key === 'new' || key.startsWith('new:')) return { error: 'Send the first message, then fork the chat.' };
   const s = sessions.find((x) => x.key === key);
   if (!s) return { error: 'That chat is not in the list any more.' };
@@ -1651,7 +1654,7 @@ async function forkChat(key, { upTo = null, turnAt = 0 } = {}) { // "Rewind to h
   if (folder) { const f = prefs.folders.find((x) => x.id === folder); setFolder(newKey, folder, f && f.order.includes(key) ? f.order.indexOf(key) + 1 : undefined); }
   savePrefs(); pushOrg();
   for (let i = 0; i < 20 && !sessions.some((x) => x.key === newKey); i += 1) { refreshSessions(); if (!sessions.some((x) => x.key === newKey)) await new Promise((r) => setTimeout(r, 150)); }
-  if (sessions.some((x) => x.key === newKey)) { openChat(newKey); send('select', newKey); }
+  if (!quiet && sessions.some((x) => x.key === newKey)) { openChat(newKey); send('select', newKey); }
   return { key: newKey, title: name };
 }
 function forkFromMenu(key) {
@@ -3209,7 +3212,7 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     },
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
-phone = createMobileHub({ guests: () => guests, guestTodo, rows: () => lastRows, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+phone = createMobileHub({ forkChat, dropChat, opened: (k) => { reviewHub.onOpen(k); termHub.onOpen(k); }, guests: () => guests, guestTodo, rows: () => lastRows, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: makeMixed, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 let guests = null; // src/guests.js
