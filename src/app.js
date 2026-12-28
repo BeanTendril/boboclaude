@@ -1118,14 +1118,14 @@ function saidNodes(k, taken) { // taken: Claude has read it, so it sits inside t
   const live = lives[k]; if (!live || live.done || live.error || !live.said || !live.said.length || !cur) return [];
   const same = (t) => t.replace(/\r\n/g, '\n').trim();
   const landed = (m) => cur.items.some((it) => it.role === 'user' && same(it.text) === same(m.text) && (tsOf(it) || 0) >= m.at - 2000);
-  const firstWaiting = live.said.find((m) => !m.taken && !m.now); // "Read it now" once: it stops the step for all of them
+  const firstWaiting = live.said.find((m) => !m.taken && !m.now && !m.reading); // one button: it stops the step for all that wait
   return live.said.filter((m) => !!m.taken === taken && !landed(m)).map((m) => {
     const w = el('div', 'user-wrap live-part said');
     const row = el('div', 'stamp said-row');
-    row.append(el('span', 'said-words', m.taken ? 'Claude has it' : live.reading ? 'Stopping the step it is on: Claude reads it now' : m.now ? 'Sent now: Claude stops the step it is on and reads it' : 'Sent: Claude reads it after the step it is on'));
+    row.append(el('span', 'said-words', m.taken ? 'Claude has it' : m.reading ? 'Stopping the step it is on: Claude reads it now' : m.now ? 'Sent now: Claude stops the step it is on and reads it' : 'Sent: Claude reads it after the step it is on'));
     const acts = el('span', 'said-acts'); // the two buttons stay together when the row wraps
     if (!m.taken && m.id) {
-      if (m === firstWaiting && !live.reading && M.readNow) {
+      if (m === firstWaiting && M.readNow) {
         const rd = el('button', 'q-now said-read', 'Read it now'); rd.type = 'button';
         rd.title = 'Stops the step Claude is on (its command, or a helper it waits for) so Claude reads your message now';
         rd.onclick = () => { rd.disabled = true; M.readNow(k); };

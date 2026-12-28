@@ -96,11 +96,14 @@ test('Read it now: a message waiting behind the step is read at once', () => {
     const t0 = Date.now();
     await hub.handlers.send(null, K, 'just answer the buyer one');
     const ok = await hub.handlers['read-now'](null, K);
-    const reading = !!live().reading;
+    const reading = !!live().said[0].reading;
+    await hub.handlers.send(null, K, 'and one more'); // typed after the press: the stop does not cover it
+    const later = !!live().said[1].reading;
     await until(() => ends() >= 1, 15000, 'the reply');
-    return { ok, reading, ms: Date.now() - t0, texts: texts(), again: await hub.handlers['read-now'](null, K) };`);
+    return { ok, reading, later, ms: Date.now() - t0, texts: texts(), again: await hub.handlers['read-now'](null, K) };`);
   assert.equal(got.ok, true);
   assert.equal(got.reading, true, 'the window can say the step is being stopped');
+  assert.equal(got.later, false, 'the later message keeps its own Read it now');
   assert.ok(got.ms < 2500, 'the 3 s step was cut short: ' + got.ms);
   assert.match(got.texts, /ANSWER just answer the buyer one/);
   assert.equal(got.again, false, 'nothing runs any more');
