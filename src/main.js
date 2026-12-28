@@ -85,6 +85,7 @@ const desktopHost = {
   restart: () => { // the portable .exe unpacks to a temp folder that goes away: start the .exe itself again (Dec 28, 2026)
     const o = process.env.PORTABLE_EXECUTABLE_FILE ? { execPath: process.env.PORTABLE_EXECUTABLE_FILE } : {};
     if (gateway) o.args = [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])];
+    try { updater?.apply(); } catch (e) { console.error('update not applied: ' + e.message); } // the old one starts again
     app.relaunch(o); app.exit(0); }, // as it is now: with its window or without
   // Keep the PC awake while a run or helper agent works (Dec 18, 2026): the hub tells; the server's host has no such method.
   keepAwake(on) {
@@ -98,6 +99,9 @@ const desktopHost = {
 
 // a chat that finished or asks also reaches the paired phone, through Firebase (Dec 27, 2026; server/mobile/fcm.js)
 if (phone) desktopHost.push = (m) => (gateway ? gateway.push(m) : 0);
+// Updates from the GitHub releases (Dec 28, 2026): only for an installed app, never a source checkout
+const updater = app.isPackaged && process.platform === 'win32'
+  ? require('./selfupdate').create({ appDir: app.getAppPath(), portableExe: process.env.PORTABLE_EXECUTABLE_FILE, version: app.getVersion() }) : null;
 const hub = createAppHub({ root: root(), host: desktopHost, opts: { where: 'desktop', browsers: true } });
 for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; });
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
@@ -171,6 +175,10 @@ app.on('second-instance', (_e, _argv, _dir, data) => {
   if (what === 'stop') { if (phone) app.quit(); } else if (what === 'window') app.whenReady().then(showWindow);
 });
 app.whenReady().then(async () => {
+  if (updater) {
+    const look = () => updater.check().then((found) => { if (found) hub.updateStaged(found); }).catch((e) => console.error('update check: ' + e.message)); // offline: next time
+    setTimeout(look, 15000); setInterval(look, 3 * 3600e3);
+  }
   hub.start(); if (wants === 'window') createWindow(); else hub.handlers.init(); // init: what a window asks for first; it may be asked again
   if (!phone) return; await openGateway();
   if (!gateway && !win) { hub.closing(); hub.shutdown(); app.exit(1); } // never a process nobody can see or reach

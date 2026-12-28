@@ -1985,15 +1985,13 @@ M.onQueue((d) => {
 });
 const prefsBy = {};
 M.onPrefs((p) => { prefsBy[p.key] = p; if ((cur ? cur.key : 'new') === p.key) { prefs = p; renderPicker(); renderCtx(); } });
-// An update to the app landed: offer a restart that waits until no chat is running.
+// An update landed: a green button in the top bar, like Discord's. It waits until no chat is running.
 if (M.onUpdate) M.onUpdate((u) => {
-  let row = $('#update'); if (!row) { row = el('div', 'update-row'); row.id = 'update'; $('.side-top').after(row); }
-  row.textContent = '';
-  row.append(iconEl('refresh', 14), el('span', 'grow', u.waiting ? 'Restarts when running chats finish' : 'Update ready'));
-  const b = el('button', 'ghost-btn', u.waiting ? 'Now' : 'Restart'); b.type = 'button';
-  b.title = u.waiting ? 'Restart right away: running chats stop' : 'Restart to load the update (waits for running chats to finish)';
-  b.onclick = () => M.restart(!u.waiting);
-  row.append(b);
+  const b = $('#update'); b.hidden = false; b.textContent = '';
+  const text = u.page ? 'Get the new version' : u.waiting ? 'Updating after chats - now' : 'Update';
+  b.append(iconEl('refresh', 14), el('span', null, text));
+  b.title = u.page ? 'This version has to be downloaded by hand' : u.waiting ? 'Restart right away: running chats stop' : `Restart to load ${u.version ? 'version ' + u.version : 'the update'} (waits for running chats to finish)`;
+  b.onclick = () => (u.page ? M.openExternal(u.page) : M.restart(!u.waiting));
 });
 M.onSelect((k) => M.open(k));
 

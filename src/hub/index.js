@@ -848,7 +848,7 @@ handle('refresh-usage', () => refreshUsage(true));
 handle('init', () => {
   lastPushed = '';
   if (!commands.length) { try { commands = JSON.parse(fs.readFileSync(commandsFile(), 'utf8')); } catch { /* first run */ } }
-  if (!global.__probed) { global.__probed = true; setTimeout(() => refreshUsage(true), 4000); setInterval(() => refreshUsage(), 3 * 60 * 1000); setInterval(() => refreshGemini(), 30 * 1000); setInterval(() => refreshCodex(), 60 * 1000); refreshCommands(); setInterval(refreshCommands, 30 * 60 * 1000); scheduleResetCheck(); } refreshModels(); pushAccounts(); pushOrg(); send('search-status', searchStatus); refreshSessions(); refreshDots(true).catch(() => {}); pushSides(true); send('collapsed', prefs.collapsed); if (updateReady) send('update', { ready: true, waiting: restartWhenIdle }); return true; });
+  if (!global.__probed) { global.__probed = true; setTimeout(() => refreshUsage(true), 4000); setInterval(() => refreshUsage(), 3 * 60 * 1000); setInterval(() => refreshGemini(), 30 * 1000); setInterval(() => refreshCodex(), 60 * 1000); refreshCommands(); setInterval(refreshCommands, 30 * 60 * 1000); scheduleResetCheck(); } refreshModels(); pushAccounts(); pushOrg(); send('search-status', searchStatus); refreshSessions(); refreshDots(true).catch(() => {}); pushSides(true); send('collapsed', prefs.collapsed); if (updateReady) send('update', { ready: true, waiting: restartWhenIdle, ...newer }); return true; });
 let firstOpen = true;
 handle('open', (_e, key) => {
   // after an update restart, the window's first "New chat" becomes the chat you were in
@@ -2704,13 +2704,16 @@ function srcStamp() {
 }
 const bootStamp = srcStamp(); let updateReady = false; let restartWhenIdle = false;
 every(() => { if (!updateReady && srcStamp() > bootStamp + 1000) { updateReady = true; send('update', { ready: true }); } }, 20000);
+// a newer release is downloaded (src/selfupdate.js, desktop only): the same button, and apply() runs at the restart
+let newer = null;
+function updateStaged(found) { newer = found; updateReady = true; send('update', { ready: true, waiting: restartWhenIdle, ...newer }); }
 function restartApp() {
   try { if (view && view.key && view.key !== 'new') prefs.reopen = view.key; savePrefsNow(); } catch { /* best effort */ } // come back to the same chat
   try { history.saveCache(path.join(root(), 'index-cache.json')); } catch { /* best effort */ }
   host.restart();
 }
 handle('restart', (_e, whenIdle) => {
-  if ((runs.size || P.busy()) && whenIdle !== false) { restartWhenIdle = true; send('update', { ready: true, waiting: true }); return 'waiting'; }
+  if ((runs.size || P.busy()) && whenIdle !== false) { restartWhenIdle = true; send('update', { ready: true, waiting: true, ...newer }); return 'waiting'; }
   for (const r of runs.values()) r.handle?.stop();
   stopAllProcs(); killProcsNow();
   restartApp(); return 'now';
@@ -3194,7 +3197,7 @@ function createAppHub({ root: dir, host: h, opts = {} }) {
   if (created) throw new Error('one hub per process');
   created = true; rootDir = dir; host = h; hubOpts = { ...hubOpts, ...opts };
   return {
-    handlers, client: phone.client, actions: act, start, focused, closing, shutdown, resync, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
+    handlers, client: phone.client, actions: act, start, focused, closing, shutdown, resync, updateStaged, readLastReply, notify: notifyAway, // notify(event): the hook for scheduled runs (package E, Dec 18, 2026)
     recentFolders: () => [...new Set(sessions.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.cwd).filter(Boolean))], // the folders the chats ran in, newest first
     windowBounds: { get: () => prefs.bounds, set: (b) => { prefs.bounds = b; savePrefs(); } }, // the desktop window's size and place
   };

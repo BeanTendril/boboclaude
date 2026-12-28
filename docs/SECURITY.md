@@ -23,6 +23,10 @@ Claude Code's "Trust this folder?" and "Upload this repository?" (a project's cl
 ## Not protected against
 Someone who already works on your PC as you, a chat you gave full rights and told to do something harmful, and the services themselves (Anthropic, OpenAI, Google, GitHub), whose own rules apply to what your accounts send them.
 
+## Updates (Dec 28, 2026)
+
+An installed Windows app asks GitHub for the newest release of BeanTendril/boboclaude at start and every 3 hours, downloads it and checks it against the SHA-256 GitHub gives, and installs it only when you press **Update**. So whoever can publish a release there can change the app on your PC. The files are not code signed.
+
 ## Phone notifications (Dec 27, 2026)
 
 Off until the person puts the key of their own Firebase project at `<data folder>/fcm-key.json`. A notification carries the chat's name and a short line (a question, how a reply ended): **Google sees that text**. The key never goes to the phone, to git or into an export.

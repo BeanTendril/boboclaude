@@ -1009,6 +1009,9 @@ html.phone .ut-act { height: 44px; }
 @media (prefers-reduced-motion: reduce) { .undo-toast, .undo-toast.leaving { animation: none; } }
 /* ---------- the review loop (Dec 18, 2026): the Changes panel, review comments, Watch this PR ---------- */
 /* the header button: an icon and "3 files changed"; beside a panel only the number is left */
+.upd-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: var(--done); color: var(--bg); font: 600 12px var(--sans); cursor: pointer; }
+.upd-btn[hidden] { display: none; }
+html.phone .upd-btn { height: 44px; }
 .chg-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--fg-3); font: 500 12px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color 120ms, color 120ms; }
 .chg-btn:hover { background: var(--hover); color: var(--fg); }
 .chg-btn.has { color: var(--fg-2); }

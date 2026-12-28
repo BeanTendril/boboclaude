@@ -64,7 +64,7 @@ jobs:
           test/mobile-gateway-asks.test.cjs
           test/mobile-gateway-changes.test.cjs
           test/mobile-gateway-helper.test.cjs
-          test/mobile-gateway-organise.test.cjs test/mobile-fcm.test.cjs test/reset-at.test.cjs test/todo.test.cjs test/phonesetup.test.cjs test/resetnews.test.cjs
+          test/mobile-gateway-organise.test.cjs test/mobile-fcm.test.cjs test/reset-at.test.cjs test/todo.test.cjs test/phonesetup.test.cjs test/selfupdate.test.cjs test/resetnews.test.cjs
           test/mobile-gateway-memory.test.cjs
           test/mobile-gateway-todo.test.cjs
           test/mobile-gateway-commands.test.cjs
