@@ -86,7 +86,7 @@ const desktopHost = {
     const o = process.env.PORTABLE_EXECUTABLE_FILE ? { execPath: process.env.PORTABLE_EXECUTABLE_FILE } : {};
     if (gateway) o.args = [...process.argv.slice(1).filter((a) => a !== '--host'), ...(win ? [] : ['--host'])];
     let handed = false;
-    try { handed = !!updater?.apply(o.args || process.argv.slice(1)); } catch (e) { console.error('update not applied: ' + e.message); } // the old one starts again
+    try { handed = !!updater?.apply(o.args || process.argv.slice(1)); } catch (e) { hostLog('update not applied: ' + e.message); } // the old one starts again
     if (!handed) app.relaunch(o);
     app.exit(0); }, // as it is now: with its window or without
   // Keep the PC awake while a run or helper agent works (Dec 18, 2026): the hub tells; the server's host has no such method.
@@ -178,7 +178,7 @@ app.on('second-instance', (_e, _argv, _dir, data) => {
 });
 app.whenReady().then(async () => {
   if (updater) {
-    const look = () => updater.check().then((found) => { if (found) hub.updateStaged(found); }).catch((e) => console.error('update check: ' + e.message)); // offline: next time
+    const look = () => updater.check().then((found) => { if (found) hub.updateStaged(found); }).catch((e) => hostLog('update check: ' + e.message)); // offline: next time
     setTimeout(look, 15000); setInterval(look, 3 * 3600e3);
   }
   hub.start(); if (wants === 'window') createWindow(); else hub.handlers.init(); // init: what a window asks for first; it may be asked again

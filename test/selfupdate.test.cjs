@@ -67,3 +67,16 @@ test('a release becomes a staged update, and apply puts it in place', async () =
     assert.equal(await u.create({ appDir: root, portableExe: exe, version: '1.5.0', fetch }).check(), null);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('the same needs: the installed package.json has no devDependencies', () => {
+  const root = tmp();
+  try {
+    const app = path.join(root, 'app'); const stage = path.join(root, 'stage');
+    put(app, { 'package.json': '{"dependencies":{"ws":"1"}}' });
+    put(stage, { 'package.json': '{"dependencies":{"ws":"1"},"devDependencies":{"electron":"33.2.1"}}' });
+    assert.equal(u.sameNeeds(app, stage, '33.2.1'), true);
+    assert.equal(u.sameNeeds(app, stage, '32.0.0'), false, 'another Electron');
+    put(stage, { 'package.json': '{"dependencies":{"ws":"2"}}' });
+    assert.equal(u.sameNeeds(app, stage, '33.2.1'), false, 'another dependency');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

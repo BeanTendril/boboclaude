@@ -48,8 +48,16 @@ function swapApp(appDir, stageDir) {
 const HELPER = `for ($i = 0; $i -lt 120; $i++) { try { [IO.File]::Replace($env:BOBO_NEW, $env:BOBO_EXE, [NullString]::Value); break } catch { Start-Sleep -Milliseconds 500 } }
 if ($env:BOBO_ARGS) { Start-Process -FilePath $env:BOBO_EXE -ArgumentList $env:BOBO_ARGS } else { Start-Process -FilePath $env:BOBO_EXE }`;
 function handOver(exe, staged, args, run) {
-  run('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', HELPER],
+  // through cmd's "start": a child spawned straight from the app, detached or not, never ran once the app had quit (Dec 28, 2026)
+  run('cmd.exe', ['/d', '/c', 'start', '', '/b', 'powershell.exe', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(HELPER, 'utf16le').toString('base64')],
     { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, BOBO_EXE: exe, BOBO_NEW: staged, BOBO_ARGS: args.join(' ') } }).unref();
+}
+
+// the build takes devDependencies out of the installed package.json, so Electron is compared with the one that runs
+function sameNeeds(appDir, stageDir, electron) {
+  const read = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const a = read(appDir); const b = read(stageDir); const wants = (b.devDependencies || {}).electron;
+  return JSON.stringify(a.dependencies || {}) === JSON.stringify(b.dependencies || {}) && (!electron || !wants || wants === electron);
 }
 
 function create({ appDir, portableExe = '', version, fetch: get = fetch, run = spawn }) {
@@ -75,8 +83,7 @@ function create({ appDir, portableExe = '', version, fetch: get = fetch, run = s
       // Windows' own tar reads zip; a tar from Git on the PATH does not
       execFileSync(process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', ['-xf', 'app.zip'], { cwd: stage, windowsHide: true });
       // shortcut: node_modules and Electron stay as they are; when they change, the person downloads the release by hand
-      const needs = (dir) => { const p = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); return JSON.stringify([p.dependencies || {}, (p.devDependencies || {}).electron]); };
-      if (needs(stage) !== needs(appDir)) { gone(stage); return (ready = { ...found, page: `https://github.com/${REPO}/releases/latest` }); }
+      if (!sameNeeds(appDir, stage, process.versions.electron)) { gone(stage); return (ready = { ...found, page: `https://github.com/${REPO}/releases/latest` }); }
     }
     return (ready = found);
   }
@@ -90,4 +97,4 @@ function create({ appDir, portableExe = '', version, fetch: get = fetch, run = s
   return { check, apply };
 }
 
-module.exports = { newer, pick, verify, swapApp, create };
+module.exports = { newer, pick, verify, swapApp, sameNeeds, create };
