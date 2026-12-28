@@ -19,6 +19,14 @@ Stuck, or want to be walked through it? Paste [the setup prompt](src/setup-promp
 
 No keys or accounts come with it: everything stays yours, on your computer. The released `.apk` has no phone notifications. For those, make your own free Firebase project, build the app with its `google-services.json` in `android/app/`, and put its service key at `%APPDATA%\Tasmeer Multi\fcm-key.json`.
 
+### Updating
+
+**Windows, version 1.4.2 or newer:** nothing to do. The app looks at this repository's releases at start and every 3 hours, downloads a new one in the background, and shows a green **Update** button in the top bar. Press it: it waits for running chats to finish, then restarts as the new version. If it says **Get the new version**, download it by hand.
+
+**Windows, older than 1.4.2:** close the app, download the new `.exe` from [the latest release](https://github.com/BeanTendril/boboclaude/releases/latest) and use that one from now on. Your chats, accounts and settings stay where they are.
+
+**Phone:** the phone app does not update itself. When a release has a newer `.apk`, install it over the old one; the pairing stays. (An `.apk` you built yourself, for notifications, is signed with your key: build the new version yourself too.)
+
 ## What's new
 
 **December 26, 2026**
