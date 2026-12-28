@@ -165,7 +165,7 @@ function answeredItem(content, ts) {
   for (const x of content) {
     if (x.type !== 'tool_result') continue;
     const t = resultText(x);
-    if (/^(Your questions have been answered|User has answered your question)/.test(t)) {
+    if (/^(Your questions have been answered|User has answered your question|The user answered)/.test(t)) {
       const pairs = []; const re = /"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g; let m;
       while ((m = re.exec(t)) && pairs.length < 8) pairs.push([m[1], m[2]]);
       return { role: 'answered', pairs, ts };
