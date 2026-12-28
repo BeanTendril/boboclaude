@@ -474,3 +474,14 @@ test('an account turned off is never used: not by auto-switch, not by hand, not 
   const off = inChild(sendAndWait('hello there') + 'return state();', { more: [], prefs: { accounts: ACCOUNTS.map((a) => (a.id === 'main-claude' ? { ...a, off: true } : a)) } });
   assert.deepEqual(off.runs, ['claude:c-two'], 'a message for an off account goes to one that is on');
 });
+
+test('the button never offers an account whose week is used up', () => {
+  const full = { at: Date.now(), windows: [{ label: '5-hour', used: 0, resetsAt: 0, resetsText: '' }, { label: 'Weekly', used: 100, resetsAt: Date.now() + 9e7, resetsText: '' }], status: '', extra: '' };
+  const got = inChild(`
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });
+    await hub.handlers.send(null, 'new', '[LIMIT] hello there');
+    await until(() => lives().some((d) => d.live && d.live.done && d.live.error), 15000, 'the error');
+    await wait(1000);
+    return state();`, { prefs: { autoSwitch: false }, env: { TM_FAKE_LIMIT_FOR: 'main' }, usage: { 'c-two': full } });
+  assert.equal(got.suggest, false);
+});

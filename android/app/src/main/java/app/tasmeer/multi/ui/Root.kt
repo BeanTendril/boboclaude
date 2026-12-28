@@ -1,5 +1,10 @@
 package app.tasmeer.multi.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import app.tasmeer.multi.Notify
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -34,7 +39,7 @@ private val ease = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 /** Which screen is shown. The chat's key is kept as well, so a killed app comes back to the same chat. */
 @Composable
-fun Root(repo: Repo) {
+fun Root(repo: Repo, tapped: String? = null, onTapped: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(repo) {
         repo.notices.collect { n ->
@@ -58,6 +63,10 @@ fun Root(repo: Repo) {
         // the screens may be new while the process is not (the app was swiped away): a chat nobody sees must not count as read on the PC
         LaunchedEffect(Unit) { if (screen == Screen.Chat) key?.let(repo::openChat) else repo.closeChat() }
         fun show(k: String) { key = k; repo.openChat(k); screen = Screen.Chat }
+        LaunchedEffect(tapped) { if (tapped != null) { show(tapped); onTapped() } }
+        // asked once the phone is paired: before that nothing could send one
+        val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && Notify.on(context)) allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
         var filesOf by rememberSaveable { mutableStateOf<String?>(null) } // the chat whose files are shown; it stays open below them
         fun back() { val of = filesOf; filesOf = null; if (screen == Screen.Artifacts && of != null) return show(of); if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
         LaunchedEffect(open?.key) {

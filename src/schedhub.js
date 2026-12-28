@@ -16,6 +16,17 @@ const CONTINUE_DELAY_MS = 60000; // a minute after the account's reset time
 const headName = (t) => String(t || '').replace(/["\]\r\n]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 60);
 const SCHEDULED_HEAD = (name) => `[Tasmeer Multi: Scheduled: ${headName(name)}]`;
 
+// When the stopped account has its limit back: the later reset of the windows that are used up. With none used up, the
+// time already known stands, or the soonest reset: once the 5 hours are back, the only reset left is often next week's,
+// and the chat must not wait for that (Dec 28, 2026).
+function resetAt(usage, l) {
+  const ws = ((usage && usage.windows) || []).filter((w) => w && w.resetsAt && w.resetsAt > (l.at || 0) - 1000);
+  const used = ws.filter((w) => typeof w.used === 'number' && w.used >= 99.5);
+  if (used.length) return Math.max(...used.map((w) => w.resetsAt));
+  const soon = ws.length ? Math.min(...ws.map((w) => w.resetsAt)) : 0;
+  return l.resetAt && soon ? Math.min(l.resetAt, soon) : l.resetAt || soon;
+}
+
 function createSchedHub(d) {
   const prefs = () => d.prefs();
   // The clock: tests move it with a file (TM_SCHEDULE_CLOCK_FILE holds milliseconds); otherwise the real one.
@@ -203,13 +214,7 @@ function createSchedHub(d) {
     const original = String(entry.contText || live.user || '').slice(0, 8000);
     return { at: now(), real: Date.now(), account: entry.acct.id, noRoom: !!noRoom, prompt: original, ran: ran || !!entry.contRan, cont: !!noRoom && prev < MAX_CONTINUES && (entry.contAgain === true || prefs().continueAtReset === true), n: prev };
   }
-  // When the stopped account has its limit back: the later reset of the windows that are used up, else the soonest one.
-  function resetAtOf(l) {
-    const u = (prefs().usage || {})[l.account]; const ws = ((u && u.windows) || []).filter((w) => w && w.resetsAt && w.resetsAt > (l.at || 0) - 1000);
-    const used = ws.filter((w) => typeof w.used === 'number' && w.used >= 99.5);
-    if (used.length) return Math.max(...used.map((w) => w.resetsAt));
-    return ws.length ? Math.min(...ws.map((w) => w.resetsAt)) : 0;
-  }
+  const resetAtOf = (l) => resetAt((prefs().usage || {})[l.account], l);
   const contView = (key) => {
     const l = (prefs().limited || {})[key]; if (!l || !l.noRoom || (l.n || 0) >= MAX_CONTINUES + 1) return null;
     const r = l.cont ? l.resetAt || resetAtOf(l) : 0;
@@ -250,4 +255,4 @@ function createSchedHub(d) {
   };
 }
 
-module.exports = { createSchedHub, SCHEDULED_HEAD, headName };
+module.exports = { createSchedHub, SCHEDULED_HEAD, headName, resetAt };

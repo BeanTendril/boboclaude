@@ -22,3 +22,7 @@ Claude Code's "Trust this folder?" and "Upload this repository?" (a project's cl
 
 ## Not protected against
 Someone who already works on your PC as you, a chat you gave full rights and told to do something harmful, and the services themselves (Anthropic, OpenAI, Google, GitHub), whose own rules apply to what your accounts send them.
+
+## Phone notifications (Dec 27, 2026)
+
+Off until the person puts the key of their own Firebase project at `<data folder>/fcm-key.json`. A notification carries the chat's name and a short line (a question, how a reply ended): **Google sees that text**. The key never goes to the phone, to git or into an export.

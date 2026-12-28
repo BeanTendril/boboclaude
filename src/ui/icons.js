@@ -52,6 +52,7 @@
     cut: '<circle cx="4.5" cy="11.25" r="1.75"/><circle cx="11.5" cy="11.25" r="1.75"/><path d="M5.6 9.9L11.5 2.75M10.4 9.9L4.5 2.75"/>',
     paste: '<rect x="3.25" y="3.5" width="9.5" height="10" rx="1.5"/><path d="M6 3.5V2.5h4v1M6 3.5v1.25h4V3.5"/>',
     shield: '<path d="M8 2.5l4.75 1.75v3.5c0 3-2.1 4.9-4.75 5.75-2.65-.85-4.75-2.75-4.75-5.75v-3.5z"/>', // unattended runs: what they may do
+    phone: '<rect x="4.5" y="1.75" width="7" height="12.5" rx="1.5"/><path d="M7 12h2"/>', // Connect phone
     bell: '<path d="M4.25 11V7.25a3.75 3.75 0 0 1 7.5 0V11l1 1.25H3.25zM6.75 13.75h2.5"/>', // messages when you are away
     note: '<path d="M3.75 2.75h6l2.5 2.5v8h-8.5z"/><path d="M6 7.5h4M6 10h4"/>', // notes given to every chat
     arrowUp: '<path d="M8 13V3.25M4.25 7L8 3.25 11.75 7"/>',

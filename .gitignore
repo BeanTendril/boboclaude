@@ -14,3 +14,5 @@ web-tabs-v1/
 *.log
 Thumbs.db
 .DS_Store
+*firebase-adminsdk*.json
+fcm-key.json

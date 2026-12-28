@@ -4,7 +4,10 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services) apply false
 }
+// Notifications need the person's own Firebase project; without its file the app builds and runs, just without them.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 // The release key lives outside the repo: %USERPROFILE%\.tasmeer-android\signing.properties
 // (storeFile, storePassword, keyAlias, keyPassword). android/signing.properties, which git ignores, wins when it exists.
@@ -28,8 +31,8 @@ android {
         applicationId = "app.tasmeer.multi"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -95,6 +98,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.firebase.messaging)
     implementation(libs.commonmark)
     implementation(libs.commonmark.tables)
     implementation(libs.commonmark.strikethrough)

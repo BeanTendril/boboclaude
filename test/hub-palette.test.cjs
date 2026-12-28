@@ -97,13 +97,13 @@ test('the palette presses the same buttons the window has for the rest (new chat
     const mk = (phone) => { window.TMPalette.init({ isPhone: () => phone, curKey: () => CHAT, session: (k) => ({ key: k, engine: 'claude', cwd: 'x', title: 'T' }), meta: () => ({}), titleOf: (s) => s.title, sessions: () => [], isSide: () => false,
       canKeepAwake: () => true, keeps: () => [], changesAvailable: () => true, where: () => '', folders: () => [], focusSearch: () => clicks.push('focusSearch'), openChat() {}, openFolder() {} }); return window.TMPalette.actions(); };
     const desk = mk(false); const out = {};
-    for (const t of ['New chat', 'Switch theme', 'Check usage now', 'Open Settings', 'Show or hide the chat list', 'Open Changes', 'Stash the message you are typing', 'Search chats']) { const n = clicks.length; await desk.find((x) => x.title === t).run(); out[t] = clicks.slice(n); }
+    for (const t of ['New chat', 'Switch theme', 'Check usage now', 'Open Settings', 'Show or hide the chat list', 'Open Changes', 'Search chats']) { const n = clicks.length; await desk.find((x) => x.title === t).run(); out[t] = clicks.slice(n); }
     await desk.find((x) => x.title === 'Mark all chats as read').run();
     const phone = mk(true); const n = clicks.length; await phone.find((x) => x.title === 'Open Settings').run(); out.phoneSettings = clicks.slice(n);
     return { out, marked: marked.length, phoneHas: phone.map((x) => x.title).filter((t) => /chat list|awake|Stash/.test(t)) };`);
   assert.deepEqual(got.out['New chat'], ['#new']); assert.deepEqual(got.out['Switch theme'], ['#theme']); assert.deepEqual(got.out['Check usage now'], ['#usage-refresh']);
   assert.deepEqual(got.out['Open Settings'], ['#settings-btn']); assert.deepEqual(got.out['Show or hide the chat list'], ['#side-toggle']); assert.deepEqual(got.out['Open Changes'], ['#changes-btn']);
-  assert.deepEqual(got.out['Stash the message you are typing'], ['#stash-btn']); assert.deepEqual(got.out['Search chats'], ['focusSearch']);
+  assert.ok(!('Stash the message you are typing' in got.out)); assert.deepEqual(got.out['Search chats'], ['focusSearch']);
   assert.equal(got.marked, 1); assert.deepEqual(got.out.phoneSettings, ['#phone-more'], 'on the phone Settings is the menu button'); assert.deepEqual(got.phoneHas, [], 'no desktop-only items on the phone');
 });
 

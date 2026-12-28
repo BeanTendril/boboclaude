@@ -8,6 +8,14 @@ const host = { emit: (ch, d) => events.push([ch, d === undefined ? null : JSON.p
 const say = (o) => process.stdout.write('@@' + JSON.stringify(o) + '\n');
 const hub = createAppHub({ root: DATA, host, opts: { where: 'desktop', browsers: false } });
 hub.start(); hub.handlers.init();
+// Google's stand-in for the notification test: a key made here, and what would have been sent is kept
+const pushed = [];
+if (process.env.TM_FCM_FAKE) {
+  const { privateKey } = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048 });
+  require('fs').writeFileSync(path.join(DATA, 'fcm-key.json'), JSON.stringify({ project_id: 'p', private_key_id: '1', client_email: 'x@p', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }));
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => (!/googleapis\.com/.test(url) ? real(url, o) : url.includes('oauth2') ? { ok: true, json: async () => ({ access_token: 'at', expires_in: 3600 }) } : (pushed.push(JSON.parse(o.body).message), { ok: true }));
+}
 (async () => {
   const { createGateway } = require(path.join(SRC, 'server', 'mobile'));
   const gw = await createGateway({ hub, dataDir: DATA, port: Number(process.env.TM_GW_PORT) || 0, publicHost: 'tasmeer.example.com', log: (s) => process.stderr.write(s + '\n') });
@@ -15,6 +23,7 @@ hub.start(); hub.handlers.init();
     call: (name, ...args) => hub.handlers[name](null, ...args),
     events: (ch, from = 0) => events.slice(from).filter((e) => !ch || e[0] === ch).map((e) => e[1]),
     count: () => events.length,
+    push: async (m) => { pushed.length = 0; return { sent: await gw.push(m), pushed }; },
     quit: () => { gw.close(); hub.closing(); hub.shutdown(); setTimeout(() => process.exit(0), 50); return true; },
     die: () => process.exit(9), // as if the PC lost power: nothing is saved on the way out
     sendAndDie: (key, text) => { hub.client.send(key, text, []); process.exit(9); },

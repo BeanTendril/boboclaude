@@ -1,5 +1,9 @@
 package app.tasmeer.multi
 
+import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,13 +13,17 @@ import app.tasmeer.multi.ui.TasmeerTheme
 
 class MainActivity : ComponentActivity() {
     private val repo get() = (application as App).repo
+    private var tapped by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { TasmeerTheme { Root(repo) } }
+        if (savedInstanceState == null) tapped = intent.getStringExtra("chat") // a tapped notification names its chat
+        setContent { TasmeerTheme { Root(repo, tapped) { tapped = null } } }
     }
 
-    override fun onStart() { super.onStart(); repo.foreground() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); intent.getStringExtra("chat")?.let { tapped = it } }
+
+    override fun onStart() { super.onStart(); Notify.clear(this); repo.foreground() }
     override fun onStop() { super.onStop(); repo.background() }
 }

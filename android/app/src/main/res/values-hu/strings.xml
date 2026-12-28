@@ -172,4 +172,5 @@
     <string name="notice_kept">Ez már elindult</string>
     <string name="voice">Diktálás</string>
     <string name="voice_none">Ezen a telefonon nincs beszédfelismerés.</string>
+    <string name="notify_channel">Chatek</string>
 </resources>

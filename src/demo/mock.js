@@ -584,6 +584,12 @@
     return 'sent';
   }
   window.multi = {
+    // the to-do panel (Dec 28, 2026)
+    todoGet: async () => ({ mode: 'one', items: [{ id: '1', text: 'Make the login button bigger', prompt: 'In the sign-in screen, make the button 48 px high and check it on a phone width.', on: true }, { id: '2', text: 'Write the release note', prompt: '', on: true }, { id: '3', text: 'Old idea, not now', prompt: '', on: false }] }),
+    todoSave: async () => true, todoPrompt: async (_k, t) => ({ prompt: 'Do this: ' + t }), todoRun: async () => ({}),
+    // Settings > Connect phone (Dec 28, 2026)
+    phoneStatus: async () => ({ enabled: true, running: true, address: 'my-pc.tail1234.ts.net', port: 7879, devices: [{ id: '1', name: 'Old phone', lastSeen: Date.now() }], pending: [{ id: '2', name: 'New phone', check: '481 920' }] }),
+    phoneSave: async () => window.multi.phoneStatus(), phoneCode: async () => ({ code: 'ABCD-EFGH' }), phoneConfirm: async () => window.multi.phoneStatus(), phoneRemove: async () => window.multi.phoneStatus(),
     onSelectMode: on('select-mode'), // several chats at once (Dec 20, 2026)
     onAccounts: on('accounts'), onSessions: on('sessions'), onView: on('view'), onAppend: on('append'), onPrepend: on('prepend'),
     onLive: on('live'), onPrefs: on('chat-prefs'), onAsk: on('ask'), onSelect: on('select'), onCollapsed: on('collapsed'),

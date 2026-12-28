@@ -56,7 +56,6 @@
       }
       if (H.changesAvailable()) out.push(A('changes', $('#changes') && !$('#changes').hidden ? 'Close Changes' : 'Open Changes', 'diff review files git commit', () => press('#changes-btn'), ctx));
       if (H.terminalAvailable && H.terminalAvailable()) out.push(A('terminal', $('#term') && !$('#term').hidden ? 'Close the terminal' : 'Open the terminal', 'shell command prompt powershell bash run console', () => ($('#term') && !$('#term').hidden ? press('#term-btn') : M().act('terminal', k)), ctx)); // Dec 19, 2026: the shared act table; it only opens the panel
-      if (!phone) out.push(A('stash', 'Stash the message you are typing', 'park draft', () => press('#stash-btn'), ctx));
     }
     return out;
   }

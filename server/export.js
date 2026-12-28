@@ -6,7 +6,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const NEVER = ['devices.json', 'pairing.json', '.credentials.json', 'auth.json', '.tm-oauth-token', 'byok-key', 'runs', '*.log', 'accounts',
-  'telegram.json', 'push-vapid.json', 'push-subs.json']; // the Telegram bot token and the push keys (Dec 18, 2026)
+  'telegram.json', 'push-vapid.json', 'push-subs.json', 'fcm-key.json', 'fcm-tokens.json']; // the Telegram bot token and the push keys (Dec 18, 2026)
 
 function exportArchive({ home, dataDir, out }) {
   const inside = (p) => p === home || p.startsWith(home + path.sep);

@@ -14,7 +14,6 @@
     { id: 'focus-next', label: 'Move focus: list, chat, message box, side panel', keys: 'F6', group: 'Everywhere' },
     { id: 'settings', label: 'Open Settings', keys: 'Ctrl+,', group: 'Everywhere' },
     { id: 'theme', label: 'Switch theme', keys: 'Ctrl+Shift+L', group: 'Everywhere' },
-    { id: 'stash', label: 'Stash the message you are typing', keys: 'Ctrl+Shift+S', group: 'Message box' },
     { id: 'send-now', label: 'Send it now, ahead of the queue', keys: 'Ctrl+Enter', group: 'Message box', fixed: true },
     { id: 'schedules', label: 'Schedules', keys: '', group: 'Everywhere' },
     { id: 'reach', label: 'Messages when you are away', keys: '', group: 'Everywhere' },

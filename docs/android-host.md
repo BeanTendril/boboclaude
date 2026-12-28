@@ -1,4 +1,6 @@
-# Tasmeer Multi a telefonról: a PC beállítása
+# Tasmeer Multi a telefonról: a PC beállítása
+
+> Egyszerűbb út: az alkalmazásban **Settings > Connect phone...** lépésről lépésre végigvisz (Tailscale-lel nem kell domain, Caddy és port). Ez a lap a saját domaines, Caddy-s út.
 
 Ezzel éred el a Windows PC-den futó Tasmeer Multit az Android-alkalmazásból, mobilneten is. A parancsokat te futtatod; semmi nem történik magától.
 

@@ -173,4 +173,5 @@
     <string name="notice_kept">It has started already</string>
     <string name="voice">Dictate</string>
     <string name="voice_none">This phone has no speech recognition.</string>
+    <string name="notify_channel">Chats</string>
 </resources>

@@ -96,6 +96,7 @@
       <span id="ctx" class="ctx" hidden><span id="ctx-text" class="ctx-text"></span><button id="ctx-compact" class="ctx-compact" type="button" hidden>Compact</button></span><!-- how full the chat's context is (Dec 18, 2026) -->
       <button id="proj-btn" class="chg-btn" type="button" hidden aria-expanded="false"><span data-icon="tasks" data-size="15"></span><span id="proj-long"></span><span id="proj-short"></span></button><!-- the tasks of the project this chat leads; on a worker's chat, back to its project (Dec 24, 2026) -->
       <button id="changes-btn" class="chg-btn" type="button" hidden aria-expanded="false"><span data-icon="changes" data-size="15"></span><span id="changes-long" class="chg-long"></span><span id="changes-short" class="chg-short"></span><span id="changes-diff" class="chg-diff"></span></button><!-- the Changes panel, with how many files changed (Dec 18, 2026); +n -n once known -->
+      <button id="todo-btn" class="ghost-btn" type="button" hidden aria-expanded="false" title="To-do: list what you want, then run it in this chat">To-do</button>
       <button id="term-btn" class="icon-btn term-btn" type="button" hidden aria-expanded="false" title="Terminal: run commands in this chat's folder" aria-label="Terminal"><span data-icon="terminal" data-size="16"></span><span id="term-dot" class="term-dot" hidden></span></button><!-- the terminal panel; the dot shows a command running (Dec 19, 2026) -->
       <button id="side-chat" class="icon-btn" type="button" hidden title="Side chat: a copy of this chat beside it, deleted after the time you pick" aria-label="Side chat"><span data-icon="sidechat" data-size="16"></span><span id="side-count" class="side-count" hidden></span></button>
       <button id="details-btn" class="icon-btn" type="button" aria-expanded="false" aria-controls="details" title="Details: folder, history file, model, worktree, changes, helpers" aria-label="Details"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="11.5" height="10" rx="2"/><path d="M9.75 3v10"/></svg></button>
@@ -237,6 +238,7 @@
       <div id="tk-who" class="tk-who"></div>
     </form>
   </aside>
+  <aside id="todo" hidden aria-label="To-do list"></aside><!-- src/ui/todo.js (Dec 28, 2026) -->
   <aside id="term" hidden aria-label="Terminal"><!-- a terminal for this chat: pipes, not a PTY; up to 4 tabs, history, Stop, Copy and Send to chat (Dec 19, 2026) -->
     <header id="tm-head" data-fit>
       <button id="tm-close" class="icon-btn" type="button" title="Hide the terminal (a running command keeps running)" aria-label="Hide the terminal"><span class="sc-x" data-icon="close" data-size="15"></span><span class="sc-back" data-icon="chevronLeft" data-size="22"></span></button>
@@ -352,6 +354,14 @@
     <div class="row end"><button type="button" id="rs-close" class="ghost-btn">Close</button></div>
   </div>
 </div>
+<div id="phonedlg" hidden><!-- Connect phone (Dec 28, 2026): src/ui/phone.js -->
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ph-title" data-fit>
+    <h2 id="ph-title">Connect phone</h2>
+    <div class="rc-body"></div>
+    <p class="rc-msg" role="status" hidden></p>
+    <div class="row end"><button type="button" class="ghost-btn rc-close">Close</button></div>
+  </div>
+</div>
 <div id="reachdlg" hidden><!-- Telegram and phone messages when you are away (Dec 18, 2026): src/ui/reach.js -->
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rc-title" data-fit>
     <h2 id="rc-title">Messages when you are away</h2>
@@ -420,6 +430,7 @@
 <script src="ui/token.js"></script>
 <script src="ui/side-core.js"></script>
 <script src="ui/reach.js"></script>
+<script src="ui/phone.js"></script><!-- Connect phone (Dec 28, 2026) -->
 <script src="ui/keys.js"></script>
 <script src="ui/palette-core.js"></script>
 <script src="ui/monogram.js"></script><script src="ui/details-core.js"></script><!-- the project badge (Dec 21, 2026) -->
@@ -440,7 +451,9 @@
 <script src="ui/details.js"></script><!-- the details card (Dec 21, 2026) -->
 <script src="ui/checkpoints.js"></script><!-- Rewind to here, the redo strip (Dec 18, 2026) -->
 <script src="ui/sidebar.js"></script><!-- the sidebar popovers and footer (Dec 21, 2026) -->
+<script src="ui/todo.js"></script><!-- the to-do panel (Dec 28, 2026): before app.js, to hear the first chat -->
 <script src="app.js"></script>
+<script src="ui/find.js"></script><!-- Ctrl+F in the open chat (Dec 28, 2026) -->
 <script src="schedui.js"></script><!-- schedules, unattended runs, continue at reset (Dec 18, 2026) -->
 <script src="memui.js"></script><!-- notes, learn from a chat, chat bundles, recipes (Dec 18, 2026) -->
 </body>

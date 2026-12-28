@@ -24,6 +24,7 @@ change something here changes the page in the same commit and says so.
 | closing the window in host mode | the window goes, the hub and its runs go on |
 | `Tasmeer Multi.exe --stop-host` | reaches the running process by `second-instance`: polite `closing()` + `shutdown()`, then quits. A desktop without host mode stays |
 | exit codes | 0; 2: `--host` while not `enabled`; 1: `--host` and the gateway could not start (a port in use). A normal start then is the plain desktop. The reason is in `<userData>/mobile-host.log` |
+| Settings > Connect phone... | the desktop window does the same without commands (`src/phonesetup.js`): switch on, a pairing code, the six digits, remove. Served by `src/main.js` only, never by the hub, so no phone or web page can pair one |
 | a change of the settings | counts at the next start of the process |
 | pair, confirm, devices | `server/mobile-cli.js` (`pair`, `devices`, `devices confirm <id>`, `devices remove <id>`, `status`), run by `resources\app\server\mobile-cli.cmd`: the app's own exe with `ELECTRON_RUN_AS_NODE=1` (a shell does not wait for that exe by itself); it uses `server/auth.js` on the same data folder |
 
@@ -186,7 +187,7 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 | `queue` | `{ key, queue }` all that waits, also when a message went into the running reply (`sent-in`), when Claude has read it, and when it was taken back | who has the chat open |
 
 ### Notifications (Dec 27, 2026)
-There is no push service: the app keeps its own connection open. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
+While it runs the app keeps its own connection open; for a phone whose app is not running see "Notifications" below. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
 tests' stand-in for Claude: a reply that ends and a question after it are three `chats` events of about 300 bytes, and steady work in between sends none. `accounts` (about 1 KB) comes when
 a limit changes, and otherwise at most every 15 s while a reply runs. So there is no quiet mode.
 - **Needs you:** `state` is `waiting`. `ask.id` names the ask: tell it once, also after a reconnect, and take the notification back when the chat comes without this `ask` (answered on the PC or
@@ -270,3 +271,7 @@ only what is new: a call and its result may lie on two pages. A run's `tool-done
 
 `account-off` `{ id, off }` answers `{ accounts }`: the window's own switch. An `Account` that is off carries `off: true` and is refused by `set-chat` and `chat-new`.
 `chat-around` `{ key }` answers `{ branch, pony: null | { level, cost, minutes } }`: the branch of the chat's folder and ponytail's numbers, for the open chat only. The folder's path never goes to the phone.
+
+## Notifications (Dec 27, 2026)
+
+`push-token` `{ token }` answers `{}`: where Firebase reaches this phone. With `<data folder>/fcm-key.json` there, what the PC would tell an absent person (a chat finished, asks, hit a limit) is sent to every paired phone: `notification` title and body, `data.chat` the key. Removing a phone forgets its token.

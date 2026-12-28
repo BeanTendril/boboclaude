@@ -15,7 +15,7 @@ const MAX_LINES = 8;
 
 const one = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '...' : t; };
 const name = (e) => '"' + (one(e.title, 60) || 'A chat') + '"';
-const KINDS = ['done', 'ask', 'limit', 'schedule'];
+const KINDS = ['done', 'ask', 'limit', 'schedule', 'reset'];
 
 // what happened to one chat, as words that follow its name
 function tail(e) {
@@ -24,6 +24,7 @@ function tail(e) {
     case 'ask': return `needs your answer${d ? ': ' + d : '.'}`;
     case 'limit': return `stopped: ${d || 'a usage limit was reached.'}`;
     case 'schedule': return d || 'finished.';
+    case 'reset': return d || 'a limit is back.';
     default: return e.failed ? `stopped with an error${d ? ': ' + d : '.'}` : `finished${d ? ': ' + d : '.'}`;
   }
 }
@@ -34,7 +35,7 @@ const line = (e) => (e.kind === 'schedule' ? `Scheduled run ${name(e)} ${tail(e)
 function compose(events) {
   if (events.length === 1) { const e = events[0]; return { text: line(e), title: one(e.title, 60) || 'Bobo Claude', body: cap(tail(e)), key: e.key || null }; }
   const asks = events.filter((e) => e.kind === 'ask').length;
-  const head = asks === events.length ? `${events.length} chats need your answer` : `${events.length} chats need you`;
+  const head = events.every((e) => e.kind === 'reset') ? 'Limits are back' : asks === events.length ? `${events.length} chats need your answer` : `${events.length} chats need you`;
   const shown = events.slice(0, MAX_LINES).map((e) => '- ' + line(e)); const more = events.length - shown.length;
   if (more > 0) shown.push(`and ${more} more.`);
   return { text: head + ':\n' + shown.join('\n'), title: head, body: shown.slice(0, 3).map((l) => l.slice(2)).join('\n'), key: null };

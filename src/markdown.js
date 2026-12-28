@@ -48,7 +48,8 @@ window.renderMarkdown = (function () {
       if (/^\s*>\s?/.test(line)) {
         const q = [];
         while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i += 1; }
-        out.push(`<blockquote>${inline(q.join(' '))}</blockquote>`);
+        const attn = /^\s*\[!ATTENTION\]\s*/i.test(q[0] || ''); if (attn) q[0] = q[0].replace(/^\s*\[!ATTENTION\]\s*/i, ''); // painted orange (Dec 28, 2026)
+        out.push(`<blockquote${attn ? ' class="attn"' : ''}>${attn ? render(q.join('\n')) : inline(q.join(' '))}</blockquote>`);
         continue;
       }
       if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {

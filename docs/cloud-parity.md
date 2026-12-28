@@ -191,7 +191,7 @@ Both were read as code on Dec 27, 2026. Neither was run for this list.
 | E4 | Nothing there yet, or nothing found | A sentence with what to do | Yes | there (`ui/ChatListScreen.kt`) | there (`src/app.js`) | none | not seen: needs access |
 | E5 | Loading | A sign that it is reading | Yes | there: words (`ui/ChatScreen.kt`) | there: words (`src/app.js`) | none | not seen: needs access |
 | E6 | Read a chat without a connection | The last messages you had open, marked as old | Yes, with a change: encrypted on the phone, only chats you opened, gone when the PC is forgotten | missing: chats are never kept (`data/Disk.kt`) | - | A M | not seen: needs access |
-| E7 | Find a word inside this chat | A small search line, with next and last | Yes | missing | missing: Ctrl+F goes to the search over all chats (`src/app.js`) | A M, D M | N |
+| E7 | Find a word inside this chat | A small search line, with next and last | Yes | done | `src/ui/find.js` (Ctrl+F), Dec 28, 2026 | | |
 | E8 | Connect the phone with a picture code | Point the camera at the PC's screen | Yes: no address to type | missing: address, code and six digits (`ui/PairScreen.kt`) | missing for this app (`server/mobile-cli.js`); the web phone's setup already draws one (`server/cli.js`) | A S, D S | R |
 | E9 | Lock the app | Finger or face after a while | Yes: the phone can start work on your PC | partly: phones can be listed and removed, the app itself has no lock (`ui/SettingsScreen.kt`) | - | A S | R |
 

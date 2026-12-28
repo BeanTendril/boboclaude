@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -18,6 +19,11 @@
             <process android:process=":page"><deny-permission android:name="android.permission.INTERNET" /></process>
             <process android:process=":drawing"><deny-permission android:name="android.permission.INTERNET" /></process>
         </processes>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_monochrome" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="chats" />
+        <service android:name=".PushService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
         <activity android:name=".ui.visual.VisualActivity" android:exported="false" />
         <activity android:name=".preview.FileActivity" android:exported="false" />
         <activity android:name=".preview.PageActivity" android:exported="false" android:process=":page" />
@@ -31,6 +37,7 @@
         </provider>
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

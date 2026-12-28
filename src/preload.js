@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('multi', {
   onCollapsed: on('collapsed'),
   onCommands: on('commands'),
   onUsageDone: on('usage-done'),
+  todoGet: (k) => ipcRenderer.invoke('todo-get', k), todoSave: (k, l) => ipcRenderer.invoke('todo-save', k, l), todoPrompt: (k, t) => ipcRenderer.invoke('todo-prompt', k, t), todoRun: (k) => ipcRenderer.invoke('todo-run', k),
   refreshUsage: () => ipcRenderer.invoke('refresh-usage'),
   commands: () => ipcRenderer.invoke('commands'),
   onOrg: on('org'),
@@ -72,6 +73,8 @@ contextBridge.exposeInMainWorld('multi', {
   projectTask: (id, task, what, arg) => ipcRenderer.invoke('project-task', id, task, what, arg),
   onProjects: on('projects'),
   onProjectShow: on('project-show'),
+  phoneStatus: () => ipcRenderer.invoke('phone-status'), phoneSave: (o) => ipcRenderer.invoke('phone-save', o), phoneCode: () => ipcRenderer.invoke('phone-code'),
+  phoneConfirm: (id) => ipcRenderer.invoke('phone-confirm', id), phoneRemove: (id) => ipcRenderer.invoke('phone-remove', id), // Dec 28, 2026
   settingsMenu: () => ipcRenderer.invoke('settings-menu'),
   // Our own right-click menu (Dec 20, 2026): every menu arrives here to be drawn (src/ui/menu.js); the pick goes back.
   // Several chats at once: their menu, and deleting, archiving or moving them together.

@@ -11,6 +11,8 @@ const http = require('http');
 const engine = require('../engine');
 const byok = require('../byok'); // key accounts: the person's own API key, any model (Dec 5, 2026)
 const autoswitch = require('../autoswitch'); // a chat moves to another account of its kind near a limit (Dec 6, 2026)
+const resetNews = require('../resetnews'); // "your limit is back" (Dec 28, 2026)
+const todoLib = require('../todo'); // the to-do list of a chat (Dec 28, 2026)
 const resets = require('../resets'); // limit resets an account holds, seen and used from here (Dec 8, 2026)
 const history = require('../history');
 const { startedBy } = require('../group');
@@ -735,7 +737,16 @@ function usageLog(line) {
     fs.appendFileSync(f, new Date().toLocaleString() + '  ' + line + '\n');
   } catch { /* ignore */ }
 }
-function setUsage(id, u) { if (!u || !u.windows || !u.windows.length) return; if (!prefs.usage) prefs.usage = {}; prefs.usage[id] = u; savePrefs(); pushAccounts(); scheduleResetCheck(); }
+// a limit that was nearly used up is back: say so, on this computer and to the phone, never at night (Dec 28, 2026; src/resetnews.js)
+function tellReset(id, windows) {
+  const say = () => {
+    const a = getAcct(id); if (!a || a.off) return;
+    const title = label(a); const body = `${windows.join(' and ')} limit is back.`;
+    notifyAway({ kind: 'reset', key: `limit:${id}:${windows.join()}`, title, detail: body }); host.notify({ title, body, onClick: () => {} });
+  };
+  const wait = resetNews.holdFor(); if (wait) { const t = setTimeout(say, wait); if (t.unref) t.unref(); } else say(); // shortcut: a held word is lost if the app is closed overnight
+}
+function setUsage(id, u) { if (!u || !u.windows || !u.windows.length) return; if (!prefs.usage) prefs.usage = {}; const back = resetNews.cameBack(prefs.usage[id], u); if (back.length) tellReset(id, back); prefs.usage[id] = u; savePrefs(); pushAccounts(); scheduleResetCheck(); }
 // Usage keeps itself current, so the refresh button is never needed (Nov 24, 2026): a check every 3 minutes, when you come back to the window, right after a limit resets, after
 // each reply, and live from the limits Claude Code reports while a run goes. A check cannot run every
 // second: each one starts a whole Claude Code session (20-30 s on this PC while memory is short).
@@ -1089,6 +1100,7 @@ const act = {
   schedules: () => send('ask', { kind: 'schedules' }),
   unattended: () => send('ask', { kind: 'unattended' }),
   reach: () => send('ask', { kind: 'reach' }),
+  phone: () => send('ask', { kind: 'phone' }),
   terminal: (key) => send('term-show', { key }), // only OPENS the panel; a terminal is started by the window's own term-open call (Dec 19, 2026)
 };
 const ACT_NEEDS_CHAT = new Set(['terminal', 'open', 'side', 'fork', 'pin', 'star', 'schedule', 'rename', 'archive', 'export']);
@@ -1124,6 +1136,7 @@ handle('settings-menu', () => {
     ...(cph ? cph.settingsItems() : []), // how often a copy of the folder is saved (Dec 18, 2026)
     { label: 'Schedules...', icon: 'clock', click: () => act.schedules() }, // Dec 18, 2026
     { label: 'Unattended runs...', icon: 'shield', click: () => act.unattended() },
+    ...(host.phoneSetup ? [{ label: 'Connect phone...', icon: 'phone', click: () => act.phone() }] : []), // the desktop's own (Dec 28, 2026)
     { label: 'Messages when you are away...', icon: 'bell', click: () => act.reach() }, // Telegram, and on a server the phone's push (Dec 18, 2026)
     { type: 'separator' },
     { label: 'Notes...', icon: 'note', click: () => send('ask', { kind: 'notes' }) }, // package I, Dec 18, 2026
@@ -1678,6 +1691,26 @@ function promptOf(text, files) { // your words, plus the paths of anything you a
   }
   return prompt;
 }
+// The to-do list of a chat (Dec 28, 2026; src/todo.js, src/ui/todo.js).
+const todoChat = (key) => (typeof key === 'string' ? sessions.find((x) => x.key === key) : null);
+handle('todo-get', (_e, key) => todoLib.clean((prefs.todos || {})[key]));
+handle('todo-save', (_e, key, list) => { if (!todoChat(key)) return false; const l = todoLib.clean(list); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+handle('todo-prompt', async (_e, key, text) => {
+  const s = todoChat(key); if (!s || typeof text !== 'string' || !text.trim()) return { error: 'There is nothing to write it from.' };
+  const p = chatPrefs(key, s.engine); const set = getAcct(p.accountId);
+  const acct = set && set.engine === 'claude' && usable(set) ? set : prefs.accounts.find((a) => a.engine === 'claude' && usable(a));
+  if (!acct) return { error: 'A Claude account is needed to write prompts.' };
+  const full = await withFiles(s); const file = full.engine === 'claude' ? full.file : ((full.parts || []).find((x) => x.engine === 'claude') || {}).file; // a GPT-only chat: written without its memory
+  const r = await engine.askAboutChat(root(), acct, { cwd: s.cwd, sessionId: file ? path.basename(file, '.jsonl') : '', at: file ? sidechat.claudeForkPoint(file, { running: runs.has(key) }) : '', model: set === acct ? p.model : '', text: todoLib.promptAsk(text.slice(0, 2000)) });
+  return r.text ? { prompt: r.text } : { error: r.error };
+});
+handle('todo-run', (_e, key) => {
+  if (!todoChat(key)) return { error: 'That chat is not in the list any more.' };
+  const message = todoLib.runMessage((prefs.todos || {})[key]); if (!message) return { error: 'Choose at least one that has a prompt.' };
+  if (runs.has(key)) return { error: 'A reply is running here. Run the list when it is done.' };
+  const st = startRun(key, message, { unattended: true }); // the never-allow list holds, as for a scheduled run
+  return st.error ? { error: st.error === 'busy' ? 'This chat is busy somewhere else.' : st.error } : {};
+});
 handle('send', (_e, key, text, files) => {
   if (isDotKey(key)) return dotSend(key, text, files); // a Dot: it goes at once, every time
   const prompt = promptOf(text, files);
@@ -2283,7 +2316,7 @@ function finishRun(entry, ev) {
       if (after) live.moved = after.moved;
       else if (!pickedOther) { // nowhere with room (or switched off): the old button, for an account this message has not tried
         const tried = [...(entry.tried || []), acct.id];
-        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && usable(a));
+        const next = prefs.accounts.find((a) => a.engine === acct.engine && !tried.includes(a.id) && usable(a) && !autoswitch.lowWindow((prefs.usage || {})[a.id])); // never one that is used up (Dec 28, 2026)
         if (next) live.suggest = { accountId: next.id, name: label(next) };
       }
     }

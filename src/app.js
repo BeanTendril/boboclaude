@@ -1435,7 +1435,7 @@ function renderPicker() {
   const s = cur && sessions.find((x) => x.key === cur.key);
   const busyElsewhere = s && !s.running && Date.now() - s.updated < 45000 && !(Date.now() - (ranHere[s.key] || 0) < 90000);
   const arch = s && (s.archivedFile || isArchived(s));
-  const wtNote = s && s.wt ? (s.wt.gone ? `This chat's worktree folder was removed. Its branch ${s.wt.branch} is kept${s.wt.ref ? ', and so are your last changes (saved at ' + s.wt.ref + ')' : ''}. To bring the folder back, run: ${s.wt.back}` : s.wt.note) : ''; // Dec 18, 2026
+  const wtNote = s && s.wt && (s.wt.gone || !(cur.items || []).some((x) => x.role === 'assistant')) ? (s.wt.gone ? `This chat's worktree folder was removed. Its branch ${s.wt.branch} is kept${s.wt.ref ? ', and so are your last changes (saved at ' + s.wt.ref + ')' : ''}. To bring the folder back, run: ${s.wt.back}` : s.wt.note) : ''; // Dec 18, 2026
   $('#notice').hidden = !busyElsewhere && !arch && !wtNote;
   $('#notice').textContent = wtNote ? wtNote : arch ? (s.archivedFile ? 'This chat is archived: its history file was moved out of its project, so a reply will fail. Right-click it and choose Unarchive to bring it back.' : 'This chat is archived in ' + ({ claude: 'the Claude app', codex: 'Codex', antigravity: 'Antigravity' }[s.engine] || 'this app') + '. Right-click it and choose Unarchive to bring it back.') : busyElsewhere ? 'This chat was written to in the last minute, maybe from another window. Sending here runs next to it.' : '';
   renderWtSwitch();
@@ -1686,7 +1686,7 @@ $('#reveal').addEventListener('click', () => cur && M.reveal(cur.key));
 $('#new').addEventListener('click', () => { M.open('new'); showScreen('chat'); });
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); M.open('new'); }
-  if (e.ctrlKey && (e.key === 'k' || e.key === 'K' || e.key === 'f' || e.key === 'F')) { e.preventDefault(); $('#search').focus(); $('#search').select(); }
+  if (e.ctrlKey && (e.key === 'k' || e.key === 'K' || (e.shiftKey && e.key === 'F'))) { e.preventDefault(); $('#search').focus(); $('#search').select(); }
   if (e.key === 'Escape' && !$('#modal').hidden) closeAsk();
 });
 // The command palette and the shortcuts (Dec 18, 2026, src/ui/palette.js): what the window knows, handed over once.
@@ -1866,6 +1866,7 @@ M.onAsk(({ kind, id, name, key: k, keys, byok: kb }) => {
     if (kind === 'learn') { const s = sessions.find((x) => x.key === k); window.memUI.openLearn(k, { title: s ? titleOf(s) : '' }); }
     if (kind === 'recipe-chat') window.memUI.saveAsRecipe(k);
   }
+  if (kind === 'phone' && window.openPhone) window.openPhone(); // settings menu: Connect phone (Dec 28, 2026)
   if (kind === 'reach' && window.openReach) window.openReach(); // settings menu: Telegram and phone messages (Dec 18, 2026)
   if (kind === 'resets' && id) openResets(id); // an account's menu: its limit resets
   if (kind === 'edit-key' && kb) openKeyDialog({ id, name, byok: kb }); // a key account's menu: change its key or model
@@ -2274,8 +2275,7 @@ async function pickStash(id) {
 $('#stash-btn').addEventListener('click', stashNow);
 $('#stashed-btn').addEventListener('click', () => { if ($('#stashed').hidden) openStashed(); else closeStashed(); });
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); stashNow(); }
-  else if (e.key === 'Escape' && !$('#stashed').hidden) closeStashed();
+  if (e.key === 'Escape' && !$('#stashed').hidden) closeStashed();
 });
 document.addEventListener('pointerdown', (e) => { if (!$('#stashed').hidden && !e.target.closest('#stashed, #stashed-btn')) closeStashed(); });
 if (M.onStash) M.onStash((d) => { if (d.items && d.items.length) stashes[d.key] = d.items; else delete stashes[d.key]; if (key() === d.key) renderStash(); });
@@ -2706,6 +2706,7 @@ function showSidePanel({ again = false } = {}) {
   if (window.TMChanges && window.TMChanges.isOpen()) window.TMChanges.close(); // the Changes panel has the same place (Dec 18, 2026)
   if (window.TMProjects && window.TMProjects.isOpen()) window.TMProjects.close(); // and so do a project's tasks (Dec 24, 2026)
   if (window.TMTerm && window.TMTerm.isOpen()) window.TMTerm.close(); // so does the terminal (Dec 19, 2026)
+  if (window.TMTodo) window.TMTodo.close();
   $('#sidechat').hidden = false; $('#sc-resizer').hidden = false; $('#shell').classList.add('sc-on');
   // the phone shows it as its own screen; one sent again (the phone came back online) does not pull it off its list
   if (isPhone() && !(again && document.documentElement.dataset.screen === 'list')) showScreen('sidechat');

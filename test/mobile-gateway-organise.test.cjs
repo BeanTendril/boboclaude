@@ -44,3 +44,11 @@ test('an account can be switched off from the phone: it is marked, refused, and 
   assert.equal((await a.ret('account-off', { id: 'nobody', off: true })).e.code, 'failed'); assert.equal((await a.ret('account-off', { id, off: 1 })).e.code, 'bad-request');
   assert.deepEqual(await a.call('chat-around', { key: c.key }), { branch: '', pony: null });
 }));
+
+test('notifications through the gateway: the phone gives its token, only a chat it may see is named, a removed phone gets none', () => pc({ env: { TM_FCM_FAKE: '1' } }, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); const h = await p.start(); const id = await p.pair(); const a = await p.phone(id); await a.call('sync', {});
+  assert.equal((await a.ret('push-token', { token: 5 })).e.code, 'bad-request'); await a.call('push-token', { token: 'tok' });
+  const r = await h.do('push', { title: 'T', body: 'B', key: c.key }); assert.equal(r.sent, 1); assert.equal(r.pushed[0].token, 'tok'); assert.deepEqual(r.pushed[0].data, { chat: c.key });
+  assert.ok(!('data' in (await h.do('push', { title: 'T', body: 'B', key: 'claude:nobody' })).pushed[0]));
+  p.auth().remove(p.auth().devices()[0].id); assert.equal((await h.do('push', { title: 'T', body: 'B', key: c.key })).sent, 0);
+}));

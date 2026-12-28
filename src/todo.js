@@ -1,0 +1,27 @@
+// The to-do list of a chat (Dec 28, 2026): what the person wants, the prompt written from it, and the one message that
+// runs the chosen ones. Pure; the hub keeps the lists and asks Claude (src/hub/index.js), src/ui/todo.js draws them.
+const MAX_ITEMS = 100;
+const str = (s, n) => String(s == null ? '' : s).slice(0, n);
+
+// what comes from the window is stored only in this shape
+function clean(list) {
+  const items = Array.isArray(list && list.items) ? list.items : [];
+  return { mode: list && list.mode === 'agents' ? 'agents' : 'one', items: items.slice(0, MAX_ITEMS).map((x) => ({ id: str(x && x.id, 40), text: str(x && x.text, 2000), prompt: str(x && x.prompt, 8000), on: !!(x && x.on) })).filter((x) => x.id) };
+}
+
+const promptAsk = (text) => `Do not do this task and do not use tools. Write the prompt that would be given to you to carry it out later, using what this conversation already tells you (files, decisions, how the person likes things done). Say the goal, what to touch, what done looks like and how to check it. Short and concrete. Answer with the prompt only, in the language of the task.\n\nThe task:\n${text}`;
+
+// -> the message that runs every chosen item that has its prompt, or null when there is none
+function runMessage(list) {
+  const todo = clean(list).items.filter((x) => x.on && x.prompt.trim());
+  if (!todo.length) return null;
+  const how = list.mode === 'agents'
+    ? 'Give each task to its own subagent, on the same model as this chat (do not set another). Run at the same time only those that do not touch the same files; the rest one after another. Check what each one did before you count it done.'
+    : 'Do them one by one, in this order, yourself.';
+  return [`To-do list (${todo.length}). ${how}`,
+    'First read all of them and make a short plan. Ask everything you need to ask now, at the start, in one go. After that work unattended: do not stop to ask; where something is unclear, choose the sensible way and note it. A task that fails does not stop the others.',
+    'When all are done, finish with a summary in bullet points: each task, whether it worked, and what the trouble was.',
+    'To make something stand out for the person (a question, a problem, the summary), put it in a quote that starts with [!ATTENTION]: the app paints it orange. Use it only for what they must notice.',
+    ...todo.map((x, i) => `## ${i + 1}. ${x.text.trim().split('\n')[0]}\n${x.prompt.trim()}`)].join('\n\n');
+}
+module.exports = { clean, promptAsk, runMessage, MAX_ITEMS };

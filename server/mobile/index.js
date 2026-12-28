@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createAuth, addrKey, writePrivate, readJson } = require('../auth');
+const { createFcm } = require('./fcm');
 const { CallError, bad, gone } = require('./errors');
 const fileIds = require('../../src/mobile/files'); const items = require('../../src/mobile/items');
 const { createFiles } = require('./files');
@@ -44,6 +45,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   const still = (c) => { if (has(c.device)) return true; drop(c.device); return false; };
   const tell = (list, ch, d) => { let t = null; for (const c of [...list]) if (conns.has(c) && still(c)) put(c, t = t || text({ t: 'ev', ch, d })); };
   auth.onRemoved(drop);
+  const fcm = createFcm({ dataDir, has, log }); auth.onRemoved(fcm.forget);
 
   // ---------- events: whole pictures and upserts, worked out from the hub as it is now ----------
   let shown = new Map(); let accountsWere = ''; let listTimer = null;
@@ -137,6 +139,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'file-ticket': async (c, a) => { known(a.key); return files.fileTicket(c.device, await chats.found(a.key, String(a.fileId))); },
     'upload-ticket': (c, a) => files.uploadTicket(c.device, a),
     devices: (c) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === c.device })) }),
+    'push-token': (c, a) => { if (!fcm.register(c.device, a.token)) throw bad('That is not a notification token.'); return {}; },
     'device-remove': (_c, a) => ({ removed: auth.remove(String(a.id)) }),
   };
 
@@ -198,6 +201,6 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     setInterval(() => { for (const c of [...conns, ...waiting]) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; try { c.ws.ping(); } catch { /* closing */ } } }, PING_MS),
   ];
   let over = false;
-  return { port: srv.address().port, close() { if (over) return; over = true; unwatch(); timers.forEach(clearInterval); clearTimeout(listTimer); files.close(); for (const c of [...conns, ...waiting]) end(c, 1001, 'the PC app closes'); srv.close(); srv.closeAllConnections(); } };
+  return { port: srv.address().port, push: (m) => fcm.send({ title: m.title, body: m.body, key: m.key && client.chat(m.key) ? m.key : null }), close() { if (over) return; over = true; unwatch(); timers.forEach(clearInterval); clearTimeout(listTimer); files.close(); for (const c of [...conns, ...waiting]) end(c, 1001, 'the PC app closes'); srv.close(); srv.closeAllConnections(); } };
 }
 module.exports = { createGateway };

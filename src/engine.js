@@ -1090,5 +1090,29 @@ function rewindClaude(root, acct, { cwd, sessionId, at, timeoutMs = 60000 }) {
     child.stdin.end('/context tm-rewind\n');
   });
 }
-module.exports = { probeClaudeModels, installedVersion, rewindClaude, codexArgs, codexMcpArgs, codexItemEvent, claudeBrowserArgs, mcpConfigFile, envFor, parseUsageText, probeUsage, codexUsage, codexLimits, codexLimitsFrom, probeCommands, commandList, accountEmail, accountModels, prepare, run, openSignIn, isSignedIn, accountDir, looksLikeLimit, MAIN, codexDefaultModel, isModelRefusal,
+// One question to Claude about a chat, without writing into it (Dec 28, 2026: the to-do list's prompts): the chat's
+// memory is read into a session of its own that is not kept, and no tool can run. Resolves { text } | { error }.
+function askAboutChat(root, acct, { cwd, sessionId, at, model, text, timeoutMs = 180000 }) {
+  return new Promise((resolve) => {
+    prepare(root, acct);
+    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config', '--tools=""'];
+    if (sessionId && SAFE_ID.test(sessionId)) { args.push('--resume', sessionId, '--fork-session'); if (at && SAFE_ID.test(at)) args.push('--resume-session-at', at); }
+    if (model && /^[\w.\[\]-]{1,80}$/.test(model)) args.push('--model', model);
+    const child = spawn(process.env.TM_CLAUDE_EXE || 'claude', args, { cwd: cwd && fs.existsSync(cwd) ? cwd : HOME, env: envFor(root, acct), shell: true, windowsHide: true, ...GROUP });
+    let out = ''; let settled = false;
+    const end = (r) => { if (settled) return; settled = true; clearTimeout(timer); resolve(r); };
+    const timer = setTimeout(() => { try { killTree(child.pid); } catch { /* gone */ } end({ error: 'Claude did not answer in time.' }); }, timeoutMs);
+    child.stdin.on('error', () => {}); child.stderr.on('data', () => {});
+    child.stdout.on('data', (d) => { out += d; });
+    child.on('error', (x) => end({ error: 'Could not start Claude Code: ' + x.message }));
+    child.on('close', (code) => {
+      let r = null; try { r = JSON.parse(out.trim().split('\n').pop()); } catch { /* not JSON */ }
+      const said = String((r && r.result) || '').trim();
+      end(code === 0 && said && !r.is_error ? { text: said } : { error: (said || 'Claude stopped with code ' + code).slice(0, 300) });
+    });
+    child.stdin.end(text);
+  });
+}
+
+module.exports = { askAboutChat, probeClaudeModels, installedVersion, rewindClaude, codexArgs, codexMcpArgs, codexItemEvent, claudeBrowserArgs, mcpConfigFile, envFor, parseUsageText, probeUsage, codexUsage, codexLimits, codexLimitsFrom, probeCommands, commandList, accountEmail, accountModels, prepare, run, openSignIn, isSignedIn, accountDir, looksLikeLimit, MAIN, codexDefaultModel, isModelRefusal,
   codexResets, codexUseReset, claudeResets, claudeUseReset };

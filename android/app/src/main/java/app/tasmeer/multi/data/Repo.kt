@@ -1,5 +1,6 @@
 package app.tasmeer.multi.data
 
+import app.tasmeer.multi.Notify
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -131,6 +132,14 @@ class Repo(private val context: Context) {
         }
     }
 
+    /** Google changed the phone's address: tell the PC now, connecting for a minute if the app is not running. */
+    fun tokenChanged(token: String) {
+        scope.launch {
+            if (connJob?.isActive == true) runCatching { ask("push-token") { put("token", token) } }
+            else { connect(); leaving?.cancel(); leaving = scope.launch { delay(60_000); connJob?.cancel(); connJob = null } } // sync sends it
+        }
+    }
+
     private fun connect() {
         val pc = _pc.value ?: return
         if (pc.device.isEmpty() || connJob?.isActive == true) return
@@ -201,6 +210,7 @@ class Repo(private val context: Context) {
         scope.launch {
             val device = _pc.value?.device
             if (!device.isNullOrEmpty() && _link.value is LinkState.Online) runCatching { conn?.call("device-remove", buildJsonObject { put("id", device) }, 3_000) }
+            Notify.forget(context)
             connJob?.cancel(); connJob = null; conn = null
             for (o in box.all.value) box.remove(o.clientId)
             _drafts.value = emptyMap()
@@ -226,6 +236,8 @@ class Repo(private val context: Context) {
                 val now = _open.value
                 if (key != null && now?.key == key) { if (r.open != null) show(key, r.open) else _open.value = now.copy(gone = true, loaded = true, live = null) }
             }
+            // where the PC can reach this phone when the app is not running; an older PC does not know the call
+            Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
             // the person opened another chat while the answer was under way
             _open.value?.takeIf { it.key != key && !it.loaded }?.let { load(it.key) }
             true

@@ -90,11 +90,16 @@ const desktopHost = {
   },
   clipboard,
   caps: { files: true },
+  phoneSetup: true, // Settings > Connect phone
 };
 
+// a chat that finished or asks also reaches the paired phone, through Firebase (Dec 27, 2026; server/mobile/fcm.js)
+if (phone) desktopHost.push = (m) => (gateway ? gateway.push(m) : 0);
 const hub = createAppHub({ root: root(), host: desktopHost, opts: { where: 'desktop', browsers: true } });
 for (const [name, fn] of Object.entries(hub.handlers)) ipcMain.handle(name, name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; });
 // Windows voice: typing by voice and reading the last reply aloud (desktop only).
+// Settings > Connect phone (Dec 28, 2026). Here and not in the hub: the server and the phone run that one too.
+for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () => !!gateway))) ipcMain.handle('phone-' + name, (_e, a) => fn(a));
 ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } if (voice.toggleHandy()) return 'handy'; setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
 ipcMain.handle('speak-last', (_e, key) => { if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());

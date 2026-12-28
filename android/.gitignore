@@ -7,3 +7,5 @@ signing.properties
 *.keystore
 mock-host/node_modules/
 mock-host/shots/
+google-services.json
+*firebase-adminsdk*.json
