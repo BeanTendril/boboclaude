@@ -125,6 +125,7 @@ A new chat has its real key (`mixed:...`) in the `SendResult` already; `chat-key
 ```ts
 Chat    { key, title, folder /* name only */, engine, accountId, model, effort, mode, updatedAt, unread, pinned, archived? /* only when it is */,
           state: 'idle'|'working'|'waiting'|'queued'|'background',         // waiting: for the person
+          helpers?: [string],                                              // the helper agents that work in it now, by name; a project has its lead chat's
           ask?: { id, kind, tool?, text, options?: [label], look? } }      // what it waits for
 Account { id, label, engine, signedIn, models: [{ id, label }], efforts: [string],
           limits: [{ id: '5h'|'week'|string, label, usedPct /* 0-100 or null */, resetsAt /* ms or 0 */ }], checkedAt }

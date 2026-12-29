@@ -200,6 +200,8 @@
     <string name="rule_remove">Remove this rule?</string>
     <string name="project_remove">Remove the project</string>
     <string name="project_remove_help">Its chats and files stay. Only the project and its list of tasks go.</string>
+    <string name="helpers_here">Helpers in this chat</string>
+    <string name="helpers_more">and %1$d more</string>
     <string name="tasks">Tasks</string>
     <string name="tasks_none">No tasks yet. Tell the lead chat what you want done.</string>
     <string name="task_queued">Next</string>

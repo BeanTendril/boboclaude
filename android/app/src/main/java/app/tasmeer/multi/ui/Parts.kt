@@ -196,6 +196,13 @@ fun SectionTitle(text: String, count: Int? = null) = Row(Modifier.fillMaxWidth()
 @Composable
 fun Dot(color: Color, size: Dp = 8.dp) = Box(Modifier.size(size).clip(CircleShape).background(color))
 
+/** A helper agent that works inside a reply. It has no chat of its own to open. */
+@Composable
+fun HelperLine(name: String, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    WorkingBars()
+    Text(name, Modifier.weight(1f), color = tm.fg2, style = Type.control, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 /** Three bars that move while something works, and never else. */
 @Composable
 fun WorkingBars(modifier: Modifier = Modifier) {

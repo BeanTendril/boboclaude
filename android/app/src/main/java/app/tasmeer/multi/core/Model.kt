@@ -39,6 +39,8 @@ data class Chat(
     val pinned: Boolean = false,
     /** idle, working, waiting (for the person), queued, background */
     val state: String = "idle",
+    /** the helper agents that work in it now, by name */
+    val helpers: List<String> = emptyList(),
 )
 
 @Serializable
@@ -437,6 +439,8 @@ data class Project(
     val memory: List<Rule> = emptyList(),
     val words: String = "",
     val archived: Boolean = false,
+    /** the helper agents of its lead chat that work now, by name */
+    val helpers: List<String> = emptyList(),
     @Serializable(with = WorkTasks::class) val tasks: List<WorkTask> = emptyList(),
 )
 object WorkTasks : Lenient<WorkTask>(WorkTask.serializer())

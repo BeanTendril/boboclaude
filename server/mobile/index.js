@@ -56,6 +56,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     const now = new Map(chats.list().map((c) => [c.key, text(c)])); const upsert = [...now].filter(([k, j]) => shown.get(k) !== j).map(([, j]) => JSON.parse(j)); const removed = [...shown.keys()].filter((k) => !now.has(k)); shown = now;
     if (upsert.length || removed.length) tell(conns, 'chats', { upsert, removed });
   }
+  function sendProjects() { const to = [...conns].filter((c) => c.projects); if (to.length) tell(to, 'projects', { projects: projects.list() }); } // to the phones that asked for them (Dec 29, 2026)
   function look(key) { // new items of an open chat, to everybody who has it open
     const r = chats.look(key); if (r.reset) { for (const c of r.who) if (c.key === key) c.key = null; tell(r.who, 'reset', { key }); } else if (r.upsert.length) tell(r.who, 'items', { key, upsert: r.upsert }); return r.upsert ? r.upsert.length : 0;
   }
@@ -67,11 +68,11 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
   const guard = (f) => { try { return f(); } catch (e) { log('phone gateway: ' + (e && e.stack || e)); return undefined; } };
   const unwatch = client.watch((ch, d) => guard(() => {
     if (ch === 'live') { const l = d.live; if (l && l.error && !d.key.startsWith('new')) { marks.put(d.key, { id: 'er:' + l.startedAt, at: Date.now(), type: 'error', text: String(l.error).slice(0, 2000) }); } liveSoon(d.key); return; }
-    if (ch === 'background') { liveSoon(d.key); listChanged(); return; }
+    if (ch === 'background') { liveSoon(d.key); listChanged(); sendProjects(); return; } // a project names its lead's helpers
     if (ch === 'switch') { const m = d.moved; marks.put(d.key, { id: 'sw:' + m.at, at: m.at, type: 'switch', from: m.from, to: m.to, why: m.why, resumed: d.resumed }); liveSoon(d.key); listChanged(); return; }
     if (ch === 'queue') { sendQueue(d.key); listChanged(); return; }
     if (ch === 'accounts') { if (!conns.size) return; const a = chats.accounts(); const j = text(a); if (j !== accountsWere) { accountsWere = j; tell(conns, 'accounts', { accounts: a }); } return; }
-    if (ch === 'projects') { const to = [...conns].filter((c) => c.projects); if (to.length) tell(to, 'projects', { projects: projects.list() }); return; } // to the phones that asked for them (Dec 29, 2026)
+    if (ch === 'projects') { sendProjects(); return; }
     if (ch === 'sessions' || ch === 'org' || ch === 'chat-prefs') listChanged();
   }));
 

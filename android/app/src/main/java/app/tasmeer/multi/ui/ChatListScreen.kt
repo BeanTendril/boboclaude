@@ -161,21 +161,25 @@ private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modif
 private fun ChatRow(c: Chat, unsent: Boolean, account: Account?, onClick: () -> Unit) {
     val news = c.unread || c.state != "idle"
     val state = when (c.state) { "working" -> R.string.state_working; "waiting" -> R.string.state_waiting; "queued" -> R.string.state_queued; "background" -> R.string.state_background; else -> null }
-    // one line, as in the window on the PC: the name, what it is doing, who answers (Dec 27, 2026)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            c.title.ifEmpty { stringResource(R.string.untitled) }, Modifier.weight(1f), color = if (news) tm.fg else tm.fg.copy(alpha = 0.82f),
-            style = Type.row.copy(fontWeight = if (news) FontWeight.W500 else FontWeight.W400), maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (unsent) Text(stringResource(R.string.not_sent), color = tm.warn, style = Type.meta)
-        if (c.state == "working" || c.state == "background") WorkingBars()
-        if (state != null) Text(stringResource(state), color = if (c.state == "waiting") tm.warn else tm.fg2, style = Type.meta)
-        else {
-            val unread = stringResource(R.string.unread)
-            if (c.unread) Box(Modifier.semantics { contentDescription = unread }) { Dot(tm.done) }
-            Text(ago(c.updatedAt), color = tm.fg3, style = Type.meta)
+    // one line, as in the window on the PC: the name, what it is doing, who answers (Dec 27, 2026); the helper agents that work in it are lines under it (Dec 29, 2026)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                c.title.ifEmpty { stringResource(R.string.untitled) }, Modifier.weight(1f), color = if (news) tm.fg else tm.fg.copy(alpha = 0.82f),
+                style = Type.row.copy(fontWeight = if (news) FontWeight.W500 else FontWeight.W400), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (unsent) Text(stringResource(R.string.not_sent), color = tm.warn, style = Type.meta)
+            if (c.state == "working" || c.state == "background") WorkingBars()
+            if (state != null) Text(stringResource(state), color = if (c.state == "waiting") tm.warn else tm.fg2, style = Type.meta)
+            else {
+                val unread = stringResource(R.string.unread)
+                if (c.unread) Box(Modifier.semantics { contentDescription = unread }) { Dot(tm.done) }
+                Text(ago(c.updatedAt), color = tm.fg3, style = Type.meta)
+            }
+            if (account != null) SeatToken(account, 18.dp)
         }
-        if (account != null) SeatToken(account, 18.dp)
+        c.helpers.take(5).forEach { HelperLine(it, Modifier.padding(start = 8.dp)) }
+        if (c.helpers.size > 5) Text(stringResource(R.string.helpers_more, c.helpers.size - 5), Modifier.padding(start = 30.dp), color = tm.fg3, style = Type.meta)
     }
 }
 

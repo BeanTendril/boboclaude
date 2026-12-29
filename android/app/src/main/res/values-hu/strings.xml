@@ -199,6 +199,8 @@
     <string name="rule_remove">Törlöd ezt a szabályt?</string>
     <string name="project_remove">Projekt törlése</string>
     <string name="project_remove_help">A chatjei és a fájlok megmaradnak. Csak a projekt és a feladatlistája tűnik el.</string>
+    <string name="helpers_here">Segédek ebben a chatben</string>
+    <string name="helpers_more">és még %1$d</string>
     <string name="tasks">Feladatok</string>
     <string name="tasks_none">Még nincs feladat. Írd meg a vezető chatnek, mit szeretnél.</string>
     <string name="task_queued">Következik</string>
