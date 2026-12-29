@@ -63,7 +63,7 @@ import app.tasmeer.multi.core.Outgoing
 import app.tasmeer.multi.data.Repo
 
 @Composable
-fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSettings: () -> Unit, onArtifacts: () -> Unit) = Column(Modifier.fillMaxSize()) {
+fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSettings: () -> Unit, onArtifacts: () -> Unit, onProjects: () -> Unit) = Column(Modifier.fillMaxSize()) {
     val link by repo.link.collectAsStateWithLifecycle()
     val chats by repo.chats.collectAsStateWithLifecycle()
     val found by repo.found.collectAsStateWithLifecycle()
@@ -78,6 +78,7 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
         Spacer(Modifier.width(16.dp))
         Image(painterResource(R.drawable.brand), null, Modifier.size(26.dp))
         Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 12.dp).semantics { heading() }, color = tm.fg, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconAction(Icons.list, R.string.projects, Modifier.testTag("projects"), onClick = onProjects)
         IconAction(Icons.file, R.string.artifacts, Modifier.testTag("artifacts-all"), onClick = onArtifacts)
         if (accounts.isNotEmpty()) {
             val words = stringResource(R.string.accounts)

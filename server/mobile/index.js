@@ -14,7 +14,7 @@ const { createMarks } = require('./marks');
 const { createSends, tidy } = require('./sends');
 const { createChats } = require('./chats');
 const { createChanges } = require('./changes');
-const { createGuestDoor } = require('./guests');
+const { createGuestDoor } = require('./guests'); const { createSettings } = require('./settings'); const { createProjects } = require('./projects');
 
 const API = 1; const TEXT_MAX = 200000; const SOCKET_MAX = 1024 * 1024; const UNPROVED_BYTES = 4 * 1024;
 const PROOF_MS = 15e3; const PING_MS = 25e3; const GONE_MS = 1000; const FOLLOW_MS = 800; const LIVE_MS = 200; const SLOW_BYTES = 8 * 1024 * 1024;
@@ -71,6 +71,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     if (ch === 'switch') { const m = d.moved; marks.put(d.key, { id: 'sw:' + m.at, at: m.at, type: 'switch', from: m.from, to: m.to, why: m.why, resumed: d.resumed }); liveSoon(d.key); listChanged(); return; }
     if (ch === 'queue') { sendQueue(d.key); listChanged(); return; }
     if (ch === 'accounts') { if (!conns.size) return; const a = chats.accounts(); const j = text(a); if (j !== accountsWere) { accountsWere = j; tell(conns, 'accounts', { accounts: a }); } return; }
+    if (ch === 'projects') { const to = [...conns].filter((c) => c.projects); if (to.length) tell(to, 'projects', { projects: projects.list() }); return; } // to the phones that asked for them (Dec 29, 2026)
     if (ch === 'sessions' || ch === 'org' || ch === 'chat-prefs') listChanged();
   }));
 
@@ -82,6 +83,8 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     const only = a.engine === 'claude' && client.lock(); if (only && only !== a.id) throw new CallError('not-allowed', `Only the account ${(chats.accounts().find((x) => x.id === only) || { label: 'chosen on the PC' }).label} runs Claude on this PC now.`);
     if (model !== undefined && !a.models.some((m) => m.id === model)) throw bad('That account does not have this model.'); if (effort !== undefined && effort !== '' && !a.efforts.includes(effort)) throw bad('That is not an effort level of this account.'); return a;
   }
+  const MODES = ['ask', 'plan', 'edit', 'full']; const modeOf = (m) => { if (!MODES.includes(m)) throw bad('mode is ask, plan, edit or full.'); return m; }; // all the window has (Dec 29, 2026, the owner's wish)
+  const settings = createSettings({ client }); const projects = createProjects({ client, known, pick });
   // both kinds of sending: once per clientId. `ready` looks at the chat or folder as it is now, so only when this clientId is new: a repeated one gets
   // its old answer also when the chat has gone meanwhile. It and the attachments are checked before anything starts.
   function sendOnce(c, a, ready, start) {
@@ -105,7 +108,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'chat-more': (c, a) => { known(a.key); return chats.more(a.key, c, a.before); },
     'chat-close': (c) => { c.turn += 1; chats.leave(c); c.key = null; return {}; },
     'chat-new': (c, a) => {
-      const mode = a.mode === undefined ? 'edit' : a.mode; if (mode !== 'ask' && mode !== 'edit') throw bad('mode is ask or edit.');
+      const mode = a.mode === undefined ? 'edit' : modeOf(a.mode);
       const ready = () => { const cwd = chats.folders().get(a.folderId); if (!cwd) throw gone('That folder has no chats any more.'); return { cwd, acct: pick(a.accountId, 'mixed', a) }; };
       return sendOnce(c, a, ready, (t, paths, keyIs, { cwd, acct }) => { const key = client.newChat({ cwd, accountId: acct.id, model: a.model, effort: a.effort, mode }, client.promptOf(t, paths)); if (!key) return { status: 'refused', key: '', reason: 'The chat could not be made.' }; keyIs(key); return { ...client.send(key, t, paths), key }; });
     },
@@ -116,7 +119,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
       known(a.key); if (a.decision !== 'allow' && a.decision !== 'deny') throw bad('decision is allow or deny.'); if (a.answers !== undefined && !isObj(a.answers)) throw bad('answers is an object.');
       return { ok: client.answer(a.key, String(a.askId), { decision: a.decision, answers: Object.fromEntries(Object.entries(a.answers || {}).slice(0, 20).map(([q, v]) => [q, Array.isArray(v) ? v.join(', ') : String(v)])), message: words(a.message) }) };
     },
-    'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
+    'set-chat': (_c, a) => { const chat = known(a.key); const patch = {}; for (const k of ['accountId', 'model', 'effort']) if (a[k] !== undefined) { if (typeof a[k] !== 'string') throw bad(k + ' is a text.'); patch[k] = a[k]; } if (a.mode !== undefined) patch.mode = modeOf(a.mode); if (Object.keys(patch).some((k) => k !== 'mode')) pick(patch.accountId || chat.accountId, chat.engine, patch); client.set(a.key, patch); return { chat: chats.chatOut(known(a.key)) }; },
     // the switch on an account's row, and what the window shows around a chat's message box (Dec 27, 2026)
     'account-off': async (_c, a) => { if (typeof a.id !== 'string' || typeof a.off !== 'boolean') throw bad('Which account, and on or off?'); if (!await client.accountOff(a.id, a.off)) throw new CallError('failed', 'That did not work on the PC.'); return { accounts: chats.accounts() }; },
     'chat-around': (_c, a) => { known(a.key); return client.around(a.key); },
@@ -139,6 +142,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'change-file': (_c, a) => changes.file(known(a.key).key, a.view, a.id),
     'file-ticket': async (c, a) => { known(a.key); return files.fileTicket(c.device, await chats.found(a.key, String(a.fileId))); },
     'upload-ticket': (c, a) => files.uploadTicket(c.device, a),
+    projects: (c) => { c.projects = true; return { projects: projects.list() }; }, project: (_c, a) => projects.change(a), settings: () => settings.rows(), setting: (_c, a) => settings.set(a),
     devices: (c) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === c.device })) }),
     'push-token': (c, a) => { if (!fcm.register(c.device, a.token)) throw bad('That is not a notification token.'); return {}; },
     'device-remove': (_c, a) => ({ removed: auth.remove(String(a.id)) }),

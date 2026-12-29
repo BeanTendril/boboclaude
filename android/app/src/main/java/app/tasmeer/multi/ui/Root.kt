@@ -33,7 +33,7 @@ import app.tasmeer.multi.data.Notice
 import app.tasmeer.multi.data.Repo
 import app.tasmeer.multi.ui.artifacts.ArtifactsScreen
 
-enum class Screen { List, Chat, New, Settings, Artifacts }
+enum class Screen { List, Chat, New, Settings, Artifacts, Projects }
 
 private val ease = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
@@ -68,7 +68,8 @@ fun Root(repo: Repo, tapped: String? = null, onTapped: () -> Unit = {}) {
         val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && Notify.on(context)) allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
         var filesOf by rememberSaveable { mutableStateOf<String?>(null) } // the chat whose files are shown; it stays open below them
-        fun back() { val of = filesOf; filesOf = null; if (screen == Screen.Artifacts && of != null) return show(of); if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
+        var project by rememberSaveable { mutableStateOf<String?>(null) }
+        fun back() { val of = filesOf; filesOf = null; if ((screen == Screen.Artifacts || screen == Screen.Projects) && of != null) return show(of); if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }
         LaunchedEffect(open?.key) {
             when (val k = open?.key) {
                 null -> {}
@@ -89,10 +90,11 @@ fun Root(repo: Repo, tapped: String? = null, onTapped: () -> Unit = {}) {
         ) { s ->
             Box(Modifier.fillMaxSize().background(tm.bg)) {
                 when (s) {
-                    Screen.List -> ChatListScreen(repo, ::show, onNew = { screen = Screen.New }, onSettings = { screen = Screen.Settings }, onArtifacts = { filesOf = null; screen = Screen.Artifacts })
-                    Screen.Chat -> ChatScreen(repo, { filesOf = it; screen = Screen.Artifacts }, ::back)
+                    Screen.List -> ChatListScreen(repo, ::show, onNew = { screen = Screen.New }, onSettings = { screen = Screen.Settings }, onArtifacts = { filesOf = null; screen = Screen.Artifacts }, onProjects = { filesOf = null; project = null; screen = Screen.Projects })
+                    Screen.Chat -> ChatScreen(repo, { filesOf = it; screen = Screen.Artifacts }, { k, p -> filesOf = k; project = p; screen = Screen.Projects }, ::back)
                     Screen.New -> NewChatScreen(repo, onBack = ::back, onSent = ::show)
                     Screen.Settings -> SettingsScreen(repo, ::back)
+                    Screen.Projects -> ProjectsScreen(repo, remember { project }, { filesOf = null; show(it) }, ::back)
                     Screen.Artifacts -> ArtifactsScreen(repo, remember { filesOf }, { filesOf = null; show(it) }, ::back)
                 }
             }

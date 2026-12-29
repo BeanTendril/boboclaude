@@ -85,7 +85,7 @@ private class MarkdownCache {
 }
 
 @Composable
-fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onBack: () -> Unit) {
+fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onProject: (key: String, project: String) -> Unit, onBack: () -> Unit) {
     val opened by repo.open.collectAsStateWithLifecycle()
     val chats by repo.chats.collectAsStateWithLifecycle()
     val outbox by repo.outbox.collectAsStateWithLifecycle()
@@ -169,12 +169,14 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onBack: () -> Uni
         if (open?.gone != true && key.isNotEmpty() && !key.startsWith("out:")) {
             val fit = accounts.filter { chat?.engine != "claude" || it.engine == "claude" } // a Claude Code chat only goes on with Claude
             val working = open?.live != null || chat?.state == "working"
+            val projects by repo.projects.collectAsStateWithLifecycle()
+            val leads = projects?.find { it.leadKey == key && !it.archived }
             var around by remember(key) { mutableStateOf(Around()) }
             LaunchedEffect(key, working, chat?.accountId) { around = repo.around(key) } // again when a reply ends: it writes ponytail's numbers
             Composer(
-                repo, key, fit, chat?.accountId.orEmpty(), chat?.model.orEmpty(), chat?.effort.orEmpty(), mode = null,
-                working = working, hint = R.string.message_hint, folder = chat?.folder.orEmpty(), around = around,
-                onAccount = { repo.setChat(key, accountId = it) }, onModel = { repo.setChat(key, model = it) }, onEffort = { repo.setChat(key, effort = it) },
+                repo, key, fit, chat?.accountId.orEmpty(), chat?.model.orEmpty(), chat?.effort.orEmpty(), mode = chat?.mode.orEmpty(),
+                working = working, hint = R.string.message_hint, folder = chat?.folder.orEmpty(), around = around, lead = leads != null, above = { leads?.let { p -> ProjectBar(repo, p, accounts) { onProject(key, p.id) } } },
+                onAccount = { repo.setChat(key, accountId = it) }, onModel = { repo.setChat(key, model = it) }, onEffort = { repo.setChat(key, effort = it) }, onMode = { repo.setChat(key, mode = it) },
                 onSend = { text, files -> repo.send(key, text, files) },
             )
         } else Spacer(Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Bottom)))

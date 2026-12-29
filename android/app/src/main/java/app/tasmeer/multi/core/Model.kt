@@ -383,6 +383,79 @@ data class ChatsEvent(@Serializable(with = Chats::class) val upsert: List<Chat> 
 @Serializable
 data class AccountsEvent(@Serializable(with = Accounts::class) val accounts: List<Account> = emptyList())
 
+/** What new workers of a project run with; empty: as its lead chat. */
+@Serializable
+data class Worker(val accountId: String = "", val model: String = "", val effort: String = "", val mode: String = "")
+@Serializable
+data class WorkStep(val text: String = "", val done: Boolean = false)
+@Serializable
+data class WorkOut(val kind: String = "", val label: String = "", val url: String = "", /** of a pr */ val state: String = "", val draft: Boolean = false, val checks: String = "")
+/** One task of a project: a chat of its own, on the PC or in Claude's cloud. */
+@Serializable
+data class WorkTask(
+    val id: String,
+    val title: String = "",
+    val brief: String = "",
+    /** queued, working, waiting, review, done */
+    val state: String = "queued",
+    /** pc, cloud */
+    val where: String = "pc",
+    val key: String = "",
+    val url: String = "",
+    val who: String = "",
+    val model: String = "",
+    val effort: String = "",
+    val steps: List<WorkStep> = emptyList(),
+    val note: String = "",
+    val question: String = "",
+    val last: String = "",
+    val outputs: List<WorkOut> = emptyList(),
+    val why: String = "",
+    val step: String = "",
+    val stateAt: Long = 0,
+    val asking: Boolean = false,
+)
+@Serializable
+data class Rule(val id: String, val text: String = "")
+@Serializable
+data class Project(
+    val id: String,
+    val name: String = "",
+    val goal: String = "",
+    val folder: String = "",
+    val repo: Boolean = false,
+    val leadKey: String = "",
+    val leadAccount: String = "",
+    val where: String = "pc",
+    val worker: Worker = Worker(),
+    val memory: List<Rule> = emptyList(),
+    val words: String = "",
+    val archived: Boolean = false,
+    @Serializable(with = WorkTasks::class) val tasks: List<WorkTask> = emptyList(),
+)
+object WorkTasks : Lenient<WorkTask>(WorkTask.serializer())
+object Projects : Lenient<Project>(Project.serializer())
+@Serializable
+data class ProjectsEvent(@Serializable(with = Projects::class) val projects: List<Project> = emptyList())
+
+/** One setting of the PC, in the PC's own words. [type]: switch, choice, number, text. */
+@Serializable
+data class SettingRow(
+    val id: String,
+    val section: String = "",
+    val label: String = "",
+    val type: String = "",
+    val value: JsonPrimitive = JsonPrimitive(""),
+    val options: List<Named> = emptyList(),
+    val min: Int = 0,
+    val max: Int = 0,
+    val unit: String = "",
+    val under: String = "",
+)
+object SettingRows : Lenient<SettingRow>(SettingRow.serializer())
+@Serializable
+data class SettingsReply(@Serializable(with = SettingRows::class) val rows: List<SettingRow> = emptyList())
+
 @Serializable
 data class KeyEvent(val from: String, val to: String)
 

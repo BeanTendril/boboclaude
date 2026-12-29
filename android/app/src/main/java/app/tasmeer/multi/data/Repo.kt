@@ -81,6 +81,9 @@ class Repo(private val context: Context) {
     val accounts: StateFlow<List<Account>> = _accounts
     private val _folders = MutableStateFlow<List<Folder>>(emptyList())
     val folders: StateFlow<List<Folder>> = _folders
+    private val _projects = MutableStateFlow<List<Project>?>(null)
+    /** null: nothing came yet, or the PC is too old to know them */
+    val projects: StateFlow<List<Project>?> = _projects
     private val _open = MutableStateFlow<OpenChat?>(null)
     val open: StateFlow<OpenChat?> = _open
     private val _echoes = MutableStateFlow<List<Echo>>(emptyList())
@@ -183,7 +186,7 @@ class Repo(private val context: Context) {
     }
 
     private fun clear() {
-        _chats.value = null; _found.value = null; _accounts.value = emptyList(); _folders.value = emptyList(); _open.value = null
+        _chats.value = null; _found.value = null; _accounts.value = emptyList(); _folders.value = emptyList(); _projects.value = null; _open.value = null
         _echoes.value = emptyList(); _moreChats.value = false
         downloads.stop(); cache.clear()
     }
@@ -238,6 +241,8 @@ class Repo(private val context: Context) {
             }
             // where the PC can reach this phone when the app is not running; an older PC does not know the call
             Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
+            // an older PC does not know projects; from here on it tells every change by itself
+            scope.launch { _projects.value = runCatching { Wire.decodeFromJsonElement<ProjectsEvent>(ask("projects")).projects }.getOrNull() }
             // the person opened another chat while the answer was under way
             _open.value?.takeIf { it.key != key && !it.loaded }?.let { load(it.key) }
             true
@@ -280,6 +285,7 @@ class Repo(private val context: Context) {
                     }
                 }
                 "accounts" -> _accounts.value = Wire.decodeFromJsonElement<AccountsEvent>(d).accounts
+                "projects" -> _projects.value = Wire.decodeFromJsonElement<ProjectsEvent>(d).projects
                 "chat-key" -> renamed(Wire.decodeFromJsonElement<KeyEvent>(d))
                 "items" -> { val e = Wire.decodeFromJsonElement<ItemsEvent>(d); mine(e.key) { it.copy(items = Merge.items(it.items, e.upsert, it.more)) }; settle() }
                 "reset" -> { val e = Wire.decodeFromJsonElement<ResetEvent>(d); if (_open.value?.key == e.key) scope.launch { load(e.key) } }
@@ -314,10 +320,10 @@ class Repo(private val context: Context) {
     private suspend fun ask(m: String, args: JsonObjectBuilder.() -> Unit = {}): JsonElement = (conn ?: throw NoAnswer()).call(m, buildJsonObject(args))
 
     /** Something the person asked for; when it does not work, they are told. */
-    private fun act(f: suspend () -> Unit) = scope.launch {
+    private fun act(words: Boolean = false, f: suspend () -> Unit) = scope.launch {
         try { f() } catch (_: NoAnswer) { _notices.emit(Notice.Offline) }
         // the PC's sentence says what to do instead, such as which account is the locked one
-        catch (e: CallError) { val why = e.message.orEmpty(); if (e.code == "not-allowed" && why.isNotBlank()) _said.emit(why) else _notices.emit(Notice.Failed) }
+        catch (e: CallError) { val why = e.message.orEmpty(); if ((e.code == "not-allowed" || e.code == "failed" && words) && why.isNotBlank()) _said.emit(why) else _notices.emit(Notice.Failed) }
         catch (_: IllegalArgumentException) { _notices.emit(Notice.Failed) }
     }
 
@@ -534,8 +540,8 @@ class Repo(private val context: Context) {
     fun say(n: Notice) { _notices.tryEmit(n) }
 
     fun stop(key: String) = act { ask("stop") { put("key", key) } }
-    fun setChat(key: String, accountId: String? = null, model: String? = null, effort: String? = null) = act {
-        val v = ask("set-chat") { put("key", key); accountId?.let { put("accountId", it) }; model?.let { put("model", it) }; effort?.let { put("effort", it) } } as? JsonObject
+    fun setChat(key: String, accountId: String? = null, model: String? = null, effort: String? = null, mode: String? = null) = act {
+        val v = ask("set-chat") { put("key", key); accountId?.let { put("accountId", it) }; model?.let { put("model", it) }; effort?.let { put("effort", it) }; mode?.let { put("mode", it) } } as? JsonObject
         val c = Wire.decodeFromJsonElement<Chat>(v?.get("chat") ?: return@act)
         handle("chats", Wire.encodeToJsonElement(ChatsEvent.serializer(), ChatsEvent(listOf(c))))
     }
@@ -544,6 +550,13 @@ class Repo(private val context: Context) {
         val v = ask("answer") { put("key", a.key); put("askId", a.askId); put("decision", if (a.allow) "allow" else "deny"); a.answers?.let { put("answers", it) }; a.message?.let { put("message", it) } } as? JsonObject
         (v?.get("ok") as? JsonPrimitive)?.contentOrNull == "true"
     }
+    /** A change to a project; the PC then sends all of them anew, or says why not. */
+    fun project(op: String, id: String = "", args: JsonObjectBuilder.() -> Unit = {}) = act(words = true) { ask("project") { put("op", op); put("id", id); put("args", buildJsonObject(args)) } }
+    fun task(p: Project, t: WorkTask, what: String, arg: String? = null) = project("task", p.id) { put("task", t.id); put("what", what); arg?.let { put("arg", it) } }
+    /** null: not connected, or the PC is too old. */
+    suspend fun settings(): List<SettingRow>? = withContext(thread) { runCatching { Wire.decodeFromJsonElement<SettingsReply>(ask("settings")).rows }.getOrNull() }
+    /** [was] goes along, so that a text changed on the PC meanwhile is not written over. */
+    fun setting(row: SettingRow, value: JsonPrimitive, done: (List<SettingRow>) -> Unit) = act(words = true) { done(Wire.decodeFromJsonElement<SettingsReply>(ask("setting") { put("id", row.id); put("value", value); put("was", row.value) }).rows) }
     fun refreshUsage() = act { ask("usage-refresh") }
     fun accountOff(id: String, off: Boolean) = act { _accounts.value = Wire.decodeFromJsonElement<AccountsEvent>(ask("account-off") { put("id", id); put("off", off) }).accounts }
     /** Empty also from a PC that does not know the call yet. */
