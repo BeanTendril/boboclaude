@@ -116,6 +116,9 @@ kbd { font: 500 10.5px var(--mono); color: var(--fg-3); }
 .sub-toggle:hover { background: var(--hover); color: var(--fg); }
 .sub-toggle.open .ic { transform: rotate(90deg); }
 html.phone .sub-toggle { min-height: 44px; }
+.side-helpers { display: grid; flex: none; margin-left: 14px; width: calc(100% - 14px); padding: 2px 6px; border: 0; border-radius: var(--r-row); background: transparent; color: var(--fg-2); font: var(--t-meta) var(--sans); text-align: left; cursor: pointer; }
+.side-helpers:hover { background: var(--hover); color: var(--fg); }
+.side-helper { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 22px; } .side-helper .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; } .side-helper.more { padding-left: 13px; color: var(--fg-3); }
 .chat.sub { margin-left: 22px; width: calc(100% - 22px); }
 /* the sections of the list apart, and what waits for you in Claude's clay (Dec 27, 2026) */
 #chats > .group.sect, #chats > .list-label { margin-top: 12px; border-top: 1px solid var(--line-2); border-radius: 0; height: 38px; }

@@ -290,6 +290,14 @@ function renderSide() {
   for (const s of list) if (s.worker && !q && !placed.has(s.key)) placed.add(s.key); // a worker with no parent row stays in its project's panel
   const addRow = (s, where) => {
     add(rowFor(s, where));
+    // Dec 29, 2026: the helper agents of a running reply have no chat of their own, so each is a line here while it works
+    const helpers = s.helpers || []; const shown = helpers.slice(0, 5);
+    if (helpers.length) add(kept('__help_' + s.key, JSON.stringify(helpers), () => {
+      const b = el('button', 'side-helpers'); b.type = 'button'; b.title = 'Helper agents working in this chat:\n' + helpers.map((h) => h.name).join('\n'); b.onclick = () => M.open(s.key);
+      for (const h of shown) { const l = el('span', 'side-helper'); l.append(el('i', 'ag-pulse'), el('span', 'tt', h.name)); b.append(l); }
+      if (helpers.length > shown.length) b.append(el('span', 'side-helper more', `and ${helpers.length - shown.length} more`));
+      return b;
+    }));
     const sub = kids.get(s.key); if (!sub) return;
     const id = '__sub_' + s.key; const open = !!collapsed[id] || sub.some((k) => cur && k.key === cur.key); const busy = sub.filter((k) => k.active || k.running).length; const done = sub.filter((k) => k.done).length;
     add(kept(id, JSON.stringify([open, sub.length, busy, done]), () => {

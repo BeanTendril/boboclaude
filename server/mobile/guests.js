@@ -74,7 +74,7 @@ function createGuestDoor({ client, publicHost, log }) {
     }
     return { n: evN, list };
   }
-  const ROW = ['key', 'engine', 'title', 'updated', 'running', 'active', 'waiting', 'asking', 'askKind', 'limited', 'agents', 'project', 'worker', 'parent'];
+  const ROW = ['key', 'engine', 'title', 'updated', 'running', 'active', 'waiting', 'asking', 'askKind', 'limited', 'agents', 'helpers', 'project', 'worker', 'parent'];
   const LIVE = ['user', 'userAt', 'text', 'thinking', 'phase', 'prep', 'setup', 'engine', 'startedAt', 'step', 'running', 'sub', 'steps', 'subSteps', 'said'];
   const mine = (g, key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c || !client.guests.within(c.cwd, g.cwd)) throw gone('That chat is not shared with you.'); return c; };
   const words = (t, max = TEXT_MAX) => { if (typeof t !== 'string' || !t.trim()) throw bad('There is nothing to send.'); if (t.length > max) throw new CallError('too-big', 'That is too long.'); return t.trim(); };
