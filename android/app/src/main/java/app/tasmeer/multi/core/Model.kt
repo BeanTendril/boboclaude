@@ -389,7 +389,7 @@ data class Worker(val accountId: String = "", val model: String = "", val effort
 @Serializable
 data class WorkStep(val text: String = "", val done: Boolean = false)
 @Serializable
-data class WorkOut(val kind: String = "", val label: String = "", val url: String = "")
+data class WorkOut(val kind: String = "", val label: String = "", val url: String = "", /** of a pr */ val state: String = "", val draft: Boolean = false, val checks: String = "")
 /** One task of a project: a chat of its own, on the PC or in Claude's cloud. */
 @Serializable
 data class WorkTask(
@@ -412,6 +412,7 @@ data class WorkTask(
     val outputs: List<WorkOut> = emptyList(),
     val why: String = "",
     val step: String = "",
+    val stateAt: Long = 0,
     val asking: Boolean = false,
 )
 @Serializable

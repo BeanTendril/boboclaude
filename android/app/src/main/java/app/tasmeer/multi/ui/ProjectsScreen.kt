@@ -2,6 +2,7 @@ package app.tasmeer.multi.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,12 +27,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -39,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasmeer.multi.R
 import app.tasmeer.multi.core.Account
 import app.tasmeer.multi.core.Project
+import app.tasmeer.multi.core.WorkOut
 import app.tasmeer.multi.core.WorkTask
 import app.tasmeer.multi.data.Repo
 import kotlinx.serialization.json.put
@@ -72,7 +77,7 @@ private fun WorkersSheet(repo: Repo, p: Project, accounts: List<Account>, onClos
 fun ProjectBar(repo: Repo, p: Project, accounts: List<Account>, onTasks: () -> Unit) {
     var sheet by rememberSaveable { mutableStateOf(false) }
     FlowRow(Modifier.widthIn(max = 736.dp).fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        QuietButton(stringResource(R.string.tasks) + " " + p.tasks.count { it.state != "done" }, Modifier.testTag("tasks"), onClick = onTasks)
+        QuietButton(stringResource(R.string.tasks) + " " + p.tasks.size, Modifier.testTag("tasks"), onClick = onTasks)
         QuietButton(stringResource(R.string.workers) + ": " + workerWords(p, accounts), Modifier.testTag("workers")) { sheet = true }
     }
     if (sheet) WorkersSheet(repo, p, accounts) { sheet = false }
@@ -91,7 +96,10 @@ fun ProjectsScreen(repo: Repo, first: String?, onChat: (String) -> Unit, onBack:
     BackHandler(p != null && first == null) { id = null }
     TopBar {
         IconAction(Icons.back, R.string.back) { if (p != null && first == null) id = null else onBack() }
-        Text(p?.name ?: stringResource(R.string.projects), Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, color = tm.fg, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Text(p?.name ?: stringResource(R.string.projects), Modifier.semantics { heading() }, color = tm.fg, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!p?.words.isNullOrEmpty()) Text(p.words, color = tm.fg3, style = Type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (p == null && projects != null) IconAction(Icons.plus, R.string.project_new, Modifier.testTag("project-new")) { making = true }
     }
     LinkStrip(link, repo::retry)
@@ -116,7 +124,7 @@ private fun LazyListScope.one(repo: Repo, p: Project, accounts: List<Account>, o
         val l = p.tasks.filter { it.state == state }
         if (l.isEmpty()) continue
         item("s-$state") { SectionTitle(stringResource(name), l.size) }
-        items(l, key = { "t-" + it.id }) { t -> ChoiceRow(t.title, false, under = line(t).ifEmpty { null }, lead = { Icon(if (t.where == "cloud") Icons.outside else Icons.pc, null, Modifier.size(18.dp), tint = tm.fg3) }) { onTask(t.id) } }
+        items(l, key = { "t-" + it.id }) { t -> TaskRow(t) { onTask(t.id) } }
     }
     item("settings") {
         var workers by rememberSaveable { mutableStateOf(false) }
@@ -148,6 +156,25 @@ private fun LazyListScope.one(repo: Repo, p: Project, accounts: List<Account>, o
         if (remove) Confirm(stringResource(R.string.project_remove), stringResource(R.string.project_remove_help), stringResource(R.string.device_remove), { remove = false; repo.project("remove", p.id) }, { remove = false })
     }
 }
+
+/** As in the window's Tasks panel: the name, where and when, one line of what happened, and its pull requests. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskRow(t: WorkTask, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).testTag("task-${t.id}").padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val now by rememberNow()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(t.title, Modifier.weight(1f), color = tm.fg, style = Type.row.copy(fontWeight = FontWeight.W500), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(if (t.where == "cloud") Icons.outside else Icons.pc, stringResource(if (t.where == "cloud") R.string.where_cloud else R.string.where_pc), Modifier.size(14.dp), tint = tm.fg3)
+        if (t.stateAt > 0) Text(moment(LocalContext.current, t.stateAt, now), color = tm.fg3, style = Type.meta)
+    }
+    val words = line(t)
+    if (words.isNotEmpty()) Text(words, color = tm.fg2, style = Type.control, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val prs = t.outputs.filter { it.kind == "pr" }
+    if (prs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { prs.forEach { Text(it.label, color = prColor(it), style = Type.meta) } }
+}
+
+@Composable
+private fun prColor(o: WorkOut) = if (o.checks == "fail") tm.err else if (o.draft || o.state == "closed") tm.fg3 else tm.done
 
 /** The one thing worth knowing about a task now. */
 private fun line(t: WorkTask): String = when { t.state == "waiting" && t.question.isNotEmpty() -> t.question; t.state == "queued" && t.why.isNotEmpty() -> t.why; t.state == "working" && t.step.isNotEmpty() -> t.step; else -> t.note }.replace(Regex("[*_`#]+"), "").replace(Regex("\\s+"), " ")

@@ -114,7 +114,7 @@ fun PickerSheet(
     if (!a?.models.isNullOrEmpty()) {
         SectionTitle(stringResource(R.string.model))
         if (workers) ChoiceRow(same, model.isEmpty()) { onModel("") }
-        a.models.forEach { m -> ChoiceRow(m.label.ifEmpty { m.id }, m.id == model) { onModel(m.id) } }
+        a.models.filter { !workers || it.id.isNotEmpty() }.forEach { m -> ChoiceRow(m.label.ifEmpty { m.id }, m.id == model) { onModel(m.id) } }
     }
     if (!a?.efforts.isNullOrEmpty()) {
         SectionTitle(stringResource(R.string.effort))
