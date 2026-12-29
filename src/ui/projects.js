@@ -53,6 +53,13 @@
     if (!p) { if (old) old.remove(); return; } if (old && old.dataset.sig === sig) return; const b = workerButton(p, 'mode-chip'); b.id = 'worker-pill'; b.dataset.sig = sig; if (old) old.replaceWith(b); else box.append(b);
   }
 
+  // The helper agents this chat's own reply started (Dec 29, 2026): no worker and no chat of their own, but work that is going on
+  const helpers = () => { const s = typeof sessions === 'object' && sessions.find((x) => x.key === S.key); const now = (typeof agentTasks === 'object' && agentTasks[S.key]) || []; return ((s && s.helpers) || []).map((h) => ({ ...h, step: (now.find((t) => t.id === h.id) || {}).description || '' })); };
+  function helpersView() {
+    const list = helpers(); if (!list.length) return []; const h = el('div', 'tk-group'); h.append(el('span', null, 'Helpers in this chat'), el('span', 'tk-n', String(list.length)));
+    return [h, ...list.map((x) => { const r = el('div', 'tk-row helper'); const main = el('span', 'tk-main'); const name = el('span', 'tk-title', x.name); name.title = x.name; main.append(name); if (x.step && x.step !== x.name) main.append(el('span', 'tk-line live', x.step)); r.append(glyph('working'), main); return r; })];
+  }
+
   // ---------- opening and closing ----------
   function open(tid) {
     if (!lead()) return; if (window.closeSidePanel && $('#sidechat:not([hidden])')) window.closeSidePanel(true); if (window.TMChanges && window.TMChanges.isOpen()) window.TMChanges.close(); if (window.TMTerm && window.TMTerm.isOpen()) window.TMTerm.close(); // one panel at a time, in the same place
@@ -75,7 +82,7 @@
   // ---------- the panel ----------
   function render(force) {
     if (!S.open) return; const p = lead(); if (!p) { close(); return; } const t = task(); if (S.tid && !t) S.tid = '';
-    const sig = JSON.stringify([p, S.tab, S.tid, S.done, S.steps, S.last, Math.floor(Date.now() / 60000), t && t.asking && askId(t)]); if (!force && sig === S.drawn) return;
+    const sig = JSON.stringify([p, helpers(), S.tab, S.tid, S.done, S.steps, S.last, Math.floor(Date.now() / 60000), t && t.asking && askId(t)]); if (!force && sig === S.drawn) return;
     const body = $('#tk-body'); const a = document.activeElement; if (!force && a && body.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { S.dirty = true; return; } // you are typing in it: drawn when you leave
     S.drawn = sig; S.dirty = false; const top = body.scrollTop;
     $('#tk-name').textContent = p.name; $('#tk-name').title = p.name; $('#tk-sub').textContent = p.words;
@@ -88,8 +95,8 @@
   // ----- the list -----
   function listView(p) {
     const odd = p.leadEngine && p.leadEngine !== 'claude' ? [el('p', 'tk-odd', 'This chat is answered by ' + ({ codex: 'GPT', antigravity: 'Gemini' }[p.leadEngine] || 'another engine') + ' now. Only Claude can start workers and hear from them: pick a Claude account in the message box.')] : [];
-    if (!p.tasks.length) { const c = el('div', 'tk-empty'); c.append(...odd, ic('tasks', 22), el('b', null, 'No tasks yet'), el('p', null, 'Tell this chat what you want done. It splits the work into tasks and gives each one to a worker: a chat of its own, on this PC or in Claude\'s cloud. They show up here, and you can write to each of them.')); return [c]; }
-    const out = odd; for (const [g, name] of GROUPS) {
+    if (!p.tasks.length) { const c = el('div', 'tk-empty'); c.append(...odd, ic('tasks', 22), el('b', null, 'No tasks yet'), el('p', null, 'Tell this chat what you want done. It splits the work into tasks and gives each one to a worker: a chat of its own, on this PC or in Claude\'s cloud. They show up here, and you can write to each of them.')); return [...helpersView(), c]; }
+    const out = [...odd, ...helpersView()]; for (const [g, name] of GROUPS) {
       const list = order(p).filter((t) => t.state === g); if (!list.length) continue; const shut = g === 'done' && !S.done;
       const h = g === 'done' ? button('tk-group', '', () => { S.done = !S.done; render(true); }) : el('div', 'tk-group'); h.append(el('span', null, name), el('span', 'tk-n', String(list.length))); if (g === 'done') { h.append(ic(shut ? 'chevronRight' : 'chevronDown', 13)); h.setAttribute('aria-expanded', String(!shut)); } out.push(h);
       if (!shut) for (const t of list) out.push(row(t));
@@ -193,6 +200,7 @@
 
   // ---------- from the hub ----------
   let newPrefs = null; const all = (list) => { S.list = Array.isArray(list) ? list : []; renderHeader(); render(); renderNew(newPrefs); };
+  for (const on of [M.onSessions, M.onAgentLive]) if (on) on(() => setTimeout(render, 0)); // app.js hears it first, then this draws
   M.onProjects(all); M.projects().then(all).catch(() => {});
   M.onView((v) => { const was = S.key; S.key = v.key; if (was !== v.key) { keepDraft(); if (!(S.want && S.want.key === v.key)) { S.tid = ''; S.tab = 'tasks'; } } renderHeader(); if (S.want && S.want.key === v.key) { const w = S.want; S.want = null; setTimeout(() => open(w.tid), 0); } else if (S.open) { if (lead()) render(true); else close(); } });
   if (M.onPrefs) M.onPrefs((x) => { if (x && x.key === 'new') { newPrefs = x.prefs || x; renderNew(newPrefs); } });

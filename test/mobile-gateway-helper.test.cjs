@@ -41,6 +41,15 @@ test('the same in a chat the phone made, which Claude and GPT share: Stop on one
   const step = (await a.wait('items', (x) => x.upsert.some((i) => i.helper), 10000, n)).upsert.find((i) => i.helper); assert.equal(step.helper, 'a1b2c3'); assert.equal((await a.call('helper', { key, id: 'a1b2c3' })).items.length, 3); await a.wait('live', (x) => x.todo && x.todo.items[0].text === 'Read', 10000, n); assert.deepEqual((await a.call('chat-open', { key })).todo.items, [{ text: 'Read', state: 'next' }]); await a.call('stop', { key });
 }));
 
+test('the helpers that work are named in the chat list and in the project their chat leads, and go when they end (Dec 29, 2026)', () => pc({ env: { TM_FAKE_HELPER_MS: '60000' } }, async (p) => {
+  const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const a = await p.phone(await p.pair()); assert.equal((await a.call('sync', {})).chats.find((x) => x.key === c.key).helpers, undefined);
+  await a.call('project', { op: 'create', args: { name: 'Shop', leadKey: c.key } }); assert.deepEqual((await a.call('projects', {})).projects[0].helpers, []);
+  await a.call('send', { clientId: uuid(), key: c.key, text: '[TWO] go' }); const row = await a.wait('chats', (d) => d.upsert.some((x) => x.key === c.key && x.helpers && x.helpers.length === 2)); const names = row.upsert.find((x) => x.key === c.key).helpers; assert.equal(names[0], 'sleeper');
+  await a.wait('projects', (d) => d.projects[0].helpers.length === 2); const n = a.msgs.length;
+  await a.call('helper-stop', { key: c.key, id: 'agent1' }); await a.wait('chats', (d) => d.upsert.some((x) => x.key === c.key && x.helpers && x.helpers.length === 1), 10000, n); await a.wait('projects', (d) => d.projects[0].helpers.length === 1, 10000, n);
+  await a.call('stop', { key: c.key }); await a.wait('chats', (d) => d.upsert.some((x) => x.key === c.key && !x.helpers), 10000, n); await a.wait('projects', (d) => !d.projects[0].helpers.length, 10000, n);
+}));
+
 test('Stop on one helper ends that one: the reply and the other helper go on', () => pc({ env: { TM_FAKE_HELPER_MS: '60000', TM_FAKE_STEP_MS: '3000' } }, async (p) => {
   const c = p.chat('shop', [['hello', 'hi']]); const other = p.chat('other', [['a', 'b']]); await p.start(); const a = await p.phone(await p.pair()); await a.call('chat-open', { key: c.key }); const states = (d) => d.background.map((t) => [t.id, t.state]);
   await a.call('send', { clientId: uuid(), key: c.key, text: '[TWO] go' }); await a.wait('live', (d) => d.background.length === 2 && !d.live);

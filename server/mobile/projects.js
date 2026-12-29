@@ -6,7 +6,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 // pick(accountId, engine, { model, effort }) throws when that account cannot do it; known(key) when there is no such chat
 function createProjects({ client, known, pick }) {
   const there = (key) => (key && client.chat(key) ? key : '');
-  const list = () => client.projects().map((p) => ({ ...p, folder: path.basename(p.folder) || p.folder, leadKey: there(p.leadKey), tasks: p.tasks.map((t) => ({ ...t, key: there(t.key), copy: t.copy ? { branch: t.copy.branch } : null })) }));
+  const list = () => client.projects().map((p) => ({ ...p, folder: path.basename(p.folder) || p.folder, leadKey: there(p.leadKey), helpers: (client.chat(p.leadKey) || {}).helpers || [], tasks: p.tasks.map((t) => ({ ...t, key: there(t.key), copy: t.copy ? { branch: t.copy.branch } : null })) }));
   // one change leaves the others; another account has its own models and levels
   function worker(p, w) {
     if (!isObj(w)) throw bad('worker is an object.'); const was = p.worker || {}; const o = { ...was };

@@ -31,14 +31,16 @@ function createMobileHub(d) {
     tell('background', { key });
   }
 
+  // the helper agents that work now, by name, for the phone's lists (Dec 29, 2026)
+  const helpers = (key) => [...(tasks.get(key) || new Map()).values()].filter((t) => t.state === 'running' && t.type === 'local_agent').map((t) => t.title.replace(/\s+/g, ' ').trim().slice(0, 120) || 'Helper agent');
   function state(s) {
     const r = d.runs.get(s.key); if (r) return r.live && r.live.ask ? 'waiting' : 'working';
     if (Date.now() - (s.mtime || 0) < 60000 && d.busyElsewhere(s)) return 'working'; // the Claude app or a terminal is at it
     return d.queueOf(s.key).length ? 'queued' : d.helpersOf(s.key) ? 'background' : 'idle';
   }
   function chat(s, only = d.lock()) { // only: the one Claude account that may run, read once for a whole list
-    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
-    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s), ...(away(s) ? { archived: true } : {}) };
+    const p = d.chatPrefs(s.key, s.engine); const set = d.getAcct(p.accountId); const help = helpers(s.key); const acct = (only && set && set.engine === 'claude' && d.getAcct(only)) || set; // one Claude account only: the next reply runs there, whatever the chat is set to
+    return { key: s.key, title: d.titleFor(s.key), cwd: s.cwd || '', engine: s.engine, accountId: acct ? acct.id : p.accountId, model: p.model, effort: d.effortFor(p, acct), mode: p.mode, updatedAt: Math.round(s.updated || 0), unread: !!(d.prefs().unread || {})[s.key], pinned: !!meta(s.key).pin, state: state(s), ...(help.length ? { helpers: help } : {}), ...(away(s) ? { archived: true } : {}) };
   }
 
   // ---------- reading a chat for somebody else than the window: the caller keeps `v` and asks what is new ----------

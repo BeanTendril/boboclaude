@@ -23,7 +23,9 @@ function createProcs() {
       if (api.forKey(key).some(up)) return true;
       blocked.delete(key); return false;
     },
-    agentsOf(key) { let n = 0; for (const r of recs.values()) if (r.key === key && up(r)) n += r.bg.filter((t) => t.type === 'local_agent').length; return n; },
+    // the helper agents of a chat by name, for its row and its Tasks panel (Dec 29, 2026)
+    agentList(key) { return [...recs.values()].filter((r) => r.key === key && up(r)).flatMap((r) => r.bg).filter((t) => t.type === 'local_agent').map((t) => ({ id: t.id, name: String(t.description || '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Helper agent' })); },
+    agentsOf(key) { return api.agentList(key).length; },
     helpersOf(key) { let n = 0; for (const r of recs.values()) if (r.key === key && up(r)) n += r.bg.length; return n; },
     busy() { for (const r of recs.values()) if (r.bg.length && up(r)) return true; return false; },
     setBg(rec, tasks) {

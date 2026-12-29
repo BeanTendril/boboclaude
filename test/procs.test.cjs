@@ -56,6 +56,13 @@ test('tryNext: true when the process takes it; false (not a throw) when it refus
   assert.equal(P.tryNext(null, 'hi', () => {}), false);
 });
 
+test('agentList(key) names the helper agents of a chat, and leaves out other background work and dead processes', () => {
+  const P = createProcs(); const a = P.add({ key: 'claude:X', handle: handle() }); const dead = P.add({ key: 'claude:X', handle: handle({ alive: () => false }) });
+  P.setBg(a, [{ id: 'a0', type: 'local_agent', description: 'Task 1:\n new seeding' }, { id: 'b0', type: 'local_bash', description: 'npm run dev' }, { id: 'a1', type: 'local_agent' }]); P.setBg(dead, agents(1));
+  assert.deepEqual(P.agentList('claude:X'), [{ id: 'a0', name: 'Task 1: new seeding' }, { id: 'a1', name: 'Helper agent' }]);
+  assert.equal(P.agentsOf('claude:X'), 2); assert.deepEqual(P.agentList('claude:Y'), []);
+});
+
 test('task activity is merged per task and dropped when the task leaves the list', () => {
   const P = createProcs(); const rec = P.add({ key: 'claude:X', handle: handle() });
   P.setBg(rec, agents(1));

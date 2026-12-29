@@ -119,6 +119,10 @@ private val STATES = listOf("waiting" to R.string.task_waiting, "review" to R.st
 
 private fun LazyListScope.one(repo: Repo, p: Project, accounts: List<Account>, onChat: (String) -> Unit, onTask: (String) -> Unit) {
     if (p.leadKey.isNotEmpty()) item("lead") { QuietButton(stringResource(R.string.project_open), Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { onChat(p.leadKey) } }
+    if (p.helpers.isNotEmpty()) {
+        item("helpers") { SectionTitle(stringResource(R.string.helpers_here), p.helpers.size) }
+        items(p.helpers) { HelperLine(it, Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
+    }
     if (p.tasks.isEmpty()) item("none") { Text(stringResource(R.string.tasks_none), Modifier.padding(20.dp), color = tm.fg3, style = Type.control) }
     for ((state, name) in STATES) {
         val l = p.tasks.filter { it.state == state }
