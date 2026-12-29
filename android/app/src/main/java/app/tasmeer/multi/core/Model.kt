@@ -383,6 +383,12 @@ data class ChatsEvent(@Serializable(with = Chats::class) val upsert: List<Chat> 
 @Serializable
 data class AccountsEvent(@Serializable(with = Accounts::class) val accounts: List<Account> = emptyList())
 
+/** The Firebase project this PC's notifications come through. */
+@Serializable
+data class PushApp(val appId: String, val apiKey: String, val projectId: String, val senderId: String)
+@Serializable
+data class PushReply(val app: PushApp? = null)
+
 /** What new workers of a project run with; empty: as its lead chat. */
 @Serializable
 data class Worker(val accountId: String = "", val model: String = "", val effort: String = "", val mode: String = "")

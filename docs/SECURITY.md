@@ -31,4 +31,4 @@ An installed Windows app asks GitHub for the newest release of BeanTendril/boboc
 
 ## Phone notifications (Dec 27, 2026)
 
-Off until the person puts the key of their own Firebase project at `<data folder>/fcm-key.json`. A notification carries the chat's name and a short line (a question, how a reply ended): **Google sees that text**. The key never goes to the phone, to git or into an export.
+Off until the person puts the key of their own Firebase project at `<data folder>/fcm-key.json`. A notification carries the chat's name and a short line (a question, how a reply ended): **Google sees that text**. The key never goes to the phone, to git or into an export. A paired phone gets the project's app id and API key, which every app with Firebase carries (Dec 29, 2026).

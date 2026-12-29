@@ -144,6 +144,7 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     'upload-ticket': (c, a) => files.uploadTicket(c.device, a),
     projects: (c) => { c.projects = true; return { projects: projects.list() }; }, project: (_c, a) => projects.change(a), settings: () => settings.rows(), setting: (_c, a) => settings.set(a),
     devices: (c) => ({ devices: auth.devices().map((d) => ({ ...d, current: d.id === c.device })) }),
+    'push-app': () => ({ app: fcm.app() }),
     'push-token': (c, a) => { if (!fcm.register(c.device, a.token)) throw bad('That is not a notification token.'); return {}; },
     'device-remove': (_c, a) => ({ removed: auth.remove(String(a.id)) }),
   };
