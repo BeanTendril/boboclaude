@@ -17,7 +17,7 @@ This is a changed copy of [Tasmeer Multi](https://github.com/TasmeerJamali/tasme
 
 Stuck, or want to be walked through it? Paste [the setup prompt](src/setup-prompt.md) into your own AI chat (in the app: **Phone > Set up > Copy setup prompt**).
 
-No keys or accounts come with it: everything stays yours, on your computer. The released `.apk` has no phone notifications. For those, make your own free Firebase project, build the app with its `google-services.json` in `android/app/`, and put its service key at `%APPDATA%\Tasmeer Multi\fcm-key.json`.
+No keys or accounts come with it: everything stays yours, on your computer. Phone notifications go through a free Firebase project of your own: add an Android app named `app.tasmeer.multi` to it, then put its `google-services.json` and its service key, named `fcm-key.json`, into `%APPDATA%\Tasmeer Multi`. The phone gets the rest from your PC.
 
 ### Working together
 
@@ -29,7 +29,7 @@ No keys or accounts come with it: everything stays yours, on your computer. The 
 
 **Windows, older than 1.4.2:** close the app, download the new `.exe` from [the latest release](https://github.com/BeanTendril/boboclaude/releases/latest) and use that one from now on. Your chats, accounts and settings stay where they are.
 
-**Phone:** the phone app does not update itself. When a release has a newer `.apk`, install it over the old one; the pairing stays. (An `.apk` you built yourself, for notifications, is signed with your key: build the new version yourself too.)
+**Phone:** the phone app does not update itself. When a release has a newer `.apk`, install it over the old one; the pairing stays. (An `.apk` you built yourself is signed with your key: build the new version yourself too.)
 
 ## What's new
 

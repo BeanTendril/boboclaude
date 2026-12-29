@@ -24,18 +24,18 @@ async function list(run) {
 
 // versionName of an .apk file: the binary AndroidManifest.xml out of the zip; '' when it cannot be read.
 // Read here because a PC with only platform-tools has no aapt (Dec 28, 2026).
-function apkVersion(file) {
-  try {
-    const z = fs.readFileSync(file);
-    let e = z.lastIndexOf('PK\x05\x06'); let p = z.readUInt32LE(e + 16);
-    for (let n = z.readUInt16LE(e + 10); n > 0; n--, p += 46 + z.readUInt16LE(p + 28) + z.readUInt16LE(p + 30) + z.readUInt16LE(p + 32)) {
-      if (z.toString('utf8', p + 46, p + 46 + z.readUInt16LE(p + 28)) !== 'AndroidManifest.xml') continue;
-      const l = z.readUInt32LE(p + 42); const from = l + 30 + z.readUInt16LE(l + 26) + z.readUInt16LE(l + 28);
-      const raw = z.subarray(from, from + z.readUInt32LE(p + 20));
-      return versionIn(z.readUInt16LE(p + 10) ? zlib.inflateRawSync(raw) : raw);
-    }
-  } catch { /* not an apk */ }
-  return '';
+function apkVersion(file) { try { return versionIn(entry(file, 'AndroidManifest.xml')); } catch { return ''; } } // not an apk
+// one file out of the zip; null when it is not in it
+function entry(file, name) {
+  const z = fs.readFileSync(file);
+  let e = z.lastIndexOf('PK\x05\x06'); let p = z.readUInt32LE(e + 16);
+  for (let n = z.readUInt16LE(e + 10); n > 0; n--, p += 46 + z.readUInt16LE(p + 28) + z.readUInt16LE(p + 30) + z.readUInt16LE(p + 32)) {
+    if (z.toString('utf8', p + 46, p + 46 + z.readUInt16LE(p + 28)) !== name) continue;
+    const l = z.readUInt32LE(p + 42); const from = l + 30 + z.readUInt16LE(l + 26) + z.readUInt16LE(l + 28);
+    const raw = z.subarray(from, from + z.readUInt32LE(p + 20));
+    return z.readUInt16LE(p + 10) ? zlib.inflateRawSync(raw) : raw;
+  }
+  return null;
 }
 function versionIn(x) {
   let text = () => '';
@@ -70,4 +70,4 @@ async function install(run, serial, apk) {
   }
 }
 
-module.exports = { find, runner, parseDevices, list, install, apkVersion };
+module.exports = { find, runner, parseDevices, list, install, apkVersion, entry, PACKAGE };

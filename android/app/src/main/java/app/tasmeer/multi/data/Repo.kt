@@ -240,7 +240,10 @@ class Repo(private val context: Context) {
                 if (key != null && now?.key == key) { if (r.open != null) show(key, r.open) else _open.value = now.copy(gone = true, loaded = true, live = null) }
             }
             // where the PC can reach this phone when the app is not running; an older PC does not know the call
-            Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
+            scope.launch {
+                runCatching { Wire.decodeFromJsonElement<PushReply>(ask("push-app")).app?.let { Notify.use(context, it) } }
+                Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
+            }
             // an older PC does not know projects; from here on it tells every change by itself
             scope.launch { _projects.value = runCatching { Wire.decodeFromJsonElement<ProjectsEvent>(ask("projects")).projects }.getOrNull() }
             // the person opened another chat while the answer was under way

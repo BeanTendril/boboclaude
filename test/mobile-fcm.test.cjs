@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createFcm } = require('../server/mobile/fcm');
+const { createFcm, appOf } = require('../server/mobile/fcm');
 
 test('a notification is signed in and sent; a dead or unpaired phone gets none; no key, nothing', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-'));
@@ -35,5 +35,18 @@ test('a notification is signed in and sent; a dead or unpaired phone gets none; 
   paired.add('c').add('d'); fs.rmSync(path.join(dir, 'fcm-tokens.json')); fcm.register('c', 'cut'); fcm.register('d', 'lost'); fcm.register('a', 'tok-a');
   assert.equal(await fcm.send({ title: 'T', body: 'B' }), 1, 'the broken send did not stop the rest');
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'fcm-tokens.json'))).d, 'lost', 'a 404 that is not UNREGISTERED keeps the token');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// Dec 29, 2026: the released app gets its Firebase project from the PC
+test('what the phone app needs for notifications: from google-services.json, or out of the app the person built; never the key', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-')); const put = (n, x) => fs.writeFileSync(path.join(dir, n), Buffer.isBuffer(x) ? x : JSON.stringify(x));
+  const API = 'AIza' + 'x'.repeat(35); const want = { appId: '1:123:android:abc', apiKey: API, projectId: 'p', senderId: '123' };
+  const client = (name, id) => ({ client_info: { mobilesdk_app_id: id, android_client_info: { package_name: name } }, api_key: [{ current_key: API }] });
+  const apk = (text) => { const name = Buffer.from('resources.arsc'); const raw = Buffer.from(text); const l = Buffer.alloc(30); l.writeUInt16LE(name.length, 26); const cd = Buffer.alloc(46); cd.writeUInt32LE(raw.length, 20); cd.writeUInt16LE(name.length, 28); const end = Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'latin1'); end.writeUInt16LE(1, 10); end.writeUInt32LE(30 + name.length + raw.length, 16); return Buffer.concat([l, name, raw, cd, name, end]); };
+  put('phone-app.apk', apk(`..1:123:android:abc..${API}..`)); assert.equal(appOf(dir), null, 'no key: no notifications to prepare for');
+  put('fcm-key.json', { project_id: 'p', private_key: 'SECRET' }); assert.deepEqual(appOf(dir), want);
+  put('google-services.json', { project_info: { project_id: 'p' }, client: [client('other', '1:9:android:9'), client('app.tasmeer.multi', '1:123:android:abc')] }); put('phone-app.apk', apk('a released app')); assert.deepEqual(appOf(dir), want);
+  put('google-services.json', { project_info: { project_id: 'another' }, client: [client('app.tasmeer.multi', '1:5:android:5')] }); assert.equal(appOf(dir), null, 'the file of another project');
   fs.rmSync(dir, { recursive: true, force: true });
 });

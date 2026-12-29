@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { create, cleanHost, mark } = require('../src/phonesetup');
+const { create, cleanHost, mark, ownApk } = require('../src/phonesetup');
 const { apkVersion } = require('../src/adb');
 const { createAuth } = require('../server/auth');
 
@@ -63,6 +63,7 @@ test('the version of an .apk on disk, and which phones are behind it', () => {
     const apk = path.join(dir, 'phone-app.apk');
     fs.writeFileSync(apk, fakeApk('1.4.0'));
     assert.equal(apkVersion(apk), '1.4.0');
+    assert.equal(ownApk(dir, { version: '1.4.0' }), apk); assert.equal(ownApk(dir, null), apk, 'GitHub cannot be reached'); assert.equal(ownApk(dir, { version: '1.5.0' }), '', 'an old one of your own does not stand in the way of a newer release');
     fs.writeFileSync(apk, 'not an apk');
     assert.equal(apkVersion(apk), '');
     assert.deepEqual(mark([{ version: '1.3.0' }, { version: '1.4.0' }, { version: '1.5.0' }, { version: '' }], '1.4.0').map((d) => d.old), [true, false, false, false]);

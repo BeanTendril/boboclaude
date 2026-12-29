@@ -278,7 +278,7 @@ only what is new: a call and its result may lie on two pages. A run's `tool-done
 
 ## Notifications (Dec 27, 2026)
 
-`push-token` `{ token }` answers `{}`: where Firebase reaches this phone. With `<data folder>/fcm-key.json` there, what the PC would tell an absent person (a chat finished, asks, hit a limit) is sent to every paired phone: `notification` title and body, `data.chat` the key. Removing a phone forgets its token.
+`push-app` `{}` answers `{ app }`: `{ appId, apiKey, projectId, senderId }` of the person's own Firebase project, or null (Dec 29, 2026); asked before each `push-token`. `push-token` `{ token }` answers `{}`: where Firebase reaches this phone. With `<data folder>/fcm-key.json` there, what the PC would tell an absent person (a chat finished, asks, hit a limit) is sent to every paired phone: `notification` title and body, `data.chat` the key. Removing a phone forgets its token.
 
 ## Projects (Dec 29, 2026)
 

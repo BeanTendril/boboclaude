@@ -66,7 +66,8 @@ fun Root(repo: Repo, tapped: String? = null, onTapped: () -> Unit = {}) {
         LaunchedEffect(tapped) { if (tapped != null) { show(tapped); onTapped() } }
         // asked once the phone is paired: before that nothing could send one
         val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && Notify.on(context)) allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        val push by Notify.ready.collectAsStateWithLifecycle()
+        LaunchedEffect(push) { if (Build.VERSION.SDK_INT >= 33 && push) allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
         var filesOf by rememberSaveable { mutableStateOf<String?>(null) } // the chat whose files are shown; it stays open below them
         var project by rememberSaveable { mutableStateOf<String?>(null) }
         fun back() { val of = filesOf; filesOf = null; if ((screen == Screen.Artifacts || screen == Screen.Projects) && of != null) return show(of); if (screen == Screen.Chat) repo.closeChat(); screen = Screen.List }

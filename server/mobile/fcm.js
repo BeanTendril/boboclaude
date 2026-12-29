@@ -5,12 +5,26 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const adb = require('../../src/adb');
+
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const b64 = (x) => Buffer.from(x).toString('base64url');
 
+const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+// What a phone app needs to get notifications from this person's own Firebase project (Dec 29, 2026): the PC gives it, so the released
+// app has them too. Out of google-services.json in the data folder, or out of the phone app the person built with it. Not secret: every
+// app with Firebase carries these values. The service key stays here.
+function appOf(dataDir) {
+  const key = json(path.join(dataDir, 'fcm-key.json')); if (!key || !key.private_key || !key.project_id) return null;
+  const g = json(path.join(dataDir, 'google-services.json')); let appId = ''; let apiKey = '';
+  if (g && g.project_info && g.project_info.project_id === key.project_id) { const c = (g.client || []).find((x) => x.client_info?.android_client_info?.package_name === adb.PACKAGE); appId = c?.client_info.mobilesdk_app_id || ''; apiKey = c?.api_key?.[0]?.current_key || ''; }
+  if (!appId || !apiKey) try { const t = adb.entry(path.join(dataDir, 'phone-app.apk'), 'resources.arsc').toString('latin1'); appId = /1:\d+:android:[0-9a-f]+/.exec(t)[0]; apiKey = /AIza[\w-]{35}/.exec(t)[0]; } catch { return null; }
+  return { appId, apiKey, projectId: key.project_id, senderId: appId.split(':')[1] };
+}
+
 function createFcm({ dataDir, has = () => true, log = () => {}, fetch = globalThis.fetch, now = Date.now }) {
   const tokensFile = path.join(dataDir, 'fcm-tokens.json'); // { device id: the token Google gave that phone }
-  const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+  const read = json;
   const tokens = () => read(tokensFile) || {};
   const save = (t) => fs.writeFileSync(tokensFile, JSON.stringify(t), { mode: 0o600 });
   let access = null; // { token, until, of }
@@ -52,6 +66,6 @@ function createFcm({ dataDir, has = () => true, log = () => {}, fetch = globalTh
     }
     return sent;
   }
-  return { register, forget, send };
+  return { register, forget, send, app: () => appOf(dataDir) };
 }
-module.exports = { createFcm };
+module.exports = { createFcm, appOf };

@@ -52,7 +52,7 @@
       if (d.state === 'device') {
         const label = installing === d.serial ? 'Installing...' : !d.version ? 'Install' : old ? 'Update to ' + usb.latest : 'Reinstall';
         const b = btn(old ? 'upd-btn' : 'ghost-btn', label, async () => {
-          if (d.version && !usb.own && !window.confirm('Put the released app on this phone? The released one has no notifications.')) return;
+          if (d.version && !usb.own && !usb.push && !window.confirm('Put the released app on this phone? This PC has no Firebase key, so it will have no notifications.')) return;
           installing = d.serial; msg = ''; draw(); const res = await M().phoneInstall(d.serial); installing = ''; msg = res.error || 'Installed.'; await plugged(); });
         b.disabled = !!installing; r.append(b);
       }
