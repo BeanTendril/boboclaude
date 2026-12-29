@@ -88,6 +88,14 @@ test('the guest works there as at home: answers, terminal, a file, a new name, a
   await x.p.host.do('guests', 'right', id, 'terminal', false); await new Promise((r) => setTimeout(r, 400)); assert.match((await x.call('term-new', key)).error, /host/); await until(async () => { await x.call('chat-menu', key); return !x.menus.at(-1).some((i) => i.label === 'Terminal'); }, 5000, 'the menu without it'); assert.deepEqual(x.local, []);
 }));
 
+test('an answer that cannot be given says why: the host is off, or has switched it off; one for a question that is gone is just not taken (Dec 29, 2026)', () => rig(async (x) => {
+  await x.r.join(x.link, 'Pat'); const id = await x.letIn(); await until(() => (x.last('sessions') || []).length === 1, 5000, 'the list'); const { key } = x.last('sessions')[0]; await x.call('open', key); await until(() => (x.last('view') || {}).key === key, 5000, 'the chat');
+  assert.equal(await x.call('send', key, '[ASK] choose', []), 'sent'); await until(() => { const l = x.last('live'); return l && l.live && l.live.ask; }, 15000, 'the question'); const { ask } = x.last('live').live; const say = (to) => x.call('answer', key, to, { decision: 'allow', answers: { 'Pick one': 'Red' } });
+  x.down(true); assert.match((await say(ask.id)).error, /cannot be reached/); x.down(false);
+  await x.p.host.do('guests', 'right', id, 'answer', false); assert.match((await say(ask.id)).error, /switched that off/); await x.p.host.do('guests', 'right', id, 'answer', true);
+  assert.equal(await say('gone'), false); assert.equal(await say(ask.id), true, 'and then it goes through'); await until(() => x.evs.some(([c, d]) => c === 'append' && /PICKED Red/.test(JSON.stringify(d))), 15000, 'it went on');
+}));
+
 test('the projects of the shared folder: the Tasks panel has them, a new one starts there, workers run with what the guest may set', () => rig(async (x) => {
   await x.p.host.call('project-create', { name: 'Theirs', folder: x.other.cwd, leadKey: x.other.key }); await x.p.host.call('project-create', { name: 'Shop', folder: x.shop.cwd, leadKey: x.shop.key });
   await x.r.join(x.link, 'Pat'); const id = await x.letIn(); await until(() => (x.last('projects') || []).length === 1, 5000, 'the project'); const [p] = x.last('projects'); assert.equal(p.name, 'Shop'); assert.equal(p.folder, 'shop'); await until(() => (x.last('sessions') || []).length === 1, 5000, 'the list'); assert.equal(p.leadKey, x.last('sessions')[0].key); assert.equal(x.last('sessions')[0].project.name, 'Shop');

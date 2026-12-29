@@ -782,7 +782,7 @@ function askCard(key, live) {
   const reply = async (r, lock = true) => {
     if (lock) { card.classList.add('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = true; }); }
     const ok = await M.answer(key, a.id, r);
-    if (!ok) { card.classList.remove('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = false; }); err.textContent = 'Could not send your answer: this run may have ended.'; err.hidden = false; }
+    if (!ok || ok.error) { card.classList.remove('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = false; }); err.textContent = (ok && ok.error) || 'Could not send your answer: this run may have ended.'; err.hidden = false; }
   };
   if (a.kind === 'question') buildQuestions(card, a, reply);
   else if (a.kind === 'plan') buildChoice(card, a, reply, 'Plan ready for your OK', 'Keep planning', 'Approve plan');

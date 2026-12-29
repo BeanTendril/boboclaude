@@ -1706,6 +1706,8 @@
       const why = document.querySelector('#log .ask-card .ask-other'); why.value = 'not without a review';
       [...document.querySelectorAll('#log .ask-card .ghost-btn')].find((b) => b.textContent === 'Deny').click(); await wait(150);
       r.deny = A();
+      put({ id: 'q3', kind: 'question', tool: 'AskUserQuestion', input: { questions: [{ question: 'Which color?', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] }] } }); const real = window.multi.answer; r.refused = [];
+      for (const said of [{ error: 'The other PC cannot be reached now. It has to be on.' }, false]) { window.multi.answer = async () => said; await wait(150); opts()[1].click(); await wait(150); const e = document.querySelector('#log .ask-err'); r.refused.push(e && !e.hidden ? e.textContent : '', opts().every((o) => !o.disabled)); } window.multi.answer = real; // Dec 29, 2026
       window.__askResult = r; console.log('ASK ' + JSON.stringify(r));
     },
     // reordering the main list: the blue line follows the half of the row under the pointer, the drop

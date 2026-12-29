@@ -147,7 +147,7 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
   const rename = (key) => emit('ask', { kind: 'rename-chat', key, name: titleIn(key) });
   const archive = (key) => did('organise', { key: theirs(key), archived: true });
   const CALLS = {
-    async answer(key, id, reply) { const k = theirs(key); if (!k) return false; const r = await did('answer', { key: k, id, reply }); return r.ok === true; },
+    async answer(key, id, reply) { const k = theirs(key); if (!k) return false; const r = await ask('answer', { key: k, id, reply }, 120000); if (on) soon(); return r.error ? { error: str(r.error) } : r.ok === true; }, // the card says why (Dec 29, 2026)
     projects: () => projects, 'project-create': async (o) => { const r = await onProject('create', '', { ...o, leadKey: o && o.leadKey ? theirs(o.leadKey) : '' }); return r || { error: NO }; }, 'project-update': (id, x) => onProject('update', id, x), 'project-remove': (id) => onProject('remove', id), 'project-remember': (id, x) => onProject('remember', id, x),
     'project-forget': (id, x) => onProject('forget', id, x), 'project-task': (id, tid, what, arg) => onProject('task', id, tid, what, arg), 'project-watch': () => true, 'fork-chat': forkChat, 'delete-chat': remove,
     open(key) { turn += 1; clearTimeout(timer); have = null; rev = ''; todoRev = ''; cur = theirs(key); if (cur === '-') cur = ''; if (!cur && state === 'ok') blank(''); look(); },
