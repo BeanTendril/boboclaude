@@ -433,7 +433,7 @@
   }
   if (/^cont-/.test(state)) { // Continue at reset (Dec 18, 2026): chats a limit stopped with no account to move to
     const sx = (k) => sessions.find((x) => x.key === k);
-    Object.assign(sx('claude:err'), { limited: true, cont: state === 'cont-on' || state === 'cont-test-on' ? { on: true, at: now + 1.4 * HOUR + 60e3, canOffer: true, engine: 'claude' } : { on: false, at: 0, canOffer: true, engine: 'claude' } });
+    Object.assign(sx('claude:err'), { limited: true, cont: state === 'cont-on' || state === 'cont-test-on' ? { on: true, at: now + 1.4 * HOUR + 60e3, canOffer: true, engine: 'claude' } : state === 'cont-unknown' ? { on: true, at: now - 30e3, canOffer: true, engine: 'claude' } : { on: false, at: 0, canOffer: true, engine: 'claude' } });
     Object.assign(sx('claude:g1'), { limited: true, cont: { on: true, at: state === 'cont-unknown' ? 0 : now + 28 * HOUR, canOffer: true } });
     Object.assign(sx('claude:desk'), { limited: true });
   }
@@ -2759,7 +2759,7 @@
         if (!/Continue at reset/.test(rows[0]?.textContent || '')) w.push('the first does not offer it: ' + rows[0]?.textContent); if (!/Continues at /.test(rows[1]?.textContent || '') || !/Cancel/.test(rows[1]?.textContent || '')) w.push('the second does not say when: ' + rows[1]?.textContent);
         if (!shown('#limitbar') || !/Continue at reset/.test($('#limitbar').textContent)) w.push('no bar above the message box'); if (!/no other Claude account has room/.test($('#limitbar')?.textContent || '')) w.push('the bar does not say which accounts it looked at'); bad('CONT', w); },
       'cont-on': async () => { await wait(300); const w = []; const b = $('#limitbar'); if (!b || !/Continues at \d/.test(b.textContent)) w.push('the bar does not say when: ' + (b && b.textContent)); if (!/Cancel/.test(b?.textContent || '')) w.push('no Cancel'); bad('CONT', w); },
-      'cont-unknown': async () => { await wait(300); const w = []; const rows = [...document.querySelectorAll('#chats .cont-row')]; if (!rows.some((r) => /Continues at the limit reset/.test(r.textContent))) w.push('no line for an unknown time: ' + rows.map((r) => r.textContent).join(' | ')); bad('CONT', w); },
+      'cont-unknown': async () => { await wait(300); const w = []; const rows = [...document.querySelectorAll('#chats .cont-row')]; if (!rows.some((r) => /Continues at the limit reset/.test(r.textContent))) w.push('no line for an unknown time: ' + rows.map((r) => r.textContent).join(' | ')); if (!/Continues in a moment/.test($('#limitbar')?.textContent || '')) w.push('a time that has come is not said as one: ' + $('#limitbar')?.textContent); bad('CONT', w); },
       'cont-test': async () => { await wait(300); const w = []; $('#limitbar .cont-btn').click(); await wait(300);
         if (JSON.stringify(SC.cont) !== '[["claude:err",true]]') w.push('the call: ' + JSON.stringify(SC.cont)); if (!/Continues at \d/.test($('#limitbar').textContent)) w.push('the bar does not show the time after opting in: ' + $('#limitbar').textContent);
         if (!/Continues at/.test([...document.querySelectorAll('#chats .cont-row')][0]?.textContent || '')) w.push('the row does not show it'); $('#limitbar .cont-btn').click(); await wait(300);

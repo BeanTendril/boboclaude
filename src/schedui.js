@@ -184,7 +184,7 @@
   const setCont = async (key, on) => { try { const r = await M.continueAtReset(key, on); if (r && r.error && window.tmUI) window.tmUI.toast(r.error); } catch { /* the list refreshes by itself */ } };
   function contLine(s) { // the words and the one button; null when it is not offered
     const c = s.limited && s.cont; if (!c) return null;
-    const label = c.on ? (c.at ? `Continues at ${clock(c.at)}` : 'Continues at the limit reset') : '';
+    const label = c.on ? (!c.at ? 'Continues at the limit reset' : c.at > Date.now() ? `Continues at ${clock(c.at)}` : 'Continues in a moment') : '';
     const b = c.on ? btn('cont-btn', 'Cancel', () => setCont(s.key, false), 'It will not continue by itself') : btn('cont-btn primaryish', 'Continue at reset', () => setCont(s.key, true), 'As soon as this account or another one of its kind that is switched on has room, send "continue" (or the message that was stopped) in this chat. It never sends if you wrote here yourself.');
     return { label, b };
   }

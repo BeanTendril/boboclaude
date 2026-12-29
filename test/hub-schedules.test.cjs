@@ -278,14 +278,23 @@ test('continue at reset: a chat that hit the limit again after 3 automatic tries
 });
 
 // Dec 30, 2026: a chat stopped on one Claude account waited for that one until 1:10 while the other had its limit back at 23:50
-test('continue at reset: the first of all the switched-on accounts of its kind counts, not only the one it stopped on', () => {
+// the scheduler over made-up accounts, with the app's own way of picking one; `started`: what it sent
+function waiting(usage, limited, { off = [], more = [], autoSwitch = true } = {}) {
   const { createSchedHub } = require('../src/schedhub.js'); const { pickAccount } = require('../src/autoswitch.js');
-  const now = Date.now(); const five = (used, hours) => ({ at: now - 60e3, windows: [{ label: '5-hour', used, resetsAt: now + hours * H }, { label: 'Weekly', used: 40, resetsAt: now + 90 * H }], extra: '' });
-  const at = (usage, { tried = [], off = [], more = [], autoSwitch = true } = {}) => {
-    const accounts = [{ id: 'a', engine: 'claude' }, { id: 'b', engine: 'claude' }, { id: 'x', engine: 'codex' }, ...more].map((a) => ({ ...a, off: off.includes(a.id) }));
-    const prefs = { accounts, usage, limited: { k: { at: now - 60e3, account: 'a', tried, noRoom: true, cont: true, n: 0 } } }; const getAcct = (id) => accounts.find((a) => a.id === id);
-    const h = createSchedHub({ prefs: () => prefs, handle() {}, getAcct, roomiest: (id, exclude, t) => { const p = autoSwitch && pickAccount({ from: getAcct(id), accounts, usage, now: t, exclude, signedIn: (a) => !a.off }); return p ? p.account.id : ''; } });
-    const c = h.contView('k'); assert.equal(c.engine, 'claude'); return c.at ? Math.round((c.at - now) / 6e4) : null; // minutes from now
+  const accounts = [{ id: 'a', engine: 'claude' }, { id: 'b', engine: 'claude' }, { id: 'x', engine: 'codex' }, ...more].map((a) => ({ ...a, off: off.includes(a.id) }));
+  const prefs = { accounts, usage, limited }; const getAcct = (id) => accounts.find((a) => a.id === id); const started = [];
+  const h = createSchedHub({ prefs: () => prefs, save() {}, handle() {}, log() {}, getAcct, runs: new Map(), renamed: new Map(), sessions: () => Object.keys(limited).map((key) => ({ key })), busyElsewhere: () => false, lastTalk: () => 0,
+    pushSessions() { for (const k of Object.keys(limited)) h.contView(k); }, startRun: (key, text, o) => { started.push([key, o.to]); return {}; },
+    roomiest: (id, exclude, t) => { const p = autoSwitch && pickAccount({ from: getAcct(id), accounts, usage, now: t, exclude, signedIn: (a) => !a.off }); return p ? p.account.id : ''; } });
+  return { h, started };
+}
+const plan = (now, used, hours, at = now - 60e3) => ({ at, windows: [{ label: '5-hour', used, resetsAt: now + hours * H }, { label: 'Weekly', used: 40, resetsAt: now + 90 * H }], extra: '' });
+
+test('continue at reset: the first of all the switched-on accounts of its kind counts, not only the one it stopped on', () => {
+  const now = Date.now(); const five = (used, hours) => plan(now, used, hours);
+  const at = (usage, { tried = [], ...o } = {}) => {
+    const c = waiting(usage, { k: { at: now - 60e3, account: 'a', tried, noRoom: true, cont: true, n: 0 } }, o).h.contView('k');
+    assert.equal(c.engine, 'claude'); return c.at ? Math.round((c.at - now) / 6e4) : null; // minutes from now
   };
   const A = five(100, 3); const x = five(5, 3);
   assert.equal(at({ a: A, x }), 181, 'alone: a minute after its own reset, and a GPT account with room is no place for a Claude chat');
@@ -298,6 +307,19 @@ test('continue at reset: the first of all the switched-on accounts of its kind c
   assert.equal(at({ a: A, b: five(60, 1) }, { tried: ['b'] }), 61, 'one that refused this message counts from its own reset, whatever its numbers say');
   assert.equal(at({ a: A, b: five(100, 2), c: five(100, 1) }, { more: [{ id: 'c', engine: 'claude' }] }), 61, 'of three, the first');
   assert.equal(at({}), null, 'no numbers yet: no time');
+});
+
+// Dec 30, 2026 (review): the clock was read twice in one look, so "now" was always a moment away and the chat never went
+test('continue at reset: with room on another account the chat goes at the next look, with a clock that runs', async () => {
+  const real = Date.now; const now = real(); const stop = (account, tried = []) => ({ at: now - 2 * H, real: now - 2 * H, account, tried, noRoom: true, cont: true, ran: true, n: 0 });
+  const look = async (...of) => { const w = waiting(...of); let t = now; Date.now = () => t++; try { await w.h.tick(); } finally { Date.now = real; } return w.started; };
+  assert.deepEqual(await look({ a: plan(now, 100, 3), b: plan(now, 20, 4), x: plan(now, 100, 4) }, { far: stop('x'), k: stop('a') }), [['k', 'b']], 'the second of two waiting chats, and only that');
+  assert.deepEqual(await look({ a: plan(now, 100, 3), b: plan(now, 100, -0.1) }, { k: stop('a') }), [['k', 'b']], 'its reset was 6 minutes ago, and nobody checked it since');
+  assert.deepEqual(await look({ a: plan(now, 100, 3), b: plan(now, 100, -0.01) }, { k: stop('a') }), [], 'not in the first minute after a reset');
+  // Codex names a 5-hour window that nobody started as one that begins at every check, and it is checked every minute
+  const idle = plan(now, 0, 5, now - 5e3); idle.windows[0].resetsAt = now - 5e3 + 5 * H;
+  assert.deepEqual(await look({ x: idle }, { k: stop('x') }), [['k', 'x']], 'the account it stopped on, back and idle');
+  assert.deepEqual(await look({ x: plan(now, 100, 3), y: idle }, { k: stop('x', ['y']) }, { more: [{ id: 'y', engine: 'codex' }] }), [['k', 'y']], 'one that refused it earlier, back and idle');
 });
 
 test('continue at reset: it goes on where there is room, and stays on when that account runs out too', () => {
