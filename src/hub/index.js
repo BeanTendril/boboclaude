@@ -50,7 +50,7 @@ const { createTermHub } = require('../termhub'); // a terminal for each chat, pi
 const { createProjects } = require('../projects'); const { createProjHub } = require('../projhub'); const { createCloud } = require('../cloud'); const changesLib = require('../changes'); const ghLib = require('../gh'); const treesLib = require('../worktrees'); const ponyBand = require('../ponyband'); // projects: a lead chat and its workers (Dec 24, 2026)
 const { createReviewHub } = require('../reviewhub'); // the Changes panel, review comments, commit / push / PR, Watch this PR (Dec 18, 2026)
 const { createCheckpointHub } = require('../checkpointhub'); // a copy of the folder before each message, rewind to here, undo (Dec 18, 2026)
-const { createSchedHub } = require('../schedhub'); // scheduled messages, unattended-run safety, continue at reset (Dec 18, 2026)
+const { createSchedHub, isBack } = require('../schedhub'); // scheduled messages, unattended-run safety, continue at reset (Dec 18, 2026)
 const { createMemHub } = require('../memhub'); // shared notes, learn from a chat, chat bundles, recipes (Dec 18, 2026, package I)
 const unattendedRules = require('../unattended');
 const { localCallOk } = require('../localguard'); // who may call a local server (Dec 18, 2026 audit)
@@ -1896,16 +1896,18 @@ function lockedClaudeAccount(policy) {
   const u = (prefs.usage || {})[acct.id];
   return u?.extra !== 'not on a subscription' && autoswitch.roomOf(u) > 0 && !autoswitch.lowWindow(u, Date.now(), ruleFor(acct)) ? acct : null;
 }
-function roomiest(from, exclude) {
+function roomiest(from, exclude, now = Date.now()) {
   const policy = claudeAccountPolicy(from);
   const accounts = policy?.only ? prefs.accounts.filter((a) => a.id === policy.accountId) : prefs.accounts;
-  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now: Date.now(), signedIn: usable,
+  return autoswitch.pickAccount({ from, accounts, usage: prefs.usage || {}, now, signedIn: usable,
     exclude: exclude || [], rules: prefs.autoSwitchRules || {}, prefer: policy?.accountId || ruleFor(from).to });
 }
-// Where a run on `acct` should go instead before it starts: { to, low } or null.
-function moveBeforeRun(acct, exclude) {
+// Where a run on `acct` should go instead before it starts: { to, low } or null. `to`: the account "Continue at reset" found; one that
+// refused the message (it is in `exclude`) gives way to it, whatever its numbers say (Dec 30, 2026).
+function moveBeforeRun(acct, exclude, to) {
   if (!autoSwitchOn() || !acct || acct.byok || !mixed.ENGINES.includes(acct.engine)) return null;
   const low = autoswitch.lowWindow((prefs.usage || {})[acct.id], Date.now(), ruleFor(acct));
+  if (to && exclude.includes(acct.id)) return { to: getAcct(to), low: low || { label: '', left: 0 } };
   const pick = low ? roomiest(acct, exclude) : null;
   return pick ? { to: pick.account, low } : null;
 }
@@ -1943,7 +1945,8 @@ const carryNote = (m) => `[Tasmeer Multi: ${m.from} ran out of usage partway thr
 function moveAfterLimit(entry) {
   const acct = entry.acct; const key = entry.key; const live = entry.live;
   if (!autoSwitchOn() || acct.byok || key === 'new' || key.startsWith('new:')) return null;
-  const tried = [...new Set([...(entry.tried || []), acct.id])];
+  // one it ran out on earlier counts again once it had a reset since: a run can last hours (Dec 30, 2026)
+  const tried = [...new Set([...(entry.tried || []).filter((id) => !isBack((prefs.usage || {})[id], live.startedAt, Date.now())), acct.id])];
   const pick = roomiest(acct, tried); if (!pick) return null;
   const to = pick.account;
   moveChatTo(key, { ...(entry.p || {}) }, acct, to, { draft: !!entry.fromDraft });
@@ -1951,7 +1954,8 @@ function moveAfterLimit(entry) {
     && !(live.said || []).some((m) => m.taken) && !!String(live.user || '').trim();
   const moved = { from: label(acct), to: label(to), why: 'limit', window: '', left: 0, resetsAt: 0, resent: true, carry: !untouched, at: Date.now() };
   const prompt = untouched ? live.user : carryNote(moved);
-  const opts = { from: entry.from, hop: entry.hop, reportBack: entry.reportBack, message: entry.message, tried, moved, fromDraft: !!entry.fromDraft, schedule: entry.schedule, unattended: entry.unattended };
+  const opts = { from: entry.from, hop: entry.hop, reportBack: entry.reportBack, message: entry.message, tried, moved, fromDraft: !!entry.fromDraft, schedule: entry.schedule, unattended: entry.unattended,
+    contAgain: entry.contAgain, contN: entry.contN, contText: entry.contText, contRan: entry.contRan || !untouched }; // "Continue at reset" stays on through the move (Dec 30, 2026)
   const busy = P.helpersOf(key);
   usageLog(`auto-switch: ${label(acct)} (${acct.id}) hit its limit; chat ${key} moves to ${label(to)} (${to.id}), ${untouched ? 'message sent again' : 'carries on'}${busy ? ' once its agents end' : ''}`);
   if (busy) {
@@ -2000,7 +2004,7 @@ function startRun(key, prompt, opts = {}) {
   const liveNow = procs.get(mx && sidNow && acct.engine === 'claude' ? 'claude:' + sidNow : key);
   const takesNow = !!(liveNow && P.of(liveNow) && liveNow.canTake && liveNow.canTake());
   const agentsNow = takesNow ? P.helpersOf(key) : 0;
-  const mv = opts.stay || locked ? null : moveBeforeRun(acct, opts.tried);
+  const mv = opts.stay || locked ? null : moveBeforeRun(acct, opts.tried, opts.to);
   const preferred = !opts.stay && !agentsNow && !mv ? preferredClaude(acct) : '';
   const pick = preferred && preferred !== acct.id && !locked ? roomiest(acct, opts.tried) : null;
   const target = locked || (pick?.account.id === preferred ? pick.account : null);
@@ -2077,7 +2081,8 @@ function startRun(key, prompt, opts = {}) {
     }
     if (opts.id) return { error: 'busy' }; // a message already waiting: it stays where it is
     const note = moved && moved.why === 'low' && changed.includes('accountId') ? movedQueueNote(moved) : inPlace && pinfo.switching ? inPlaceNote(changed) : queueNote(changed);
-    const q = enqueue(key, { prompt, by: opts.from ? 'chat' : 'you', from: opts.from || null, hop: opts.hop || 0, reportBack: !!opts.reportBack, message: opts.message || '', note, tried: opts.tried, moved: opts.moved, fromDraft: opts.fromDraft });
+    const q = enqueue(key, { prompt, by: opts.from ? 'chat' : 'you', from: opts.from || null, hop: opts.hop || 0, reportBack: !!opts.reportBack, message: opts.message || '', note, tried: opts.tried, moved: opts.moved, fromDraft: opts.fromDraft,
+      schedule: opts.schedule, unattended: opts.unattended, contAgain: opts.contAgain, contN: opts.contN, contText: opts.contText, contRan: opts.contRan }); // it stays an unattended run (Dec 30, 2026)
     return q.error ? { error: q.error } : { queued: true };
   }
   P.unblock(key);
@@ -2668,7 +2673,7 @@ function enqueue(key, item) {
     // auto-switch (Dec 6, 2026): the accounts this message already ran out on, the note for the window, the new-chat picker
     ...(Array.isArray(item.tried) && item.tried.length ? { tried: item.tried.slice(0, 20) } : {}), ...(item.moved ? { moved: item.moved } : {}), ...(item.fromDraft ? { fromDraft: true } : {}),
     // a message a schedule sends, and runs that go without you (Dec 18, 2026)
-    ...(item.schedule ? { schedule: item.schedule } : {}), ...(item.unattended ? { unattended: true } : {}), ...(item.project ? { project: item.project } : {}) }; // project: news from its workers, one message for all (Dec 24, 2026)
+    ...(item.schedule ? { schedule: item.schedule } : {}), ...(item.unattended ? { unattended: true } : {}), ...(item.contAgain ? { contAgain: true, contN: item.contN, contText: item.contText, contRan: !!item.contRan } : {}), ...(item.project ? { project: item.project } : {}) }; // project: news from its workers, one message for all (Dec 24, 2026)
   q.push(it); savePrefs(); pushQueue(key); pushSessions(); setTimeout(pumpQueue, 50);
   return { queued: q.length, item: it };
 }
@@ -3071,6 +3076,7 @@ const sched = createSchedHub({
   usDate: (ms) => usDate(ms), resolveChat: (r) => resolveChat(r), findAccount: (r) => findAccount(r), answer: (k, id, reply) => handlers.answer(null, k, id, reply),
   viewKey: () => (view ? view.key : null), lastTalk: (s) => { let mt = s.mtime || s.updated; try { mt = fs.statSync(s.file).mtimeMs; } catch { /* gone */ } return history.lastTalk(s.engine, s.file, mt); },
   pushSessions: () => pushSessions(),
+  roomiest: (id, exclude, at) => { const a = getAcct(id); const pick = a && !a.byok && autoSwitchOn() ? roomiest(a, exclude, at) : null; return pick ? pick.account.id : ''; },
 });
 
 // ---------- memory and learning (Dec 18, 2026, package I; src/memhub.js) ----------

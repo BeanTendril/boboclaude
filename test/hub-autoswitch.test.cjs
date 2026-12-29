@@ -342,6 +342,20 @@ test('when every account runs out, it stops after each was tried once', () => {
   assert.match(got.errors.pop(), /hit your limit/);
 });
 
+// Dec 30, 2026: a run can last hours; the account it left at the start had its limit back long ago, and was still passed over
+test('an account the message ran out on earlier is taken again once it had its reset', () => {
+  const got = inChild(`
+    const real = Date.now; let ahead = 0; Date.now = () => real() + ahead;
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });
+    await hub.handlers.send(null, 'new', '[LIMIT] hello there');
+    await until(() => runs().length === 2, 15000, 'the second account');
+    ahead = 10 * 60000; process.env.TM_FAKE_LIMIT_FOR = 'c-two'; // main's 5 hours end while c-two works
+    await until(() => runs().length === 3, 15000, 'the first account again'); await until(ended, 15000, 'the answer'); await wait(500);
+    return state();`, { usage: { 'main-claude': use(win('5-hour', 50, 0.1), win('Weekly', 40, 50)) }, env: { TM_FAKE_LIMIT_FOR: 'main,c-two', TM_FAKE_LIMIT_DELAY_MS: '1500' } });
+  assert.deepEqual(got.runs, ['claude:main', 'claude:c-two', 'claude:main']);
+  assert.equal(got.chatAccount, 'main-claude'); assert.deepEqual(got.errors, []);
+});
+
 test('a GPT helper with no account named goes to the Codex account with room, not one that is nearly out', () => {
   const got = inChild(`
     await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });

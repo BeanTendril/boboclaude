@@ -185,7 +185,7 @@
   function contLine(s) { // the words and the one button; null when it is not offered
     const c = s.limited && s.cont; if (!c) return null;
     const label = c.on ? (c.at ? `Continues at ${clock(c.at)}` : 'Continues at the limit reset') : '';
-    const b = c.on ? btn('cont-btn', 'Cancel', () => setCont(s.key, false), 'It will not continue by itself') : btn('cont-btn primaryish', 'Continue at reset', () => setCont(s.key, true), 'When the account has its usage limit back, send "continue" (or the message that was stopped) in this chat. It never sends if you wrote here yourself.');
+    const b = c.on ? btn('cont-btn', 'Cancel', () => setCont(s.key, false), 'It will not continue by itself') : btn('cont-btn primaryish', 'Continue at reset', () => setCont(s.key, true), 'As soon as this account or another one of its kind that is switched on has room, send "continue" (or the message that was stopped) in this chat. It never sends if you wrote here yourself.');
     return { label, b };
   }
   function contRow(s) { // under the chat's row in "Needs you"
@@ -198,7 +198,7 @@
     const l = s ? contLine(s) : null;
     if (!l) { if (bar) bar.hidden = true; return; }
     if (!bar) { bar = el('div', 'limitbar'); bar.id = 'limitbar'; bar.setAttribute('role', 'status'); const dock = $('#dock'); dock.insertBefore(bar, dock.firstChild); }
-    bar.hidden = false; bar.textContent = ''; bar.append(el('span', 'lb-text', 'Stopped by a usage limit, and no other account has room.' + (l.label ? ' ' + l.label + '.' : '')), l.b);
+    bar.hidden = false; bar.textContent = ''; bar.append(el('span', 'lb-text', `Stopped by a usage limit, and no other ${s.cont.engine ? ENGINE_NAME[s.cont.engine] + ' ' : ''}account has room.` + (l.label ? ' ' + l.label + '.' : '')), l.b); // which kind: a GPT account with room is no place for a Claude chat (Dec 30, 2026)
   }
   M.onSessions(() => setTimeout(updateBar)); if (M.onView) M.onView(() => setTimeout(updateBar)); if (M.onSelect) M.onSelect(() => setTimeout(updateBar));
   if (M.onSchedules) M.onSchedules((d) => { state.items = d.items || []; if (isOpen() && state.view === 'list') draw(); });

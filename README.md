@@ -152,7 +152,8 @@ is told to carry on from where it stopped, so nothing is done twice. Agents stil
 work on the old account are never stopped; that carry-on waits for them, which is seconds once that account is
 out. A passing rate limit (an API 429) moves nothing, and an account you pick yourself always wins. New chats and
 helpers start on the new account too. It never moves a chat to an account that uses your own API key (that is
-billed per message) and stays put when no other account has room.
+billed per message) and stays put when no other account has room. An account a long reply ran out on earlier counts
+again once it has had its reset.
 
 **Set it in the account picker.** Open the pill in the [message box](#the-message-box-one-bar-one-pill) (the account, model and effort): under the accounts, "Auto-switch"
 shows the picked account's rule in one line and opens to it. Two sliders set how much may be left before its
@@ -727,10 +728,12 @@ screen.
 - **Continue at reset.** A chat that a usage limit stopped, where no other account of its kind had room, can carry on by
   itself: **Continue at reset** on its row in "Needs you" and in a bar above the message box (it is opt-in for each chat;
   Unattended runs has a default for chats stopped from now on, off at first). The row then says **Continues at 3:40 PM**
-  with a Cancel. A minute after the account's reset the app sends `continue`, or the message that was stopped if none of
-  it ran. It never sends if you wrote to the chat yourself since (here or in another app), and it gives up after three
-  tries in a row that hit the limit again. The reset time is the one the app already keeps for the account (under
-  Accounts); if it is not known yet the row says so.
+  with a Cancel. The time is that of the first account to have room again, out of all the switched-on ones of the chat's
+  kind (Claude for Claude, Codex for Codex), and the chat goes on there; with Auto-switch off it waits for its own. A
+  minute after the reset the app sends `continue`, or the message that was stopped if none of it ran. It never sends if
+  you wrote to the chat yourself since (here or in another app), and it gives up after three tries in a row that hit the
+  limit again. The reset times are the ones the app already keeps for the accounts (under Accounts); if none is known
+  yet the row says so.
 ### Memory and learning
 
 Four things that make the chats remember, and let you take a chat with you:

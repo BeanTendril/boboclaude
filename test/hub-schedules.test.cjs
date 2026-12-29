@@ -277,6 +277,53 @@ test('continue at reset: a chat that hit the limit again after 3 automatic tries
   assert.equal(h.limitedRecord(entry(0, { live: { user: 'x', steps: 2, subSteps: 0, text: '', said: [] } }), { noRoom: true }).ran, true, 'steps ran: "continue" is sent, not the old message');
 });
 
+// Dec 30, 2026: a chat stopped on one Claude account waited for that one until 1:10 while the other had its limit back at 23:50
+test('continue at reset: the first of all the switched-on accounts of its kind counts, not only the one it stopped on', () => {
+  const { createSchedHub } = require('../src/schedhub.js'); const { pickAccount } = require('../src/autoswitch.js');
+  const now = Date.now(); const five = (used, hours) => ({ at: now - 60e3, windows: [{ label: '5-hour', used, resetsAt: now + hours * H }, { label: 'Weekly', used: 40, resetsAt: now + 90 * H }], extra: '' });
+  const at = (usage, { tried = [], off = [], more = [], autoSwitch = true } = {}) => {
+    const accounts = [{ id: 'a', engine: 'claude' }, { id: 'b', engine: 'claude' }, { id: 'x', engine: 'codex' }, ...more].map((a) => ({ ...a, off: off.includes(a.id) }));
+    const prefs = { accounts, usage, limited: { k: { at: now - 60e3, account: 'a', tried, noRoom: true, cont: true, n: 0 } } }; const getAcct = (id) => accounts.find((a) => a.id === id);
+    const h = createSchedHub({ prefs: () => prefs, handle() {}, getAcct, roomiest: (id, exclude, t) => { const p = autoSwitch && pickAccount({ from: getAcct(id), accounts, usage, now: t, exclude, signedIn: (a) => !a.off }); return p ? p.account.id : ''; } });
+    const c = h.contView('k'); assert.equal(c.engine, 'claude'); return c.at ? Math.round((c.at - now) / 6e4) : null; // minutes from now
+  };
+  const A = five(100, 3); const x = five(5, 3);
+  assert.equal(at({ a: A, x }), 181, 'alone: a minute after its own reset, and a GPT account with room is no place for a Claude chat');
+  assert.equal(at({ a: A, b: five(100, 1), x }), 61, 'the other one is back sooner');
+  assert.equal(at({ a: A, b: five(100, 4) }), 181, 'the other one is back later');
+  assert.equal(at({ a: A, b: five(20, 4) }), 0, 'the other one has room now');
+  assert.equal(at({ a: A, b: five(100, 1) }, { off: ['b'] }), 181, 'a switched-off account does not count');
+  assert.equal(at({ a: A, b: five(100, 5) }, { off: ['a'] }), 301, 'nor does the stopped one once it is switched off');
+  assert.equal(at({ a: A, b: five(100, 1) }, { autoSwitch: false }), 181, 'with Auto-switch off a chat never changes accounts');
+  assert.equal(at({ a: A, b: five(60, 1) }, { tried: ['b'] }), 61, 'one that refused this message counts from its own reset, whatever its numbers say');
+  assert.equal(at({ a: A, b: five(100, 2), c: five(100, 1) }, { more: [{ id: 'c', engine: 'claude' }] }), 61, 'of three, the first');
+  assert.equal(at({}), null, 'no numbers yet: no time');
+});
+
+test('continue at reset: it goes on where there is room, and stays on when that account runs out too', () => {
+  const claude = (id) => ({ id, engine: 'claude', name: id }); const out = (hours) => ({ at: T0, windows: [{ label: '5-hour', used: 100, resetsAt: T0 + hours * H }, { label: 'Weekly', used: 40, resetsAt: T0 + 90 * H }], status: '', extra: '' });
+  const got = inChild(`
+    const on = () => argvs().map((x) => (x.env.CLAUDE_CONFIG_DIR ? path.basename(x.env.CLAUDE_CONFIG_DIR) : 'main'));
+    await hub.handlers.send(null, CHAT, 'big task [LIMIT]');
+    await until(() => (listed(CHAT) || {}).limited, 20000, 'the stop on the third account');
+    const first = on(); await hub.handlers['continue-at-reset'](null, CHAT, true); await wait(300); const shown = listed(CHAT).cont.at;
+    setClock(T0 + 2 * H - 60000); await wait(500); const early = on().length;
+    setClock(T0 + 2 * H + 90000); // main and c-two are back; both run out again at once
+    await until(() => on().length === 5 && (listed(CHAT) || {}).limited, 20000, 'the second stop');
+    await until(() => ((prefsNow().limited || {})[CHAT] || {}).n === 1, 5000, 'the second stop counted as one try in a row (the settings are written a moment later)');
+    const second = on().slice(3); const again = listed(CHAT).cont;
+    process.env.TM_FAKE_LIMIT_FOR = ''; setClock(T0 + 5 * H + 90000);
+    await until(() => on().length === 6 && !(listed(CHAT) || {}).running, 20000, 'the last try');
+    await until(() => !(prefsNow().limited || {})[CHAT] && prefsNow().chat[CHAT].accountId === 'c-three', 5000, 'the stop to be over, with the chat on the third account');
+    return { first, shown, early, second, again, last: on().pop(), told: told().pop() };`,
+  { prefs: { accounts: [...ACC.accounts, claude('c-two'), claude('c-three')], usage: { 'main-claude': out(2), 'c-two': out(2), 'c-three': out(5) } }, env: { TM_FAKE_LIMIT_FOR: 'main,c-two,c-three' },
+    setup: ({ data }) => { for (const id of ['c-two', 'c-three']) { fs.mkdirSync(path.join(data, 'accounts', 'claude', id), { recursive: true }); fs.writeFileSync(path.join(data, 'accounts', 'claude', id, '.credentials.json'), '{}'); } } });
+  assert.deepEqual(got.first, ['main', 'c-two', 'c-three'], 'each was tried once'); assert.equal(got.shown, T0 + 2 * H + 60000, 'not the 5:00 of the account it stopped on');
+  assert.equal(got.early, 3, 'not before'); assert.deepEqual(got.second, ['main', 'c-two'], 'the ones that are back, and not c-three');
+  assert.equal(got.again.on, true, 'still on after it moved'); assert.equal(got.again.at, T0 + 5 * H + 60000);
+  assert.equal(got.last, 'c-three'); assert.equal(got.told, '[Tasmeer Multi: Scheduled: Continue at limit reset]\n\nbig task [LIMIT]', 'the stopped message itself, once');
+});
+
 test('continue at reset: never sends when you wrote to the chat since, and cancelling stops it', () => {
   const got = inChild(`
     await hub.handlers.send(null, CHAT, 'a [LIMITSTEP]'); await until(() => (listed(CHAT) || {}).limited, 15000, 'stop 1');
