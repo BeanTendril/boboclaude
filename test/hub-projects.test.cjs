@@ -63,6 +63,15 @@ test('the account of a worker runs out: its chat goes on with another one, and t
   assert.match(r.said.text, /Started "One"/); assert.equal(r.runs, 2, 'started on the one with the most room, then on the other'); assert.deepEqual([r.state, r.acct], ['done', 'main-claude'], r.note); assert.match(r.note, /ANSWER/);
 });
 
+// Dec 30, 2026: a worker on Bypass stood still over an "rm folder/*", which Claude Code asks about in that mode too
+test('a worker on Bypass is not stopped by a permission; one on Edit files still asks', () => {
+  const run = (mode) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); ${BEGIN} await start('One', '[PERM]');
+    await until(() => ['done', 'waiting'].includes(task('One').state) && task('One').key, 'its answer or its question');
+    return { state: task('One').state, note: task('One').note, asked: ev('live').some((x) => x.key === task('One').key && x.live && x.live.ask) };`);
+  const full = run('full'); assert.deepEqual([full.state, full.asked], ['done', false], full.note); assert.match(full.note, /PERM/);
+  const edit = run('edit'); assert.deepEqual([edit.state, edit.asked], ['waiting', true]);
+});
+
 test('a new project from the message box: its first chat becomes the lead', () => {
   const r = inChild(`const made = await hub.handlers['project-create'](null, { name: 'Fresh', folder: REPO }); hub.handlers['set-prefs'](null, 'new', { cwd: REPO, projectId: made.id }); hub.handlers.open(null, 'new'); await wait(100); hub.handlers.send(null, 'new', 'Hello lead');
     await until(() => project().leadKey, 'the lead'); await until(() => listed(project().leadKey).project, 'the mark in the list'); const a = argvs()[0]; for (const n of ['a.txt', 'run.sh', 'x.py', 'y.msc']) { fs.writeFileSync(path.join(REPO, n), ''); await hub.handlers['open-file'](null, path.join(REPO, n)); } return { opened: ev('(open)'), shown: ev('(show)'), key: project().leadKey, part: a.argv.join(' ').includes('project_start_task'), name: listed(project().leadKey).project.name, draft: JSON.parse(JSON.stringify(ev('prefs').filter((p) => p && p.key === 'new').pop() || {})).projectId || '' };`);

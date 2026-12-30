@@ -2185,6 +2185,9 @@ function onRunEvent(entry, ev) {
   if (ev.kind === 'model') { if (entry.turn) { entry.turn.model = ev.model; const m = mixed.get(entry.mixed.id); if (m) mixed.save(m); } return; }
   if (ev.kind === 'usage') { mergeRunUsage(acct.id, ev.usage); return; } // the limits this run reports, folded in live
   if (ev.kind === 'ask') { // Claude Code asks you something (a question, a permission, a plan): show it, ping you if you are elsewhere
+    // A worker on Bypass goes on by itself: Claude Code asks about some commands (rm folder/*) in that mode too. Its never-allow
+    // list was checked before this, and a question or a plan still comes to you (Dec 30, 2026).
+    if (entry.task && entry.p.mode === 'full' && !['AskUserQuestion', 'ExitPlanMode'].includes(ev.tool) && entry.handle?.answer?.(ev.id, { behavior: 'allow', updatedInput: ev.input })) return;
     askSlot(entry).claude({ id: ev.id, tool: ev.tool, input: ev.input, detail: ev.detail, kind: ev.tool === 'AskUserQuestion' ? 'question' : ev.tool === 'ExitPlanMode' ? 'plan' : 'permission' });
     if (!entry.task) askNotify(entry.key, live); if (!entry.task && !entry.project) sched.watchAsk(entry, ev.id, ev.tool === 'AskUserQuestion' ? 'a question' : ev.tool); return; // unattended: denied after a while (Dec 18, 2026)
   }

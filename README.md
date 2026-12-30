@@ -240,7 +240,8 @@ a hidden helper but a chat of its own, with its own history, that you can open a
   model, effort and mode of every worker that starts from then on. It holds whatever the lead names; in the cloud only the account counts.
 - **It remembers.** A rule you state once ("always target main") goes into the project, and every later worker gets it. See, add or remove
   them in **Context**.
-- **It cannot run away.** On this PC a worker has the lead's rights, unless you set others under **Workers**. In the cloud it runs commands without asking, on Claude's
+- **It cannot run away.** On this PC a worker has the lead's rights, unless you set others under **Workers**. On Bypass it is never stopped for a permission,
+  also not for the few commands Claude Code asks about in that mode (`rm folder/*`); the never-allow list still holds. In the cloud it runs commands without asking, on Claude's
   machine and a copy of the project, so a lead that is not on Full asks you once per project first. A lead in Ask mode starts nothing, and after
   twelve tasks without a word from you it stops and asks.
 
