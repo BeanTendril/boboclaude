@@ -19,7 +19,8 @@ test('every id the page had is still in the page, or made by the window\'s code'
   const page = html(); const all = code();
   const kept = (id) => new RegExp(`\\sid="${esc(id)}"`).test(page)
     || new RegExp(`\\.id\\s*=\\s*['"\`]${esc(id)}['"\`]|\\bid:\\s*['"\`]${esc(id)}['"\`]|setAttribute\\(\\s*['"]id['"]\\s*,\\s*['"\`]${esc(id)}['"\`]`).test(all);
-  const gone = base.ids.filter((id) => !kept(id));
+  const TAKEN_OUT = ['mic', 'voice-hint']; // talk to type, at the user's word (Dec 30, 2026)
+  const gone = base.ids.filter((id) => !kept(id) && !TAKEN_OUT.includes(id));
   assert.deepEqual(gone, [], 'controls gone from the window: ' + gone.join(', '));
 });
 

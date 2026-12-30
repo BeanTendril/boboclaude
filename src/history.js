@@ -109,7 +109,7 @@ function commandText(t) {
 function toolItem(c, ts) {
   const inp = c.input || {};
   if (/^(SendUserFile|mcp__tasmeer_multi__send_user_file)$/.test(c.name) && Array.isArray(inp.files)) return { role: 'files', files: inp.files.map(String).slice(0, 20), caption: String(inp.caption || '').slice(0, 300), ts };
-  if (c.name === 'AskUserQuestion' && Array.isArray(inp.questions)) return { role: 'ask', questions: inp.questions.slice(0, 4).map((q) => ({ question: String(q.question || ''), header: String(q.header || ''), options: (q.options || []).map((o) => String(o.label || '')) })), ts };
+  if (c.name === 'AskUserQuestion' && Array.isArray(inp.questions)) return { role: 'ask', questions: inp.questions.map((q) => ({ question: String(q.question || ''), header: String(q.header || ''), options: (q.options || []).map((o) => String(o.label || '')) })), ts };
   if (c.name === 'ExitPlanMode' && inp.plan) return { role: 'plan', text: String(inp.plan).slice(0, 20000), ts };
   // A message this chat sent another chat, or a chat it started (Tasmeer Multi's chat tools)
   if (/^mcp__tasmeer_multi__(send_message|start_chat)$/.test(c.name)) {
@@ -256,7 +256,7 @@ function normalizeFull(engine, e) {
     if (e.isSidechain || e.isMeta) return items; base = e.uuid || ''; const c = e.message && Array.isArray(e.message.content) ? e.message.content.filter(Boolean) : [];
     if (e.type === 'assistant') {
       const calls = c.filter((x) => x.type === 'tool_use'); let n = 0; // normalize makes exactly one item of each, in this order
-      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); const todo = todoOf(x.name, x.input); if (todo) it.todo = todo; if (it.role === 'ask') it.full = x.input.questions.slice(0, 4); }
+      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); const todo = todoOf(x.name, x.input); if (todo) it.todo = todo; if (it.role === 'ask') it.full = x.input.questions; }
     } else if (e.type === 'user') {
       const back = c.filter((x) => x.type === 'tool_result' && x.tool_use_id); const more = back.length === 1 ? e.toolUseResult : null; const said = items.find((x) => x.role === 'answered');
       for (const x of back) { const answers = more && more.answers && typeof more.answers === 'object' ? more.answers : back.length === 1 && said && said.pairs.length ? Object.fromEntries(said.pairs) : null; items.push({ role: 'result', id: String(x.tool_use_id), ts, ...resultOf(x, more), ...(answers ? { answers } : {}) }); }

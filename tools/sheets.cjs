@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
       <figure><img src="data:image/jpeg;base64,${b64(before, 900)}"><figcaption>Before</figcaption></figure>
       <figure><img src="data:image/jpeg;base64,${b64(after, 900)}"><figcaption>After</figcaption></figure></div>`), 1860, 700, path.join(SHOTS, 'before-after.png'));
   }
-  const states = ['chat-long', 'chat-working', 'new', 'slash', 'menu', 'modal', 'empty', 'voice', 'error', 'attach', 'hidden', 'tucked', 'fold', 'accounts', 'narrow'];
+  const states = ['chat-long', 'chat-working', 'new', 'slash', 'menu', 'modal', 'empty', 'error', 'attach', 'hidden', 'tucked', 'fold', 'accounts', 'narrow'];
   for (const theme of ['dark', 'light']) {
     const cells = states.map((s) => path.join(SHOTS, `${s}-${theme}.png`)).filter((f) => fs.existsSync(f))
       .map((f) => `<figure><img src="data:image/jpeg;base64,${b64(f, 560)}"><figcaption>${path.basename(f, '.png')}</figcaption></figure>`);

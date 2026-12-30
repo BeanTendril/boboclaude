@@ -1233,12 +1233,21 @@ function movedNote(m) {
         : `${m.from} hit its limit, so this chat moved to ${m.to}. Send your next message to carry on there.`));
   return n;
 }
+// The end of the chat, but a question that waits is shown from its first line: pinned to the end, a tall card showed only its last
+// questions (Dec 30, 2026). It is brought into view once; after that you scroll it yourself.
+function toEnd(log, at = log.scrollTop, opened = false) {
+  const card = log.querySelector('.ask-card:not(.sent)');
+  if (!card) { log.scrollTop = log.scrollHeight; return; }
+  if (card.dataset.seen && !opened) { log.scrollTop = at; return; }
+  card.dataset.seen = '1'; log.scrollTop += card.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
+}
 const atBottom = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
 function finishLog(log, stick) {
+  const at = log.scrollTop;
   log.querySelectorAll(':scope > .live-part, :scope > .empty-note').forEach((n) => n.remove());
   const ln = cur ? [...liveNodes(), ...agentsNodes(cur.key), ...saidNodes(cur.key, false), ...queueNodes(cur.key)] : []; for (const n of ln) log.append(n);
   if (cur && !cur.items.length && !ln.length && cur.key !== 'new') log.append(el('div', 'empty-note', cur.error ? 'Could not read this chat: ' + cur.error : 'No messages to show in this chat.'));
-  if (stick || (cur && cur.justOpened)) { log.scrollTop = log.scrollHeight; if (cur) cur.justOpened = false; }
+  if (stick || (cur && cur.justOpened)) { toEnd(log, at, !!(cur && cur.justOpened)); if (cur) cur.justOpened = false; }
 }
 let shownBlocks = 0; // blocks of this chat already on screen; only blocks after these animate in
 function renderLog() { // full rebuild: opening a chat, loading earlier messages
@@ -1308,7 +1317,7 @@ function renderWords() {
   const stick = atBottom(log);
   if (body && live.text) { body.innerHTML = window.renderMarkdown(live.text); liveTextAt[cur.key] = Date.now(); }
   if (think) think.textContent = lastWords(live.thinking, 180);
-  if (stick) log.scrollTop = log.scrollHeight;
+  if (stick) toEnd(log);
 }
 // One redraw per frame, doing the most any update asked for (a new message in the file redraws the tail;
 // a live update only the run's box). Before, a live update in the same frame cancelled a tail redraw.
@@ -1337,9 +1346,9 @@ $('#log').addEventListener('scroll', () => {
   if (anchorFrame) return; // remember the block you are reading, once a frame, for the resize below
   anchorFrame = requestAnimationFrame(() => { anchorFrame = 0; lastAnchor = logStuck ? null : anchorOf($('#log')); });
 }, { passive: true });
-new ResizeObserver(() => { const log = $('#log'); if (logStuck) log.scrollTop = log.scrollHeight; }).observe($('#dock'));
+new ResizeObserver(() => { const log = $('#log'); if (logStuck) toEnd(log); }).observe($('#dock'));
 let logWidth = 0; // a new width re-flows every turn: keep the block you were reading where it was (or the bottom, if you were there)
-new ResizeObserver(() => { const log = $('#log'); const w = log.clientWidth; if (!logWidth) { logWidth = w; return; } if (w === logWidth) return; logWidth = w; if (logStuck) log.scrollTop = log.scrollHeight; else restoreAnchor(log, lastAnchor); }).observe($('#log'));
+new ResizeObserver(() => { const log = $('#log'); const w = log.clientWidth; if (!logWidth) { logWidth = w; return; } if (w === logWidth) return; logWidth = w; if (logStuck) toEnd(log); else restoreAnchor(log, lastAnchor); }).observe($('#log'));
 // "Opus 5.5" from claude-opus-5-5; other ids shown as they are.
 function niceModel(id) {
   const m = String(id || '').match(/^claude-([a-z]+)-([0-9][0-9-]*)/);
@@ -2219,21 +2228,7 @@ document.addEventListener('keydown', (e) => {
   if (k) { e.preventDefault(); M.deleteChat(k); }
 });
 
-// ---------- voice ----------
-// Double-click the message box (or press Talk): Windows voice typing types what you say into it.
-let hintTimer = null;
-function talk() {
-  if (!M.voiceType) return; // Windows voice typing: the desktop app only
-  input.focus();
-  M.voiceType();
-  $('#voice-hint').hidden = false; input.classList.add('listening');
-  clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
-}
-function endTalk() { $('#voice-hint').hidden = true; input.classList.remove('listening'); }
-input.addEventListener('dblclick', (e) => { e.preventDefault(); talk(); });
-$('#mic').addEventListener('click', talk);
-input.addEventListener('blur', () => setTimeout(endTalk, 400));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endTalk(); });
+// ---------- read aloud ----------
 // Speaker: on = read every finished reply aloud. Right-click reads the last reply now (or stops the voice).
 function applySpeaker() {
   const b = $('#speaker'); b.classList.toggle('on', !!org.readAloud);
@@ -2630,7 +2625,7 @@ if (window.visualViewport) {
 }
 // What this place has: a control whose call is missing is not here (Explorer, voice, local files; Claude in
 // Chrome needs the person's own Chrome, which a server does not have).
-for (const [sel, f] of [['#reveal', 'reveal'], ['#mic', 'voiceType'], ['#speaker', 'speakLast'], ['#attach-btn', 'saveAttachment'], ['#sc-attach-btn', 'saveAttachment'], ['#viewer-folder', 'revealFile']]) if (typeof M[f] !== 'function') $(sel).classList.add('not-here');
+for (const [sel, f] of [['#reveal', 'reveal'], ['#speaker', 'speakLast'], ['#attach-btn', 'saveAttachment'], ['#sc-attach-btn', 'saveAttachment'], ['#viewer-folder', 'revealFile']]) if (typeof M[f] !== 'function') $(sel).classList.add('not-here');
 if (M.where === 'server') $('#chrome').classList.add('not-here');
 phoneMQ.addEventListener('change', applyPhone);
 applyPhone();
@@ -2727,10 +2722,11 @@ function renderSideHist() {
 function renderSideLive(stick) {
   const log = $('#sc-log'); const live = log.querySelector('.sc-live');
   if (stick === undefined) stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+  const at = log.scrollTop; const opened = !!(sideCur && sideCur.justOpened);
   live.textContent = '';
   if (sideCur) live.append(...sideLiveNodes());
-  if (sideCur && sideCur.justOpened) { sideCur.justOpened = false; stick = true; }
-  if (stick) log.scrollTop = log.scrollHeight;
+  if (opened) { sideCur.justOpened = false; stick = true; }
+  if (stick) toEnd(log, at, opened);
   renderSideHead(); renderSideSend();
 }
 function showSidePanel({ again = false } = {}) {

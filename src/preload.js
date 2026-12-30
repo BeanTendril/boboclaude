@@ -114,7 +114,6 @@ contextBridge.exposeInMainWorld('multi', {
   unattendedSet: (v) => ipcRenderer.invoke('unattended-set', v),
   continueAtReset: (key, on) => ipcRenderer.invoke('continue-at-reset', key, on),
   deleteChat: (key) => ipcRenderer.invoke('delete-chat', key),
-  voiceType: () => ipcRenderer.invoke('voice-type'),
   speakLast: (key) => ipcRenderer.invoke('speak-last', key),
   stopSpeaking: () => ipcRenderer.invoke('stop-speaking'),
   exportChat: (key) => ipcRenderer.invoke('export-chat', key),

@@ -605,7 +605,7 @@
     refreshUsage: async () => { await wait(1200); for (const a of accounts) if (a.usage) a.usage = { ...a.usage, at: Date.now(), failedAt: undefined }; emit('accounts', { accounts }); emit('usage-done', true); },
     commands: () => Promise.resolve(commands),
     organise, chatMenu: () => {}, folderMenu: () => {}, markAllRead: () => {}, deleteChat: () => {},
-    voiceType: () => {}, speakLast: () => {}, stopSpeaking: () => {}, exportChat: () => {},
+    speakLast: () => {}, stopSpeaking: () => {}, exportChat: () => {},
     init: () => { emit('accounts', { accounts }); emit('org', JSON.parse(JSON.stringify(org))); emit('sessions', sessions); emit('collapsed', collapsed); if (agentTasks) setTimeout(() => emit('agent-live', agentTasks), 250); return Promise.resolve(true); },
     open, more: () => { emit('prepend', { key: view.key, items: older, more: false }); return Promise.resolve(); },
     setPrefs: (k, patch) => { calls('setPrefs', [k, patch]); return setPrefs(k, patch); }, setCollapsed: (c) => { collapsed = c; return Promise.resolve(); },
@@ -729,7 +729,7 @@
   // The page as the server serves it (phone-* states, or ?where=server): no desktop-only calls, the server's own
   // calls with made-up answers, and menus drawn as the phone draws them (net/ui.js), as the server's host does.
   if (phone || q.get('where') === 'server') {
-    for (const k of ['browsers', 'browserConnect', 'browserAllow', 'browserAskSites', 'browserForgetSite', 'onBrowsers', 'voiceType', 'speakLast', 'stopSpeaking', 'reveal', 'revealFile', 'openFile', 'saveAttachment', 'pathOf']) delete window.multi[k];
+    for (const k of ['browsers', 'browserConnect', 'browserAllow', 'browserAskSites', 'browserForgetSite', 'onBrowsers', 'speakLast', 'stopSpeaking', 'reveal', 'revealFile', 'openFile', 'saveAttachment', 'pathOf']) delete window.multi[k];
     const DEVICES = [
       { id: 'd1', name: 'Pixel 9 Pro', pairedAt: now - 9 * DAY, lastSeen: now - 2 * MIN, current: true },
       { id: 'd2', name: 'iPad', pairedAt: now - 30 * DAY, lastSeen: now - 3 * DAY },
@@ -1288,7 +1288,7 @@
       r.tapAfterLongPress = d.dataset.screen === 'chat';
       const c = $('#composer').getBoundingClientRect();
       r.composerAboveBottom = c.bottom <= innerHeight && c.bottom >= innerHeight - 120;
-      r.hiddenDesktopOnly = ['#reveal', '#mic', '#speaker', '#attach-btn'].every((s) => getComputedStyle($(s)).display === 'none');
+      r.hiddenDesktopOnly = ['#reveal', '#speaker', '#attach-btn'].every((s) => getComputedStyle($(s)).display === 'none');
       // side chats (Dec 3, 2026): from the chat's menu, Side chat > 30 minutes opens the side screen; Back returns to the chat
       if (d.dataset.screen !== 'chat') { row().click(); await wait(450); }
       const tapItem = (label) => [...document.querySelectorAll('.tm-layer:not(.leaving) .tm-item')].find((b) => b.textContent.trim().startsWith(label));
@@ -1310,7 +1310,6 @@
     menu: () => $('#who-pill')?.click(),
     'mixed-menu': () => $('#who-pill')?.click(), // a chat Claude and GPT share: both kinds of account to pick from
     modal: () => $('#add-acct')?.click(),
-    voice: () => $('#input')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })),
     attach: async () => {
       const dt = new DataTransfer();
       dt.items.add(await picture(1600, 900, 'Screenshot 2026-11-24 021455'));
@@ -1708,6 +1707,12 @@
       r.deny = A();
       put({ id: 'q3', kind: 'question', tool: 'AskUserQuestion', input: { questions: [{ question: 'Which color?', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] }] } }); const real = window.multi.answer; r.refused = [];
       for (const said of [{ error: 'The other PC cannot be reached now. It has to be on.' }, false]) { window.multi.answer = async () => said; await wait(150); opts()[1].click(); await wait(150); const e = document.querySelector('#log .ask-err'); r.refused.push(e && !e.hidden ? e.textContent : '', opts().every((o) => !o.disabled)); } window.multi.answer = real; // Dec 29, 2026
+      // four long questions: the card is brought in from its first line, the rest is a scroll away, and a redraw leaves you where you are (Dec 30, 2026)
+      put(null); await wait(150); const lg = $('#log'); lg.scrollTop = lg.scrollHeight; await wait(150);
+      put({ id: 'q4', kind: 'question', tool: 'AskUserQuestion', input: { questions: [1, 2, 3, 4].map((n) => ({ question: 'Question ' + n + '?', multiSelect: false, options: ['One', 'Two', 'Three', 'Four'].map((label) => ({ label, description: 'What this choice means for the work, in a line that is long enough.' })) })) } }); await wait(300);
+      const seen = (n) => { const q = document.querySelectorAll('#log .ask-q')[n]?.getBoundingClientRect(); const l = lg.getBoundingClientRect(); return !!q && q.top >= l.top && q.top < l.bottom; };
+      r.tall = { count: document.querySelectorAll('#log .ask-q').length, first: seen(0) }; lg.scrollTop = lg.scrollHeight; await wait(150); const was = lg.scrollTop;
+      emit('live', { key, live: { ...lives[key], steps: 9 } }); await wait(150); r.tall.last = seen(3); r.tall.stays = Math.abs(lg.scrollTop - was) < 2;
       window.__askResult = r; console.log('ASK ' + JSON.stringify(r));
     },
     // reordering the main list: the blue line follows the half of the row under the pointer, the drop
@@ -2815,13 +2820,13 @@
       if (!phoneNow() && (Math.abs(go.width - 32) > 0.6 || Math.abs(go.height - 32) > 0.6 || goStyle.borderTopLeftRadius !== '50%')) w.push('send is ' + px(go.width) + 'x' + px(go.height) + ' with radius ' + goStyle.borderTopLeftRadius);
       if (phoneNow() && (go.width < 43.5 || go.height < 43.5)) w.push('send is ' + px(go.width) + 'x' + px(go.height) + ' on the phone');
       // the order, left to right: attach, then the pill, the mic (desktop), send
-      const xs = ['#attach-btn', '#who-pill', '#mic', '#go'].filter((s) => shown(s) && !phoneNow() || (phoneNow() && shown(s))).map((s) => [s, rect(s).left]);
+      const xs = ['#attach-btn', '#who-pill', '#go'].filter((s) => shown(s) && !phoneNow() || (phoneNow() && shown(s))).map((s) => [s, rect(s).left]);
       for (let i = 1; i < xs.length; i++) if (xs[i][1] < xs[i - 1][1] - 0.5) w.push(xs[i][0] + ' sits left of ' + xs[i - 1][0]);
       // the old row of controls is gone from the bar
       for (const s of ['.bar .dd-btn', '.bar .acct-pick', '.bar .joined', '.bar #mode', '.bar #chrome', '.bar #speaker', '.bar #usage-line']) { const n = document.querySelector(s); if (n && n.getClientRects().length) w.push(s + ' still shows in the bar'); }
       limitsCheck(w);
       // the real controls the code reads are all still in the page
-      for (const s of ['#acct', '#model', '#effort', '#mode', '#chrome', '#speaker', '#usage-line', '#mic', '#attach-btn', '#go', '#go-now', '#input']) if (!$(s)) w.push(s + ' is gone from the page');
+      for (const s of ['#acct', '#model', '#effort', '#mode', '#chrome', '#speaker', '#usage-line', '#attach-btn', '#go', '#go-now', '#input']) if (!$(s)) w.push(s + ' is gone from the page');
       for (const s of ['#acct', '#model', '#effort', '#mode']) if ($(s) && $(s).tagName !== 'SELECT') w.push(s + ' is not a select');
       if (rect('#input').left < c.left || rect('#input').right > c.right + 0.5) w.push('the text leaves the box');
       const b = rect('.bar'); for (const s of ['#who-pill', '#go']) { const r = rect(s); if (shown(s) && (r.right > c.right + 0.5 || r.left < c.left - 0.5)) w.push(s + ' leaves the box'); }
@@ -2942,7 +2947,7 @@
       },
       'comp-narrow': async () => { // 720 px window: the box shrinks, the bar keeps its order, nothing escapes
         await pickAccount('c-team'); const s = $('#mode'); s.value = 'ask'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); const w = []; barCheck(w, true);
-        if (!shown('#mode-chip') || !shown('#low-chip')) w.push('the chips are missing'); const c = rect('#composer'); for (const x of ['#mode-chip', '#low-chip', '#who-pill', '#mic', '#go']) if (shown(x) && rect(x).right > c.right + 0.5) w.push(x + ' leaves the box');
+        if (!shown('#mode-chip') || !shown('#low-chip')) w.push('the chips are missing'); const c = rect('#composer'); for (const x of ['#mode-chip', '#low-chip', '#who-pill', '#go']) if (shown(x) && rect(x).right > c.right + 0.5) w.push(x + ' leaves the box');
         $('#who-pill').click(); await wait(350); popCheck(w); bad('COMP', w);
       },
       // ---------- both limits under the box, Max by default, the live model list (Dec 22, 2026) ----------

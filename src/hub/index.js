@@ -1611,6 +1611,10 @@ async function sweepSides() {
 }
 every(sweepSides, SIDE_CHECK_MS);
 atStart.push(() => setTimeout(sweepSides, 1000));
+atStart.push(() => setTimeout(() => { // the big chats are read ahead, the newest first (Dec 30, 2026)
+  const mine = sessions.flatMap((s) => [s, ...(s.parts || [])]).filter((s) => s.engine === 'claude' && s.file && !s.packed);
+  branchLib.warm([...new Set(mine.sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((s) => s.file))]);
+}, 5000).unref());
 const keepItems = (fn) => sidechat.KEEP.map((c) => ({ label: c.label, click: () => fn(c.min) }));
 function newSideFrom(parentKey, min) { // made from a menu: its chat comes up with it beside
   createSide(parentKey, min).then((r) => { if (r.key) showChat(r.key); else host.message({ type: 'info', message: 'No side chat', detail: r.error }); },

@@ -262,8 +262,8 @@ The message box is 736 px wide, centred, with one bar under the text. At the lef
 drop works too) and, once you type, **Stash** and **Stashed (n)**. At the right, in this order: the **mode** as a
 small chip, only when it is not the usual "Bypass (auto)" (a pencil and "Edit files", or a shield and "Ask only"; a
 click opens the pill's popover); a red chip that names a limit with 10% or less left, such as "5-hour 7% left"; the
-**who-answers pill**; the **mic** (talk to type, or double-click the
-box); and **send** (a round button; the square **Stop** while a reply works; **Send now** beside it when a reply
+**who-answers pill**; and
+**send** (a round button; the square **Stop** while a reply works; **Send now** beside it when a reply
 runs and you typed something).
 
 The **pill** shows the account's seat token (with its usage ring), the model and the effort word. One click (or
@@ -932,7 +932,7 @@ page nor another program can drive your browser through them. It never types int
 ### The rest
 
 Files a run shows you as cards, model and effort pickers per chat (in the message box's pill), slash commands and skills,
-attachments by paste or drop, voice typing, read-aloud, and dark and light themes.
+attachments by paste or drop, read-aloud, and dark and light themes.
 
 ![The light theme](docs/light.png)
 
