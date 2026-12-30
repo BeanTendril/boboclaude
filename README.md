@@ -157,8 +157,11 @@ again once it has had its reset. The new account has to read the whole chat once
 chat up at about 150,000 tokens (set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` yourself for another size).
 A long Claude chat at work hands itself over before that: at 5% left (10% when several chats run on the account) it
 finishes its step, writes what is done and what is next, is shortened on the old account, and goes on by itself on the
-new one from the summary. While something still works in its background, it goes on where it is. A chat on Max does not
-do this, as Max is asked for at each message.
+new one from the summary. While something still works in its background, it goes on where it is. A long chat that is
+resting is shortened on its old account too, once that has 10% or less left (within an hour of its last reply). When a
+long chat changes account at your next message, also by your own pick, it is shortened first and the message waits for
+that: on the old account if it still can, else on the new one with Sonnet, as somebody has to read the chat once. A chat
+on Max does none of this, as Max is asked for at each message.
 
 **Set it in the account picker.** Open the pill in the [message box](#the-message-box-one-bar-one-pill) (the account, model and effort): under the accounts, "Auto-switch"
 shows the picked account's rule in one line and opens to it. Two sliders set how much may be left before its

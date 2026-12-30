@@ -2003,8 +2003,47 @@ const HANDOFF_TOKENS = 60000; // a shorter chat costs little to read again
 const HANDOFF_NOTHING = 'NOTHING LEFT TO DO';
 const handoffNote = (from, low) => `[Tasmeer Multi: ${from} has ${low.left}% left of its ${low.label} limit, so this chat is about to move to another account. Finish the step you are on and start nothing new, no new agents either. Save your work, and commit it if your instructions let you commit here. A watcher in the background may stay. Then end your reply with a short handoff: what is done, the exact next step, what to watch out for. After the move you are told to go on by yourself, so ask nobody to. If the whole task is finished, give your normal final answer and end it with the line ${HANDOFF_NOTHING}.]`;
 const HANDOFF_COMPACT = '/compact Keep everything the next step needs: the goal, the user\'s rules and wishes in their own words, what is done, what is half done and where, the exact next step, the file paths and names in use, decisions and why, what to watch out for. Leave out file contents and command output that can be read again.';
+const CACHE_MS = 55 * 60000; // Claude keeps a chat cached for an hour after its last reply
+const warmOn = (key) => { const r = (prefs.readBy || {})[key]; return r && Date.now() - r.at < CACHE_MS ? r : null; }; // the account that has it cached
+function noteRead(key, acct, handoff) { // after each Claude run; kept over a restart of the app
+  prefs.readBy = Object.fromEntries(Object.entries(prefs.readBy || {}).filter(([, r]) => Date.now() - r.at < CACHE_MS));
+  prefs.readBy[key] = { id: acct.id, at: Date.now(), ...(handoff && handoff.step !== 'asked' ? { short: true } : {}) }; savePrefs();
+}
+const isLong = (key) => { let c = ctxByKey.get(key); if (!c) { try { c = readContextFile(key); } catch { /* a busy file */ } } return !!c && c.engine === 'claude' && c.tokens >= HANDOFF_TOKENS; };
+const canCompact = (key) => !isMixed(key) || !mixed.catchUp(mixedOf(key), 'claude', usDate); // what GPT did since would go in front of the command
+// Resting chats too (Dec 30, 2026): by their next message the account can be used up, and then only the new one could shorten them.
+function shortenResting(acct) {
+  const low = autoswitch.lowWindow((prefs.usage || {})[acct.id], Date.now(), { fiveHour: HANDOFF_LEFT_MANY, weekly: HANDOFF_LEFT_MANY });
+  if (!low || !(low.left > 0) || !usable(acct)) return;
+  const pick = roomiest(acct, []); if (!pick || pick.room <= HANDOFF_LEFT_MANY) return;
+  for (const key of Object.keys(prefs.readBy || {})) {
+    const r = warmOn(key); const s = sessions.find((x) => x.key === key);
+    if (!r || r.id !== acct.id || r.short || !s || runs.has(key) || queueOf(key).length || (prefs.limited || {})[key] || P.helpersOf(key) || chatAccountOf(key) !== acct.id || busyElsewhere(s)) continue;
+    if ((projHub && projHub.partOf(key, {})?.role === 'worker') || effortFor(chatPrefs(key, s.engine), acct) === 'max' || !isLong(key) || !canCompact(key)) continue;
+    usageLog(`handoff: ${label(acct)} (${acct.id}) has ${low.left}% left; resting chat ${key} is shortened there`);
+    startRun(key, HANDOFF_COMPACT, { stay: true, unattended: true, handoff: { step: 'idle', low } });
+  }
+}
+// The next message goes to another account than the one that has this long chat cached: the chat is shortened first and the message
+// waits. On the old account when it can; else on the new one with a cheaper model, as somebody has to read it once. -> true when it waits
+function shortenFirst(key, p, acct, moved, opts, { locked, prompt }) {
+  const warm = warmOn(key);
+  if (opts.shortened || opts.handoff || acct.engine !== 'claude' || acct.byok || !(moved || (warm && warm.id !== acct.id)) || effortFor(p, acct) === 'max' || P.helpersOf(key) || !isLong(key) || !canCompact(key)) return false;
+  const old = warm && warm.id !== acct.id ? getAcct(warm.id) : null;
+  const left = old ? autoswitch.lowWindow((prefs.usage || {})[old.id], Date.now(), { fiveHour: 100, weekly: 100 }) : null;
+  const onOld = !!old && old.engine === 'claude' && !old.byok && !locked && usable(old) && !(opts.tried || []).includes(old.id) && !(left && left.left <= 1);
+  const base = { stay: true, unattended: !!(opts.unattended || opts.from || opts.schedule), tried: opts.tried };
+  const here = { ...base, force: true, ...(/sonnet|haiku/i.test(p.model || '') ? {} : { model: 'sonnet' }), handoff: { step: 'first' } };
+  const q = enqueue(key, { ...opts, prompt, by: opts.by || (opts.from ? 'chat' : 'you'), moved, shortened: true, note: 'Goes out as soon as this long chat is shortened, so the new account does not read all of it.' });
+  if (q.error) return false;
+  const list = prefs.queue[key]; list.unshift(list.pop()); savePrefs(); pushQueue(key); // it was next, so it stays next
+  usageLog(`handoff: chat ${key} is shortened on ${onOld ? old.id : acct.id} before it goes on, on ${acct.id}`);
+  if (onOld && !startRun(key, HANDOFF_COMPACT, { ...base, on: old.id, handoff: { step: 'first', again: here } }).error) return true;
+  startRun(key, HANDOFF_COMPACT, here); return true; // if even this fails, the waiting message goes as it always did
+}
 function handoffCheck(id) {
   const acct = getAcct(id); if (!acct || acct.engine !== 'claude' || acct.byok || !autoSwitchOn() || claudeAccountPolicy(acct)?.only) return;
+  shortenResting(acct);
   const here = [...runs.values()].filter((r) => r.acct && r.acct.id === id && !r.done);
   const line = here.length > 1 ? HANDOFF_LEFT_MANY : HANDOFF_LEFT; const own = ruleFor(acct);
   const low = autoswitch.lowWindow((prefs.usage || {})[id], Date.now(), { fiveHour: Math.max(line, own.fiveHour), weekly: Math.max(line, own.weekly) });
@@ -2020,7 +2059,12 @@ function handoffCheck(id) {
 }
 // A reply of a handoff ended -> true when the chat goes on by itself (shortened first, then on the new account).
 function handoffNext(entry, ev) {
-  const { step, low } = entry.handoff; const { key, acct } = entry;
+  const { step, low, again } = entry.handoff; const { key, acct } = entry;
+  if (step === 'first' || step === 'idle') {
+    if (ev.error === 'Stopped.') return false;
+    if (ev.error && again && !startRun(key, HANDOFF_COMPACT, again).error) return true;
+    send('live', { key, live: null }); refreshSessions(); if (step === 'idle') restartIfIdle(); setTimeout(pumpQueue, 0); return true;
+  }
   if (ev.error === 'Stopped.' || (step === 'asked' && (ev.error || String(entry.reply || '').trim().endsWith(HANDOFF_NOTHING)))) return false;
   const opts = { from: entry.from, hop: entry.hop, reportBack: entry.reportBack, message: entry.message, fromDraft: entry.fromDraft, schedule: entry.schedule, unattended: entry.unattended,
     contAgain: entry.contAgain, contN: entry.contN, contText: entry.contText, contRan: true };
@@ -2033,7 +2077,7 @@ function handoffNext(entry, ev) {
   const moved = { from: label(acct), to: label(pick.account), why: 'low', window: low.label, left: low.left, resetsAt: low.resetsAt || 0, resent: false, at: Date.now() };
   usageLog(`handoff: chat ${key} moves from ${label(acct)} (${acct.id}) to ${label(pick.account)} (${pick.account.id})`);
   moveChatTo(key, { ...(entry.p || {}) }, acct, pick.account, { draft: entry.fromDraft });
-  return !startRun(key, `[Tasmeer Multi: this chat was shortened and moved from ${moved.from} to ${moved.to}, because ${moved.from} was nearly out of usage. Go on with the next step of your handoff.]`, { ...opts, tried, moved, force: true }).error;
+  return !startRun(key, `[Tasmeer Multi: this chat was shortened and moved from ${moved.from} to ${moved.to}, because ${moved.from} was nearly out of usage. Go on with the next step of your handoff.]`, { ...opts, tried, moved, force: true, shortened: true }).error;
 }
 function startRun(key, prompt, opts = {}) {
   prompt = String(prompt || '').trim();
@@ -2047,7 +2091,8 @@ function startRun(key, prompt, opts = {}) {
   if (fresh) { /* p is set above: a new chat has no chat in the list yet (round 1 had cut this chain in two, so start_chat and every new: chat said "not in the list"; fixed Dec 18, 2026) */ }
   else if (isMixed(key)) { mx = mixedOf(key); if (!mx) return { error: 'That chat is not in the list any more.' }; p = chatPrefs(key, 'mixed'); }
   else { s = sessions.find((x) => x.key === key); if (!s) return { error: 'That chat is not in the list any more.' }; if (s.engine === 'dot') return startDotRun(key, s, prompt, opts); p = chatPrefs(key, s.engine); }
-  let acct = standIn(getAcct(p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
+  if (opts.model) p = { ...p, model: opts.model }; // this run only (shortenFirst)
+  let acct = standIn(getAcct(opts.on || p.accountId)); if (!acct) return { error: 'No account is set for this chat.' };
   const policy = claudeAccountPolicy(acct);
   const locked = policy?.only ? lockedClaudeAccount(policy) : null;
   if (policy?.only && !locked) {
@@ -2070,6 +2115,7 @@ function startRun(key, prompt, opts = {}) {
   const liveNow = procs.get(mx && sidNow && acct.engine === 'claude' ? 'claude:' + sidNow : key);
   const takesNow = !!(liveNow && P.of(liveNow) && liveNow.canTake && liveNow.canTake());
   const agentsNow = takesNow ? P.helpersOf(key) : 0;
+  if (opts.shortened && !agentsNow) forceNew = true; // the process that shortened it has nothing left to do
   const mv = opts.stay || locked ? null : moveBeforeRun(acct, opts.tried, opts.to);
   const preferred = !opts.stay && !agentsNow && !mv ? preferredClaude(acct) : '';
   const pick = preferred && preferred !== acct.id && !locked ? roomiest(acct, opts.tried) : null;
@@ -2088,6 +2134,7 @@ function startRun(key, prompt, opts = {}) {
     moveChatTo(key, p, acct, mv.to, { draft: !!opts.fromDraft }); acct = mv.to;
     if (takesNow && !agentsNow) forceNew = true; // only idling: nothing in it to wait for
   }
+  if (!fresh && shortenFirst(key, p, acct, moved, opts, { locked, prompt })) return { queued: true };
   if (moved && phone) phone.tell('switch', { key, moved, resumed: moved.carry ? 'carried' : 'resent' }); // kept for the phone: it may be away now (Dec 26, 2026)
   // phase / step / running / steps let the window say what a long run is doing right now
   // ("Running Bash: node ...", "Thinking", 31m, 112 steps), `from` who sent it when it was another chat, and `moved`
@@ -2391,6 +2438,7 @@ function finishRun(entry, ev) {
   if (entry.proc && entry.handle && entry.handle.canTake && entry.handle.canTake()) entry.keepToken = true;
   else releaseRun(entry);
   lastRunEnd.set(key, Date.now());
+  if (acct.engine === 'claude' && !entry.dot) noteRead(key, acct, entry.handoff);
   if (entry.handoff && handoffNext(entry, ev)) return; // it goes on in this chat: no "done" mark, nothing reported back yet
   mem.onRunDone(entry, ev); // the quiet "Make a skill from this chat?" offer (off unless switched on; Dec 18, 2026)
   restartIfIdle();
@@ -2745,7 +2793,7 @@ function enqueue(key, item) {
   if (q.length >= 20) return { error: 'That chat already has 20 messages waiting.' };
   const it = { id: newId(), at: Date.now(), source: item.source, by: item.by || 'chat', prompt: item.prompt, from: item.from || null, hop: item.hop || 0, reportBack: !!item.reportBack, message: item.message || '', note: item.note || '',
     // auto-switch (Dec 6, 2026): the accounts this message already ran out on, the note for the window, the new-chat picker
-    ...(Array.isArray(item.tried) && item.tried.length ? { tried: item.tried.slice(0, 20) } : {}), ...(item.moved ? { moved: item.moved } : {}), ...(item.fromDraft ? { fromDraft: true } : {}),
+    ...(Array.isArray(item.tried) && item.tried.length ? { tried: item.tried.slice(0, 20) } : {}), ...(item.moved ? { moved: item.moved } : {}), ...(item.fromDraft ? { fromDraft: true } : {}), ...(item.shortened ? { shortened: true } : {}),
     // a message a schedule sends, and runs that go without you (Dec 18, 2026)
     ...(item.schedule ? { schedule: item.schedule } : {}), ...(item.unattended ? { unattended: true } : {}), ...(item.contAgain ? { contAgain: true, contN: item.contN, contText: item.contText, contRan: !!item.contRan } : {}), ...(item.project ? { project: item.project } : {}) }; // project: news from its workers, one message for all (Dec 24, 2026)
   q.push(it); savePrefs(); pushQueue(key); pushSessions(); setTimeout(pumpQueue, 50);

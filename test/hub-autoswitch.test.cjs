@@ -527,3 +527,30 @@ test('a background agent or watcher is never ended by a handoff: the chat is sho
   const got = handoffRun('[ARGV][CTX:200000][RATE95][STEPBG] watch it', { until: "asked().some((l) => /still on/.test(l.user || ''))", env: { TM_FAKE_STEP_MS: '800', TM_FAKE_HELPER_MS: '6000' } });
   assert.deepEqual([...new Set(got.runs)], ['claude:main']); assert.equal(got.runs.length, 1, 'the same process all along'); assert.equal(got.chatAccount, 'main-claude');
 });
+
+// Dec 30, 2026 (live): a chat that was resting when its account ran low was still read in full, and shortened, by the new account
+const restRun = (body, opts) => inChild(`
+    const send = hub.handlers.send; const users = () => [...new Set(lives().map((d) => d.live).filter(Boolean).map((l) => l.user).filter(Boolean))];
+    const quiet = () => (lives().at(-1) || {}).live === null; const models = () => argvs().map((x) => x.argv[x.argv.indexOf('--model') + 1]);
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude', model: 'opus' });
+    ${body}
+    await settled(); return { ...state(), users: users(), models: models() };`, opts);
+const FIRST = (tags) => `await send(null, 'new', '[ARGV][CTX:200000]${tags} build it'); await until(quiet, 15000, 'the first reply'); await wait(500); const key = mkey();`;
+
+test('you pick another account for a resting long chat: the old one shortens it, then your message goes to the new one', () => {
+  const got = restRun(`${FIRST('')} await hub.handlers['set-prefs'](null, key, { accountId: 'c-two' });
+    await send(null, key, '[ARGV] next'); await until(() => users().includes('[ARGV] next') && quiet(), 15000, 'the second message');`);
+  assert.equal(got.users.length, 3, got.users.join(' | ')); assert.match(got.users[1], /^\/compact /);
+  assert.equal(got.runs.at(-1), 'claude:c-two'); assert.ok(got.runs.slice(0, -1).every((r) => r === 'claude:main'), got.runs.join()); assert.deepEqual(got.errors, []);
+});
+
+test('the old account is used up: the new one shortens the chat with the cheaper model, and answers with yours', () => {
+  const got = restRun(`${FIRST('[RATE100]')} await send(null, key, '[ARGV] next'); await until(() => users().includes('[ARGV] next') && quiet(), 15000, 'the second message');`);
+  assert.equal(got.users.length, 3, got.users.join(' | ')); assert.match(got.users[1], /^\/compact /);
+  assert.deepEqual(got.runs, ['claude:main', 'claude:c-two', 'claude:c-two']); assert.deepEqual(got.models, ['opus', 'sonnet', 'opus']); assert.equal(got.chatAccount, 'c-two'); assert.deepEqual(got.errors, []);
+});
+
+test('a resting long chat is shortened once while its account still has a little left', () => {
+  const got = restRun(`${FIRST('')} await send(null, 'new', '[ARGV][RATE92] other'); await until(() => users().some((u) => u.startsWith('/compact')), 8000, 'the shortening'); await until(quiet, 15000, 'its end'); await wait(2500);`);
+  assert.equal(got.users.filter((u) => u.startsWith('/compact')).length, 1); assert.ok(got.runs.every((r) => r === 'claude:main'), got.runs.join());
+});
