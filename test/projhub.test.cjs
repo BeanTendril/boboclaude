@@ -332,11 +332,31 @@ test('the app is closed while words, or a move, are on their way to the cloud: t
   } finally { w.done(); }
 });
 
-test('new workers run with what the user set for workers, whatever the lead names; without it as the lead does', async () => {
+test('new workers run with what the user set for workers, whatever the lead names; otherwise use Medium independently of the lead', async () => {
   const w = world(); try {
-    await start(w, 'One'); assert.deepEqual([w.started[0].opts.newChat.model, w.started[0].opts.newChat.effort, w.started[0].opts.newChat.mode], ['opus', 'max', 'full']); await w.end(w.started[0]);
+    await start(w, 'One'); assert.deepEqual([w.started[0].opts.newChat.model, w.started[0].opts.newChat.effort, w.started[0].opts.newChat.mode], ['opus', 'medium', 'full']); await w.end(w.started[0]);
     assert.deepEqual(await w.handlers['project-update'](w.p.id, { worker: { model: 'sonnet', effort: 'low', mode: 'edit', rubbish: 1 } }), { ok: true }); await start(w, 'Two', { model: 'haiku', effort: 'high' });
     const n = w.started[1].opts.newChat; assert.deepEqual([n.model, n.effort, n.mode, n.accountId], ['sonnet', 'low', 'edit', 'main-claude']); assert.deepEqual(w.hub.view()[0].worker, { model: 'sonnet', effort: 'low', mode: 'edit' }); assert.deepEqual([w.task(1).model, w.task(1).effort], ['sonnet', 'low']); assert.match(w.hub.leadNote(w.p.id), /The user chose what workers run with/); await w.end(w.started[1]);
     await w.handlers['project-update'](w.p.id, { worker: { mode: 'root' } }); assert.deepEqual(w.hub.view()[0].worker, {}); await start(w, 'Three', { model: 'haiku' }); assert.equal(w.started[2].opts.newChat.model, 'haiku');
+  } finally { w.done(); }
+});
+
+test('quota pauses starts until recovery, filters notes and ignores lead Max', async () => {
+  const w = world(); try {
+    w.store.remember(w.p.id, 'Renderer uses canvas');
+    w.store.remember(w.p.id, 'Invoices use dollars');
+    w.d.lowUsage = () => ({ label: 'Weekly', left: 7 });
+    await start(w, 'Renderer', { effort: 'max' });
+    assert.equal(w.started.length, 0);
+    assert.match(w.hub.view()[0].tasks[0].why, /Weekly/);
+    w.d.lowUsage = () => null;
+    await w.pass(20000);
+    assert.equal(w.started[0].opts.newChat.effort, 'medium');
+    assert.match(w.started[0].prompt, /canvas/);
+    assert.doesNotMatch(w.started[0].prompt, /Invoices/);
+    await w.end(w.started[0]);
+    await w.handlers['project-update'](w.p.id, { worker: { effort: 'max' } });
+    await start(w, 'Explicit');
+    assert.equal(w.started[1].opts.newChat.effort, 'max');
   } finally { w.done(); }
 });

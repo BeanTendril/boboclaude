@@ -245,6 +245,11 @@ let thinkingDisplayOk = true; // an older Claude Code that does not know --think
 // attempt's thread is reported as 'retired' so the app hides it, and its 'session' event is held back
 // until a model really answers.
 function run(root, opts, on) {
+  // A new call site must not be able to launch Max without the hub's one-message decision.
+  if (opts?.chat?.effort === 'max') {
+    if (opts.chat.maxApproved !== true) throw new Error('Max requires confirmation for each message.');
+    delete opts.chat.maxApproved;
+  }
   // (a key account never retries: it has one model, and each try would be a paid call to its service)
   if (!opts || !opts.acct || opts.acct.engine !== 'codex' || opts.acct.byok || (opts.chat && opts.chat.model)) return runOnce(root, opts, on);
   const tried = new Set(); let inner = null; let stopped = false;
@@ -283,7 +288,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
     args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--input-format', 'stream-json', '--replay-user-messages', '--permission-prompt-tool', 'stdio', ...MODES.claude[chat.mode || 'edit']];
     const model = byok.cleanModel(chat.model) || byok.cleanModel(defaultClaudeModel(root, acct)); // a plain name only: it goes on a shell command line
     if (model) args.push('--model', model);
-    const effort = foreignModel(acct) ? '' : String(chat.effort || defaultClaudeEffort(root, acct) || '').replace(/[^a-z]/g, '').slice(0, 12);
+    const effort = foreignModel(acct) ? '' : String(chat.effort || 'medium').replace(/[^a-z]/g, '').slice(0, 12);
     if (effort) args.push('--effort', effort);
     // Claude in Chrome: without --chrome, a headless Claude Code run does not load the browser tools.
     args.push(chat.chrome === false ? '--no-chrome' : '--chrome');
@@ -781,7 +786,7 @@ function accountModels(root, acct, seenModels = []) {
 
 const claudeSettings = (root, acct) => readJson(path.join(acct.main ? MAIN.claude : accountDir(root, acct), 'settings.json')) || {};
 const defaultClaudeModel = (root, acct) => (acct.byok ? acct.byok.model : claudeSettings(root, acct).model || 'opus');
-const defaultClaudeEffort = (root, acct) => (foreignModel(acct) ? '' : claudeSettings(root, acct).effortLevel || '');
+
 
 // ---------- the models a login can use ----------
 // Claude Code's own list: the answer to the `initialize` request of its stream-json mode (Dec 22, 2026; under a second on

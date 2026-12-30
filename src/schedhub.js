@@ -239,12 +239,48 @@ function createSchedHub(d) {
     }
     return { at: own, to: l.account, tried: [] };
   }
+  // One switch for the coordinator and its interrupted local workers. Never synthesize
+  // a message for an idle coordinator, a manual stop, or an unanswered question.
+  function group(key) {
+    const p = d.projectOf?.(key);
+    if (!p || p.archivedAt) return [];
+    const limits = prefs().limited || {};
+    const tasks = p.tasks.filter(t => t.key && t.where === 'pc' && t.state === 'waiting' &&
+      !t.question && !t.card && !t.say && !t.moving && !d.runs.has(t.key) && !d.queueOf?.(t.key)?.length &&
+      t.app && (t.note === 'Its account reached the usage limit.' || t.note?.startsWith('The app was closed while it worked.')));
+    if (!limits[key]?.noRoom && !tasks.some(t => limits[t.key]?.noRoom || t.note === 'Its account reached the usage limit.')) return [];
+    return tasks;
+  }
   const contView = (key) => {
+    const tasks = group(key);
+    if (tasks.length) {
+      const limits = prefs().limited || {};
+      const records = tasks.map(t => limits[t.key]);
+      if (limits[key]?.noRoom) records.push(limits[key]);
+      const on = records.every(l => l?.cont);
+      const times = on ? records.map(l => goesOn(l).at).filter(Boolean) : [];
+      return { workers: tasks.length, on, at: times.length ? Math.min(...times) + CONTINUE_DELAY_MS : 0, canOffer: true, engine: '' };
+    }
     const l = (prefs().limited || {})[key]; if (!l || !l.noRoom || (l.n || 0) >= MAX_CONTINUES + 1) return null;
     const at = l.cont ? goesOn(l).at : 0; const acct = d.getAcct(l.account);
     return { on: !!l.cont, at: at ? at + CONTINUE_DELAY_MS : 0, canOffer: true, engine: acct ? acct.engine : '' };
   };
   d.handle('continue-at-reset', (_e, key, on) => {
+    const tasks = group(key);
+    if (tasks.length) {
+      const limits = prefs().limited ||= {};
+      for (const t of tasks) {
+        if (!on && limits[t.key]?.synthetic) { delete limits[t.key]; continue; }
+        if (!on && !limits[t.key]) continue;
+        const l = limits[t.key] ||= { at: t.stateAt || now(), real: Date.now(), account: t.accountId, ran: true, synthetic: true, tried: [] };
+        l.noRoom = true; l.cont = !!on; l.groupKey = key;
+        if (on) l.realAtApproval = Date.now(); // Only later activity cancels this explicit group approval.
+        if (on) l.n = Math.min(l.n || 0, MAX_CONTINUES - 1);
+      }
+      const lead = limits[key];
+      if (lead?.noRoom) { lead.cont = !!on; if (on) lead.n = Math.min(lead.n || 0, MAX_CONTINUES - 1); }
+      d.save(); d.pushSessions(); return { ok: true, cont: contView(key) };
+    }
     const l = (prefs().limited || {})[key]; if (!l || !l.noRoom) return { error: 'This chat was not stopped by a limit with no other account to move to.' };
     l.cont = !!on; l.n = on ? Math.min(l.n || 0, MAX_CONTINUES - 1) : l.n; d.save(); d.pushSessions(); return { ok: true, cont: contView(key) };
   });
@@ -253,15 +289,19 @@ function createSchedHub(d) {
     for (const key of Object.keys(p.limited || {})) {
       const l = p.limited[key]; if (!l || !l.cont || !l.noRoom) continue;
       if (d.runs.has(key)) continue;
+      if (l.groupKey && !group(l.groupKey).some(t => t.key === key)) {
+        l.cont = false; if (l.synthetic) delete p.limited[key]; d.save(); d.pushSessions(); continue;
+      }
       const real = d.renamed.get(key) || key; const s = d.sessions().find((x) => x.key === real);
       if (!s) { if (d.sessions().length) { delete p.limited[key]; d.save(); } continue; }
       // (the chat file's times are real time; l.real is the real time of the stop, since tests move the app clock)
       // you wrote in the chat yourself since (here it ends the stop at once; in another app it shows in the file)
       let talk = 0; try { talk = d.lastTalk(s); } catch { talk = 0; }
-      if (d.busyElsewhere(s) || (talk && talk > (l.real || l.at) + 5000)) { l.cont = false; d.save(); d.pushSessions(); note(real, 'You wrote in this chat yourself, so it will not continue by itself at the limit reset.'); continue; }
+      if (d.busyElsewhere(s) || (talk && talk > (l.realAtApproval || l.real || l.at) + 5000)) { l.cont = false; d.save(); d.pushSessions(); note(real, 'You wrote in this chat yourself, so it will not continue by itself at the limit reset.'); continue; }
       const own = resetAt((p.usage || {})[l.account], l); if (own && own !== l.resetAt) { l.resetAt = own; d.save(); }
       const next = goesOn(l, t); d.pushSessions(); // the time shown (sent only when it changed)
       if (!next.at || t < next.at + CONTINUE_DELAY_MS) continue;
+      if (l.groupKey && d.workerLow?.(next.to)) continue;
       const text = l.ran || !l.prompt ? 'continue' : l.prompt;
       const prompt = SCHEDULED_HEAD('Continue at limit reset') + '\n\n' + text;
       const opts = { by: 'schedule', schedule: { id: 'continue', name: 'Continue at limit reset' }, unattended: true, contAgain: true, contN: (l.n || 0) + 1, contText: l.prompt, contRan: l.ran, to: next.to, tried: next.tried };

@@ -115,14 +115,14 @@ function createMobileHub(d) {
     async stopHelper(key, id) { const t = find(key) && (tasks.get(key) || new Map()).get(id); if (!t || t.state !== 'running') return false; stopped.add(id); const ok = await d.stopTask(key, id); if (!ok) stopped.delete(id); return ok; },
     reader,
     // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
-    send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files)); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
+    send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files), 'remote'); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
     promptOf: (text, files) => d.promptOf(text, files),
     // a new chat of the app's own kind (Claude and GPT can both answer it), as the window makes them, without the window's new-chat box
     newChat: ({ cwd, accountId, model, effort, mode }, prompt) => d.newChat(prompt, { cwd, accountId, model: model || '', effort: effort || '', mode }),
     stop: (key) => { if (find(key)) d.handlers.stop(null, key); },
     async takeBack(key, id) { if (!find(key)) return false; return d.handlers.unqueue(null, key, id) !== null || await d.handlers['take-back'](null, key, id) !== null; },
     answer(key, id, reply) { const r = find(key) && d.runs.get(key); return !!(r && r.live && r.live.ask && r.live.ask.id === id && d.handlers.answer(null, key, id, reply)); },
-    set(key, patch) { if (!find(key)) return false; const p = d.prefs(); const last = { ...p.lastAccount }; const ok = d.handlers['set-prefs'](null, key, patch); p.lastAccount = last; return ok; }, // the default for the window's new chats stays
+    set(key, patch) { if (!find(key)) return false; const p = d.prefs(); const last = { ...p.lastAccount }; const ok = d.handlers['set-prefs']({ remote: true }, key, patch); p.lastAccount = last; return ok; }, // the default for the window's new chats stays
     read: (key) => { if (find(key)) d.markRead(key); },
     refreshUsage: () => { d.handlers['refresh-usage'](); },
     search: (q) => d.search(q, 50),

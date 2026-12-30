@@ -58,6 +58,7 @@ const remote = require('./remote').create({ emit: toWindow, menu: (items) => sho
 const desktopHost = {
   emit: (ch, d) => { const e = remote.pass(ch, d); if (e) toWindow(ch, e.d); }, // on the Remote tab the window hears nothing of this PC's chats
   menu: showMenu,
+  confirmMax: opts => !!win && !win.isDestroyed() && dialog.showMessageBoxSync(win, opts) === 1,
   message: async (opts) => { if (win) return dialog.showMessageBox(win, opts); hostLog(`not shown, no window is open: ${opts.message}`); return { response: opts.cancelId ?? 0 }; }, // nobody is there to answer: that is a no
   async saveText(name, text) { // export: pick where, write it, show it in its folder
     const r = process.env.CLAUDE_MULTI_TEST_CONFIRM ? { filePath: path.join(root(), 'export-test.md') } : await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Markdown', extensions: ['md'] }] });

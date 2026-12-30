@@ -83,15 +83,12 @@ function defaultLabel(official, setting) {
   return hit ? nameOf(hit).replace(BIG, '') + (big || BIG.test(nameOf(hit)) ? ' (1M context)' : '') : niceId(want) || want;
 }
 
-// The effort of a chat where you picked none (Dec 22, 2026: "make it default on max"). Claude Code never keeps "max" as a
-// default ("Claude Code applies max to the current session only"), and from Opus 5.5 on it ignores an effortLevel in the
-// login's settings, so the app holds the default: Max for Claude plans until you make another level the default in the
-// picker. Codex keeps its own (config.toml), and a key account (each reply is a paid call) is left alone.
-const DEFAULT_EFFORT = { claude: 'max' };
+// An unset effort must never silently select Max.
+const DEFAULT_EFFORT = { claude: 'medium', codex: 'medium' };
 function defaultEffort(prefs, acct) {
   if (!acct || acct.byok) return '';
   const own = prefs && prefs.defaultEffort;
-  return own && typeof own[acct.engine] === 'string' ? own[acct.engine] : DEFAULT_EFFORT[acct.engine] || '';
+  return own && require('./effort-audit').valid(own[acct.engine]) ? own[acct.engine] : DEFAULT_EFFORT[acct.engine] || '';
 }
 
 // One quiet line under the models about the CLI behind them: a newer one is out, and what the app is doing about it (it updates
