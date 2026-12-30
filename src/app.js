@@ -665,6 +665,8 @@ function renderRelay(p) { // a message this chat sent another chat, or a chat it
 // ---------- files a run showed you, questions it asked, plans it proposed (from the chat file) ----------
 const IMG = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
 const fileUrl = (p) => (window.tmRemote && window.tmRemote.on ? 'data:,' : 'file:///' + String(p).replace(/\\/g, '/').split('/').map((s, i) => (i === 0 && /^[A-Za-z]:$/.test(s) ? s : encodeURIComponent(s))).join('/')); // a path another PC sent is never opened here (Dec 28, 2026)
+// On Remote the other PC is asked for a picture its chat showed (Dec 30, 2026)
+const drawPicture = (im, p) => { if (!(window.tmRemote && window.tmRemote.on && M.picture && cur)) { im.src = fileUrl(p); return; } im.dataset.of = p; M.picture(cur.key, p).catch(() => '').then((u) => { if (im.dataset.of === p) im.src = u || 'data:,'; }); };
 // Files you attached (Nov 25, 2026): the app sends their paths after your words ("Attached file(s) (open
 // from these paths):" and a "- path" line each), so Claude, Codex or Gemini can open them. In the chat they
 // show as the files themselves, as the Claude app shows them: pictures whole above your words, other files
@@ -712,15 +714,15 @@ function renderFiles(p) {
     const name = f.split(/[\\/]/).pop(); const ext = (name.includes('.') ? name.split('.').pop() : '').toUpperCase().slice(0, 5) || 'FILE';
     const isImg = IMG.test(f); const card = el('div', 'fcard' + (isImg ? ' img' : '')); card.title = f;
     if (isImg) {
-      const im = document.createElement('img'); im.className = 'fthumb'; im.alt = name; im.loading = 'lazy'; im.src = fileUrl(f);
+      const im = document.createElement('img'); im.className = 'fthumb'; im.alt = name; im.loading = 'lazy';
       im.onerror = () => { card.classList.remove('img'); card.classList.add('missing'); im.replaceWith(el('span', 'file-ext', ext)); };
-      im.onclick = () => { if (M.openFile) showPicture(f); }; card.append(im);
+      im.onclick = () => { if (M.openFile) showPicture(f); }; drawPicture(im, f); card.append(im);
     } else card.append(el('span', 'file-ext', ext));
     const info = el('div', 'finfo'); info.append(el('span', 'file-name', name), el('span', 'file-meta', f.split(/[\\/]/).slice(0, -1).join('\\')));
     const acts = el('div', 'facts');
     const open = el('button', 'ghost-btn', 'Open'); open.type = 'button'; open.onclick = () => (isImg ? showPicture(f) : M.openFile(f));
     const show = el('button', 'ghost-btn', 'Show in folder'); show.type = 'button'; show.onclick = () => M.revealFile(f);
-    open.hidden = !M.openFile; show.hidden = !M.revealFile; // the phone: the file is on the server
+    open.hidden = !M.openFile; show.hidden = !M.revealFile || !!(window.tmRemote && window.tmRemote.on); // the phone: the file is on the server
     acts.append(open, show); info.append(acts); card.append(info); row.append(card);
   }
   box.append(row); return box;
@@ -735,13 +737,13 @@ function showPicture(p) {
   viewerPath = String(p || '');
   v.classList.remove('actual'); miss.hidden = true; im.hidden = false;
   im.onerror = () => { im.hidden = true; im.removeAttribute('src'); miss.hidden = false; };
-  im.src = fileUrl(viewerPath);
+  im.removeAttribute('src'); drawPicture(im, viewerPath);
   $('#viewer-name').textContent = viewerPath.split(/[\\/]/).pop().replace(/^\d{10,}-[0-9a-f]{6,}-/, ''); // a pasted picture's saved name starts with a time and an id
   v.hidden = false; $('#viewer-close').focus();
 }
 function closePicture() {
   const v = $('#viewer'); if (v.hidden) return;
-  v.hidden = true; $('#viewer-img').removeAttribute('src'); viewerPath = ''; input.focus();
+  v.hidden = true; $('#viewer-img').removeAttribute('src'); delete $('#viewer-img').dataset.of; viewerPath = ''; input.focus();
 }
 $('#viewer-close').addEventListener('click', closePicture);
 $('#viewer-folder').addEventListener('click', () => { if (viewerPath) M.revealFile(viewerPath); });

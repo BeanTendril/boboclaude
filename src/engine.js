@@ -312,6 +312,9 @@ function runOnce(root, { acct, chat, prompt }, on) {
       if (SAFE_ID.test(String(chat.fork.at || ''))) args.push('--resume-session-at', chat.fork.at);
     }
     if (chat.ephemeral) args.push('--no-session-persistence'); // tests only: leaves no chat behind
+    // Dec 30, 2026: a move to another account reads the whole chat anew at the full price (two chats of 250,000 to 300,000 tokens
+    // took a fifth of a fresh 5-hour limit), and every step reads it again. So Claude Code sums a chat up at 150,000.
+    if (!acct.byok && !env.CLAUDE_CODE_AUTO_COMPACT_WINDOW) env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = '150000';
     env.CLAUDE_CODE_ENABLE_ASK_USER_QUESTION_TOOL = '1'; // the switch the Claude app sets for its own sessions
     env.MCP_TOOL_TIMEOUT = '3600000'; // a helper agent (run_agent) may work for many minutes inside one tool call
   } else {

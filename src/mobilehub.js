@@ -13,8 +13,8 @@ function createMobileHub(d) {
   const watchers = new Set();
   const tell = (ch, x) => { for (const f of watchers) { try { f(ch, x); } catch (e) { d.log('phone gateway: ' + (e && e.stack || e)); } } }; // a listener's trouble never reaches a run
   const meta = (key) => d.prefs().meta[key] || {};
-  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const ours = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
-  const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
+  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const known = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key); const ours = (s) => known(s) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
+  const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && known(s) && !away(s))) || null; // a worker's chat too: it is in no list, but a guest's window has it under its lead (Dec 30, 2026)
 
   // ---------- what a message holds: words, and the files this app attached to it ----------
   const attached = createAttached({ root: d.root, log: d.log }); const FULL = { full: true }; // only the phone reads results and call ids; the window's reading stays as it is

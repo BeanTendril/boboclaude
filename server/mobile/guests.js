@@ -15,6 +15,7 @@ const TEXT_MAX = 6000; const ITEMS = 80; const PER_SECOND = 20; const VIEW_MS = 
 const HUB = new Map([['write', ['unqueue', 'queue-send-now', 'read-now', 'take-back']], ['terminal', ['term-open', 'term-new', 'term-buffer', 'term-run', 'term-input', 'term-eof', 'term-stop', 'term-close', 'term-clear']],
   ['changes', ['changes', 'changes-file', 'changes-refresh', 'changes-commit', 'changes-push', 'changes-pr-create', 'changes-pr', 'changes-draft', 'review-add', 'review-remove', 'review-clear', 'pr-watch', 'pr-watch-dismiss', 'checkpoints', 'checkpoint-info', 'checkpoint-now', 'rewind', 'rewind-redo']]].flatMap(([r, l]) => l.map((n) => [n, r])));
 const EVENTS = { term: 'terminal', 'term-status': 'terminal', 'changes-count': 'changes', checkpoints: 'changes', review: 'changes', 'pr-watch': 'changes' };
+const PICTURES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp', '.bmp': 'bmp', '.svg': 'svg+xml' };
 const sha = (s) => crypto.createHash('sha256').update(s).digest('base64');
 
 function createGuestDoor({ client, publicHost, log }) {
@@ -126,6 +127,13 @@ function createGuestDoor({ client, publicHost, log }) {
       mine(g, a.key); const w = plain.get(a.key); if (!w || a.gen !== w.gen || !Number.isInteger(a.low)) return { again: true };
       if (a.low <= w.low && w.v.start > 0) { const l = forWindow(client.reader.older(w.v)); w.items.unshift(...l); w.low -= l.length; }
       return { items: w.items.slice(0, Math.max(0, a.low - w.low)), low: w.low, more: w.v.start > 0 };
+    },
+    // a picture the chat itself showed (Dec 30, 2026): only a path that stands in it as a shown file, so nothing else on this PC can be asked for
+    async picture(g, a) {
+      mine(g, a.key); const w = await plainOf(a.key); const type = typeof a.path === 'string' && PICTURES[path.extname(a.path).toLowerCase()];
+      if (!type || !w.items.some((i) => i.role === 'files' && i.files.includes(a.path))) throw gone('That picture is not in this chat.');
+      let b; try { if ((await fs.promises.stat(a.path)).size > FILE_MAX) throw new CallError('too-big', 'That picture is too big.'); b = await fs.promises.readFile(a.path); } catch (e) { if (e instanceof CallError) throw e; throw gone('That picture is not on the PC any more.'); }
+      return { picture: `data:image/${type};base64,${b.toString('base64')}` };
     },
     start(g, a) {
       need(g, 'write'); const text = textOf(a); const base = fresh(g); const p = { ...base, ...allowed(g, picks(a.pick), base.mode) };

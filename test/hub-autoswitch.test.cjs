@@ -499,3 +499,31 @@ test('the button never offers an account whose week is used up', () => {
     return state();`, { prefs: { autoSwitch: false }, env: { TM_FAKE_LIMIT_FOR: 'main' }, usage: { 'c-two': full } });
   assert.equal(got.suggest, false);
 });
+
+// Dec 30, 2026: a move reads the whole chat again at full price on the new account, so a long chat is shortened on the old one first
+const handoffRun = (text, opts = {}) => inChild(`
+    await hub.handlers['set-prefs'](null, 'new', { accountId: 'main-claude' });
+    await hub.handlers.send(null, 'new', ${JSON.stringify(text)});
+    const asked = () => lives().map((d) => d.live).filter(Boolean);
+    await until(() => ${opts.until || "asked().some((l) => / moved from /.test(l.user || ''))"}, 15000, 'the end of the handoff');
+    await until(() => (lives().at(-1) || {}).live === null, 15000, 'the last reply to end'); await settled();
+    return { ...state(), said: [...new Set(asked().flatMap((l) => (l.said || []).map((m) => m.text)))], users: [...new Set(asked().map((l) => l.user).filter(Boolean))], queue: ev('queue').some((q) => (q.items || q.list || []).length) };`, { env: { TM_FAKE_STEP_MS: '800' }, ...opts });
+
+test('5% left and a long chat: it writes a handoff, is shortened where it is still cached, and goes on by itself on the account with room', () => {
+  const got = handoffRun('[ARGV][CTX:200000][RATE95][STEP] build it');
+  assert.equal(got.said.length, 1); assert.match(got.said[0], /5% left/); assert.match(got.said[0], /handoff/);
+  assert.match(got.users[1], /^\/compact /); assert.match(got.users[2], /moved from Claude to Claude two/); assert.equal(got.users.length, 3);
+  assert.equal(got.runs.at(-1), 'claude:c-two'); assert.ok(got.runs.slice(0, -1).every((r) => r === 'claude:main'), got.runs.join()); assert.equal(got.chatAccount, 'c-two'); assert.deepEqual(got.errors, []);
+});
+
+test('no handoff for a short chat, at 8% left with one chat, or with nowhere to go', () => {
+  const quiet = { until: "lives().some((d) => d.live === null)" };
+  for (const [text, more] of [['[ARGV][CTX:20000][RATE95][STEP] short', {}], ['[ARGV][CTX:200000][RATE92][STEP] early', {}], ['[ARGV][CTX:200000][RATE95][STEP] alone', { usage: { 'c-two': use(win('5-hour', 99), win('Weekly', 30, 70)) } }]]) {
+    const got = handoffRun(text, { ...quiet, ...more }); assert.deepEqual(got.said, [], text); assert.equal(got.users.length, 1, text); assert.equal(got.chatAccount, 'main-claude', text);
+  }
+});
+
+test('a background agent or watcher is never ended by a handoff: the chat is shortened and goes on where it is', () => {
+  const got = handoffRun('[ARGV][CTX:200000][RATE95][STEPBG] watch it', { until: "asked().some((l) => /still on/.test(l.user || ''))", env: { TM_FAKE_STEP_MS: '800', TM_FAKE_HELPER_MS: '6000' } });
+  assert.deepEqual([...new Set(got.runs)], ['claude:main']); assert.equal(got.runs.length, 1, 'the same process all along'); assert.equal(got.chatAccount, 'main-claude');
+});

@@ -759,7 +759,7 @@ function tellReset(id, windows) {
   };
   const wait = resetNews.holdFor(); if (wait) { const t = setTimeout(say, wait); if (t.unref) t.unref(); } else say(); // shortcut: a held word is lost if the app is closed overnight
 }
-function setUsage(id, u) { if (!u || !u.windows || !u.windows.length) return; if (!prefs.usage) prefs.usage = {}; const back = resetNews.cameBack(prefs.usage[id], u); if (back.length) tellReset(id, back); prefs.usage[id] = u; savePrefs(); pushAccounts(); scheduleResetCheck(); }
+function setUsage(id, u) { if (!u || !u.windows || !u.windows.length) return; if (!prefs.usage) prefs.usage = {}; const back = resetNews.cameBack(prefs.usage[id], u); if (back.length) tellReset(id, back); prefs.usage[id] = u; savePrefs(); pushAccounts(); scheduleResetCheck(); handoffCheck(id); }
 // Usage keeps itself current, so the refresh button is never needed (Nov 24, 2026): a check every 3 minutes, when you come back to the window, right after a limit resets, after
 // each reply, and live from the limits Claude Code reports while a run goes. A check cannot run every
 // second: each one starts a whole Claude Code session (20-30 s on this PC while memory is short).
@@ -1994,6 +1994,47 @@ function moveAfterLimit(entry) {
   if (phone) phone.tell('switch', { key, moved, resumed: 'no' });
   return { moved: { ...moved, resent: false, carry: false }, resent: false };
 }
+// Handoff before a move (Dec 30, 2026). A new account has nothing of the chat cached, so it reads all of it again at full
+// price: four long chats took 20% of a fresh 5-hour limit at once. A long Claude chat is therefore told a little before the
+// end to finish its step and write down where it stands; it is then shortened (/compact) on the old account, where reading
+// it is cheap, and only the summary goes to the new one. If any of this fails, the chat moves as it always did.
+const HANDOFF_LEFT = 5; const HANDOFF_LEFT_MANY = 10; // percent left; the second when several chats use the account up together
+const HANDOFF_TOKENS = 60000; // a shorter chat costs little to read again
+const HANDOFF_NOTHING = 'NOTHING LEFT TO DO';
+const handoffNote = (from, low) => `[Tasmeer Multi: ${from} has ${low.left}% left of its ${low.label} limit, so this chat is about to move to another account. Finish the step you are on and start nothing new, no new agents either. Save your work, and commit it if your instructions let you commit here. A watcher in the background may stay. Then end your reply with a short handoff: what is done, the exact next step, what to watch out for. After the move you are told to go on by yourself, so ask nobody to. If the whole task is finished, give your normal final answer and end it with the line ${HANDOFF_NOTHING}.]`;
+const HANDOFF_COMPACT = '/compact Keep everything the next step needs: the goal, the user\'s rules and wishes in their own words, what is done, what is half done and where, the exact next step, the file paths and names in use, decisions and why, what to watch out for. Leave out file contents and command output that can be read again.';
+function handoffCheck(id) {
+  const acct = getAcct(id); if (!acct || acct.engine !== 'claude' || acct.byok || !autoSwitchOn() || claudeAccountPolicy(acct)?.only) return;
+  const here = [...runs.values()].filter((r) => r.acct && r.acct.id === id && !r.done);
+  const line = here.length > 1 ? HANDOFF_LEFT_MANY : HANDOFF_LEFT; const own = ruleFor(acct);
+  const low = autoswitch.lowWindow((prefs.usage || {})[id], Date.now(), { fiveHour: Math.max(line, own.fiveHour), weekly: Math.max(line, own.weekly) });
+  if (!low || !(low.left > 0)) return;
+  for (const r of here) {
+    // Max is asked for at the screen for each message, so such a chat cannot go on by itself: it moves as before
+    if (r.handoff || r.dot || r.effectiveEffort === 'max' || !r.handle || !r.handle.say || (ctxByKey.get(r.key) || {}).tokens < HANDOFF_TOKENS || !ctxByKey.has(r.key)) continue;
+    const pick = roomiest(acct, r.tried); if (!pick || pick.room <= HANDOFF_LEFT_MANY) continue; // nowhere to go, or soon the same there
+    const note = handoffNote(label(acct), low); if (!sayInto(r.key, r, note, false, 'agent')) continue;
+    r.handoff = { step: 'asked', note, low };
+    usageLog(`handoff: ${label(acct)} (${id}) has ${low.left}% left of its ${low.label} limit; chat ${r.key} was told to finish its step`);
+  }
+}
+// A reply of a handoff ended -> true when the chat goes on by itself (shortened first, then on the new account).
+function handoffNext(entry, ev) {
+  const { step, low } = entry.handoff; const { key, acct } = entry;
+  if (ev.error === 'Stopped.' || (step === 'asked' && (ev.error || String(entry.reply || '').trim().endsWith(HANDOFF_NOTHING)))) return false;
+  const opts = { from: entry.from, hop: entry.hop, reportBack: entry.reportBack, message: entry.message, fromDraft: entry.fromDraft, schedule: entry.schedule, unattended: entry.unattended,
+    contAgain: entry.contAgain, contN: entry.contN, contText: entry.contText, contRan: true };
+  const set = chatAccountOf(key); const other = !!(set && set !== acct.id); // you picked another account meanwhile: it goes on there
+  if (step === 'asked' && !other && !startRun(key, HANDOFF_COMPACT, { ...opts, tried: entry.tried, stay: true, handoff: { step: 'compact', low } }).error) return true;
+  const tried = [...new Set([...(entry.tried || []), acct.id])]; const pick = other || P.helpersOf(key) ? null : roomiest(acct, tried);
+  if (!pick) { // something still works in the old process, and would end with it: the chat goes on there, and moves when the account is out
+    return !startRun(key, `[Tasmeer Multi: this chat was shortened and is still on ${label(getAcct(set) || acct)}. Go on with the next step of your handoff.]`, { ...opts, tried: entry.tried, stay: true }).error;
+  }
+  const moved = { from: label(acct), to: label(pick.account), why: 'low', window: low.label, left: low.left, resetsAt: low.resetsAt || 0, resent: false, at: Date.now() };
+  usageLog(`handoff: chat ${key} moves from ${label(acct)} (${acct.id}) to ${label(pick.account)} (${pick.account.id})`);
+  moveChatTo(key, { ...(entry.p || {}) }, acct, pick.account, { draft: entry.fromDraft });
+  return !startRun(key, `[Tasmeer Multi: this chat was shortened and moved from ${moved.from} to ${moved.to}, because ${moved.from} was nearly out of usage. Go on with the next step of your handoff.]`, { ...opts, tried, moved, force: true }).error;
+}
 function startRun(key, prompt, opts = {}) {
   prompt = String(prompt || '').trim();
   if (!prompt) return { error: 'Nothing to send.' };
@@ -2117,7 +2158,7 @@ function startRun(key, prompt, opts = {}) {
   if (fresh) browserTabs.delete(key); // a new chat starts without another new chat's last tab
   const entry = { live, effectiveEffort: chat.effort, handle: null, key, acct, p, cwd: chat.cwd, from: opts.from || null, reportBack: !!opts.reportBack, hop: opts.hop || 0, message: opts.message || '', reply: '', waiters: [], done: false, tried: opts.tried || [], fromDraft: !!opts.fromDraft,
     ...(part ? (part.role === 'lead' ? { project: part } : { task: { pid: part.pid, tid: part.tid } }) : {}),
-    unattended, schedule: opts.schedule || null, contAgain: !!opts.contAgain, contN: opts.contN || 0, contText: opts.contText || '', contRan: !!opts.contRan };
+    unattended, schedule: opts.schedule || null, contAgain: !!opts.contAgain, contN: opts.contN || 0, contText: opts.contText || '', contRan: !!opts.contRan, handoff: opts.handoff || null };
   if (mx) { // the turn is logged now (so its replies know who wrote them) and completed when the run ends
     entry.mixed = { id: mx.id, engine: acct.engine, sid: chat.sessionId };
     entry.turn = { at: live.startedAt, engine: acct.engine, accountId: acct.id, account: label(acct), model: p.model || (acct.engine === 'codex' ? engine.codexDefaultModel(root(), acct) : ''), sid: chat.sessionId, user: prompt.slice(0, 6000), reply: '', steps: [], stepCount: 0, pending: true };
@@ -2181,9 +2222,9 @@ function onRunEvent(entry, ev) {
     return;
   }
   if (ev.kind === 'retired') { if (!prefs.hiddenChats) prefs.hiddenChats = {}; prefs.hiddenChats[ev.engine + ':' + ev.id] = Date.now(); savePrefs(); return; } // a refused attempt's empty thread
-  if (ev.kind === 'context') { setContext(entry.key, ev.reset ? null : { tokens: ev.tokens, window: ev.window, model: ev.model, engine: acct.engine }); return; } // the reply's own numbers (Dec 18, 2026)
+  if (ev.kind === 'context') { setContext(entry.key, ev.reset ? null : { tokens: ev.tokens, window: ev.window, model: ev.model, engine: acct.engine }); handoffCheck(acct.id); return; } // the reply's own numbers (Dec 18, 2026)
   if (ev.kind === 'model') { if (entry.turn) { entry.turn.model = ev.model; const m = mixed.get(entry.mixed.id); if (m) mixed.save(m); } return; }
-  if (ev.kind === 'usage') { mergeRunUsage(acct.id, ev.usage); return; } // the limits this run reports, folded in live
+  if (ev.kind === 'usage') { mergeRunUsage(acct.id, ev.usage); handoffCheck(acct.id); return; } // the limits this run reports, folded in live
   if (ev.kind === 'ask') { // Claude Code asks you something (a question, a permission, a plan): show it, ping you if you are elsewhere
     // A worker on Bypass goes on by itself: Claude Code asks about some commands (rm folder/*) in that mode too. Its never-allow
     // list was checked before this, and a question or a plan still comes to you (Dec 30, 2026).
@@ -2330,7 +2371,8 @@ function finishRun(entry, ev) {
   if (entry.forkLost) ev = { ...ev, error: 'Claude did not make a copy of the chat, so this side chat stopped. Delete it from its menu and open a new one.' };
   // Messages sent into this reply that Claude never read (it was stopped, it failed, its process ended): the engine had
   // Claude Code drop its copy; they go back to the front of the queue and are sent next (Dec 3, 2026).
-  const untaken = Array.isArray(ev.untaken) ? ev.untaken.filter((t) => typeof t === 'string' && t.trim()) : [];
+  const left = Array.isArray(ev.untaken) ? ev.untaken.filter((t) => typeof t === 'string' && t.trim()) : [];
+  const untaken = left.filter((t) => !entry.handoff || t !== entry.handoff.note); if (untaken.length < left.length) entry.handoff = null; // it ended before it read that it should hand off: it is done
   if (entry.turn) {
     for (const t of untaken) entry.turn.user = entry.turn.user.replace('\n\n(sent while it worked) ' + t, ''); // each goes as a turn of its own
     Object.assign(entry.turn, { reply: String(entry.reply || '').slice(0, 8000), error: ev.error === 'Stopped.' ? 'stopped by the user' : ev.error ? String(ev.error).slice(0, 500) : '', pending: false, ended: Date.now() });
@@ -2349,6 +2391,7 @@ function finishRun(entry, ev) {
   if (entry.proc && entry.handle && entry.handle.canTake && entry.handle.canTake()) entry.keepToken = true;
   else releaseRun(entry);
   lastRunEnd.set(key, Date.now());
+  if (entry.handoff && handoffNext(entry, ev)) return; // it goes on in this chat: no "done" mark, nothing reported back yet
   mem.onRunDone(entry, ev); // the quiet "Make a skill from this chat?" offer (off unless switched on; Dec 18, 2026)
   restartIfIdle();
   if (acct.engine === 'codex') refreshCodex(true); // after a GPT reply: the limits as Codex now has them
@@ -2811,6 +2854,7 @@ function askNotify(key, live) {
 // scripts never open from here, only show in their folder.
 const RISKY = /\.(exe|bat|cmd|com|msi|msix|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|wsc|sct|scr|scf|lnk|reg|hta|cpl|msc|jar|appx|appref-ms|application|url|sh|bash|py|pyw|pyz|rb|pl|ahk|xll)$/i; // opening one of these runs it: it is shown in its folder instead
 handle('open-file', (_e, p) => { if (typeof p !== 'string' || !path.isAbsolute(p) || !fs.existsSync(p)) return 'not found'; if (RISKY.test(p)) { host.reveal(p); return 'shown'; } return host.openPath(p); });
+handle('picture', () => ''); // only the Remote tab asks (src/remote.js): here the window reads the file itself
 handle('reveal-file', (_e, p) => { if (typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p)) host.reveal(p); });
 
 // ---------- voice ----------

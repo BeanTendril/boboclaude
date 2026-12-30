@@ -17,6 +17,7 @@ Everything below is on for everybody you let in. Under **Work together... > Perm
 
 - See every chat in that folder (old ones too). In Bobo Claude they see it as you do, with the steps: commands, file names and paths. The browser page shows words and only counts the steps.
 - Write in those chats. It goes as if you wrote it from your phone: on the chat's account, in its mode, and into the reply that runs. Their name stands on it.
+- See the workers' chats under the chat that leads them, and the pictures a chat shows (10 MB each at most). Other files a chat shows stay on your PC.
 - Send files with a message (10 MB each, up to 20).
 - Answer Claude's questions, plans and permission requests. Whoever answers first, you or the guest, decides.
 - Stop a reply, and start a new chat in the folder: it begins with the account, model and mode of the newest chat there (in an empty folder it asks before each action).

@@ -9,10 +9,10 @@ const { create } = require('../src/remote');
 const guestLib = require('../src/guests');
 
 // a guest's PC: its own guests.json, a window that keeps its events, and the host's gateway behind `post`
-async function rig(f) {
+async function rig(f, before) { // before: what is on the host's disk before it starts
   const p = makePc(); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-remote-')); let hold = null; let down = false; let r = null; const evs = []; const local = []; const menus = [];
   try {
-    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); await p.start();
+    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); if (before) before(p, shop); await p.start();
     const store = guestLib.create({ dataDir: dir });
     const post = async (_url, cookie, body) => { if (hold) await hold; if (down) throw new Error('down'); const r = await p.request('POST', '/m/g/api', { host: 'tasmeer.example.com', headers: { origin: 'https://tasmeer.example.com', 'content-type': 'application/json', cookie }, body }); return { status: r.status, json: r.json, cookie: String(r.headers['set-cookie'] || '') }; };
     r = create({ emit: (ch, d) => evs.push([ch, d]), store: () => store, post, back: () => local.push('back'), menu: (m) => menus.push(m), sure: async () => true, every: 150 });
@@ -105,3 +105,15 @@ test('the projects of the shared folder: the Tasks panel has them, a new one sta
   await x.call('set-prefs', 'new', { cwd: 'shop', projectId: n.id }); assert.equal(x.last('chat-prefs').projectId, n.id); assert.equal(await x.call('send', 'new', 'lead it', []), 'sent'); await until(() => (x.last('projects').find((y) => y.id === n.id) || {}).leadKey, 8000, 'its lead');
   assert.match((await x.call('project-task', 'nope', 't', 'stop')).error, /not shared/); assert.deepEqual(x.local, []);
 }));
+
+test('a worker\'s chat is under its lead, and a picture the model showed is seen; nothing else can be fetched (Dec 30, 2026)', () => { let w; let pic; return rig(async (x) => {
+  await x.r.join(x.link, 'Pat'); await x.letIn(); const rows = await until(() => (x.last('sessions') || []).length === 2 && x.last('sessions'), 5000, 'both chats'); const lead = rows.find((r) => r.key.endsWith(x.shop.key)); const sub = rows.find((r) => r.key.endsWith(w.key));
+  assert.equal(sub.parent, lead.key); assert.equal(sub.worker.title, 'Draw it');
+  x.call('open', sub.key); await until(() => (x.last('view') || {}).key === sub.key && x.last('view').items.some((i) => i.role === 'files'), 5000, 'its words and the picture');
+  assert.equal(await x.call('picture', sub.key, pic), 'data:image/png;base64,' + Buffer.from('a picture').toString('base64'));
+  assert.equal(await x.call('picture', sub.key, path.join(path.dirname(pic), 'secret.png')), ''); assert.equal(await x.call('picture', sub.key, path.join(path.dirname(pic), 'notes.txt')), ''); assert.deepEqual(x.local, []);
+}, (p, shop) => {
+  const dir = path.join(p.tmp, 'out'); fs.mkdirSync(dir); pic = path.join(dir, 'a.png'); const txt = path.join(dir, 'notes.txt'); fs.writeFileSync(pic, 'a picture'); fs.writeFileSync(txt, 'words'); fs.writeFileSync(path.join(dir, 'secret.png'), 'not shown');
+  w = p.chat(path.join('shop', 'copy'), [['draw', ['here', { type: 'tool_use', id: 'toolu_f', name: 'mcp__tasmeer_multi__send_user_file', input: { files: [pic, txt] } }]]]);
+  fs.writeFileSync(path.join(p.data, 'projects.json'), JSON.stringify({ projects: [{ id: 'p1', name: 'Shop', goal: '', folder: shop.cwd, leadKey: shop.key, where: 'folder', worker: {}, memory: [], createdAt: 1, tasks: [{ id: 't1', title: 'Draw it', brief: 'draw', state: 'done', key: w.key, createdAt: 1, after: [], log: [] }] }] }));
+}); });

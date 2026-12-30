@@ -155,6 +155,7 @@ contextBridge.exposeInMainWorld('multi', {
   onUpdate: on('update'),
   restart: (whenIdle) => ipcRenderer.invoke('restart', whenIdle),
   openFile: (p) => ipcRenderer.invoke('open-file', p),
+  picture: (key, p) => ipcRenderer.invoke('picture', key, p),
   revealFile: (p) => ipcRenderer.invoke('reveal-file', p),
   addAccount: (o) => ipcRenderer.invoke('add-account', o),
   accountMenu: (id) => ipcRenderer.invoke('account-menu', id),

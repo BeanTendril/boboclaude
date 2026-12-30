@@ -153,7 +153,12 @@ work on the old account are never stopped; that carry-on waits for them, which i
 out. A passing rate limit (an API 429) moves nothing, and an account you pick yourself always wins. New chats and
 helpers start on the new account too. It never moves a chat to an account that uses your own API key (that is
 billed per message) and stays put when no other account has room. An account a long reply ran out on earlier counts
-again once it has had its reset.
+again once it has had its reset. The new account has to read the whole chat once, at full price, so Claude Code sums a
+chat up at about 150,000 tokens (set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` yourself for another size).
+A long Claude chat at work hands itself over before that: at 5% left (10% when several chats run on the account) it
+finishes its step, writes what is done and what is next, is shortened on the old account, and goes on by itself on the
+new one from the summary. While something still works in its background, it goes on where it is. A chat on Max does not
+do this, as Max is asked for at each message.
 
 **Set it in the account picker.** Open the pill in the [message box](#the-message-box-one-bar-one-pill) (the account, model and effort): under the accounts, "Auto-switch"
 shows the picked account's rule in one line and opens to it. Two sliders set how much may be left before its
