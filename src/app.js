@@ -1242,23 +1242,24 @@ function toEnd(log, at = log.scrollTop, opened = false) {
   card.dataset.seen = '1'; log.scrollTop += card.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
 }
 const atBottom = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
-function finishLog(log, stick) {
-  const at = log.scrollTop;
+// `at`: where you were before the caller took anything out. Read later, the log is short for a moment and the browser has already moved it up,
+// so every new step threw you higher (Dec 31, 2026).
+function finishLog(log, stick, at = log.scrollTop) {
   log.querySelectorAll(':scope > .live-part, :scope > .empty-note').forEach((n) => n.remove());
   const ln = cur ? [...liveNodes(), ...agentsNodes(cur.key), ...saidNodes(cur.key, false), ...queueNodes(cur.key)] : []; for (const n of ln) log.append(n);
   if (cur && !cur.items.length && !ln.length && cur.key !== 'new') log.append(el('div', 'empty-note', cur.error ? 'Could not read this chat: ' + cur.error : 'No messages to show in this chat.'));
-  if (stick || (cur && cur.justOpened)) { toEnd(log, at, !!(cur && cur.justOpened)); if (cur) cur.justOpened = false; }
+  if (stick || (cur && cur.justOpened)) { toEnd(log, at, !!(cur && cur.justOpened)); if (cur) cur.justOpened = false; } else if (log.scrollTop !== at) log.scrollTop = at;
 }
 let shownBlocks = 0; // blocks of this chat already on screen; only blocks after these animate in
 function renderLog() { // full rebuild: opening a chat, loading earlier messages
-  const log = $('#log'); const stick = atBottom(log);
+  const log = $('#log'); const stick = atBottom(log); const at = log.scrollTop;
   log.textContent = ''; shownBlocks = 0;
   if (!cur) return;
   if (cur.more) { const b = el('button', 'load-more', 'Load earlier messages'); b.type = 'button'; b.onclick = () => { b.disabled = true; b.textContent = 'Loading...'; M.more(); }; log.append(b); }
   const blocks = groupItems(histItems()); const frag = document.createDocumentFragment();
   blocks.forEach((b, i) => { const n = blockNode(b); if (i < blocks.length - CV_LIVE && blocks.length > CV_FROM) n.classList.add('cv'); frag.append(n); }); // far-off finished turns skip layout (below)
   log.append(frag); shownBlocks = blocks.length;
-  finishLog(log, stick);
+  finishLog(log, stick, at);
   lastAnchor = stick ? null : anchorOf(log);
 }
 // Long chats stay fast (Dec 18, 2026). A chat with many turns marks every finished assistant turn except the last CV_LIVE with "cv": the
@@ -1290,7 +1291,7 @@ function settleAnchor(log, a) {
 let userScrolledAt = 0; // the last wheel, touch, click or key in the chat: settling never fights a person who has taken over
 for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('#log')) userScrolledAt = performance.now(); }, { passive: true, capture: true });
 function renderTail() { // new messages arrived: redraw only the last block and anything after it
-  const log = $('#log'); if (!cur) return; const stick = atBottom(log);
+  const log = $('#log'); if (!cur) return; const stick = atBottom(log); const at = log.scrollTop;
   const blocks = groupItems(histItems());
   const nodes = [...log.querySelectorAll(':scope > .blk')];
   const keep = Math.max(0, Math.min(nodes.length, blocks.length) - 1);
@@ -1304,7 +1305,7 @@ function renderTail() { // new messages arrived: redraw only the last block and 
     log.append(n);
   });
   shownBlocks = blocks.length;
-  finishLog(log, stick);
+  finishLog(log, stick, at);
 }
 let liveAt = 0; // when the running reply's box was last built whole
 function renderLive() { const log = $('#log'); if (!cur) return; liveAt = performance.now(); finishLog(log, atBottom(log)); }
@@ -2714,19 +2715,19 @@ function sideLiveNodes() {
   return out;
 }
 function renderSideHist() {
-  const log = $('#sc-log'); const hist = log.querySelector('.sc-hist'); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+  const log = $('#sc-log'); const hist = log.querySelector('.sc-hist'); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160; const at = log.scrollTop;
   hist.textContent = '';
   if (sideCur) { const frag = document.createDocumentFragment(); for (const b of groupItems(sideCur.items)) frag.append(blockNode(b, true)); hist.append(frag); }
-  renderSideLive(stick);
+  renderSideLive(stick, at);
 }
-function renderSideLive(stick) {
+function renderSideLive(stick, at = $('#sc-log').scrollTop) {
   const log = $('#sc-log'); const live = log.querySelector('.sc-live');
   if (stick === undefined) stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
-  const at = log.scrollTop; const opened = !!(sideCur && sideCur.justOpened);
+  const opened = !!(sideCur && sideCur.justOpened);
   live.textContent = '';
   if (sideCur) live.append(...sideLiveNodes());
   if (opened) { sideCur.justOpened = false; stick = true; }
-  if (stick) toEnd(log, at, opened);
+  if (stick) toEnd(log, at, opened); else if (log.scrollTop !== at) log.scrollTop = at;
   renderSideHead(); renderSideSend();
 }
 function showSidePanel({ again = false } = {}) {
