@@ -139,7 +139,7 @@ private fun Form(repo: Repo, pc: Pc?) {
 private fun Heading(text: Int) = Text(stringResource(text), Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() }, color = tm.fg, style = Type.title.copy(fontSize = 24.sp, lineHeight = 30.sp))
 
 @Composable
-private fun Field(label: Int, value: String, onChange: (String) -> Unit, hint: Int?, tag: String, keys: KeyboardOptions, go: () -> Unit = {}) = Column(Modifier.padding(top = 18.dp)) {
+internal fun Field(label: Int, value: String, onChange: (String) -> Unit, hint: Int?, tag: String, keys: KeyboardOptions, go: () -> Unit = {}) = Column(Modifier.padding(top = 18.dp)) {
     val name = stringResource(label)
     Text(name, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, color = tm.fg2, style = Type.control.copy(fontWeight = FontWeight.W500))
     val shape = RoundedCornerShape(12.dp)

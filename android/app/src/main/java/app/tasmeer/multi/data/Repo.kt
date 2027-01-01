@@ -211,6 +211,12 @@ class Repo(private val context: Context) {
 
     fun retry() { scope.launch { _unpaired.value = null; connJob?.cancel(); connJob = null; connect() } }
 
+    private fun tellToken() = Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
+
+    /** The password opens the built-in Firebase project; the PC then learns where to send. */
+    suspend fun unlockPush(password: String): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Notify.unlock(context, password) }.also { if (it) tellToken() }
+
     /** Off this phone: the key, the unsent messages and everything shown. The PC is told when it can be reached. */
     fun forget() {
         scope.launch {
@@ -245,7 +251,7 @@ class Repo(private val context: Context) {
             // where the PC can reach this phone when the app is not running; an older PC does not know the call
             scope.launch {
                 runCatching { Wire.decodeFromJsonElement<PushReply>(ask("push-app")).app?.let { Notify.use(context, it) } }
-                Notify.token(context) { t -> scope.launch { runCatching { ask("push-token") { put("token", t) } } } }
+                tellToken()
             }
             // an older PC does not know projects; from here on it tells every change by itself
             scope.launch { _projects.value = runCatching { Wire.decodeFromJsonElement<ProjectsEvent>(ask("projects")).projects }.getOrNull() }

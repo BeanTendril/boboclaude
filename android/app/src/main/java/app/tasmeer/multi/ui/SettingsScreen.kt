@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +28,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasmeer.multi.BuildConfig
+import app.tasmeer.multi.Notify
 import app.tasmeer.multi.R
 import app.tasmeer.multi.core.Device
 import app.tasmeer.multi.core.LinkState
@@ -76,6 +80,7 @@ fun SettingsScreen(repo: Repo, onBack: () -> Unit) = Column(Modifier.fillMaxSize
         QuietButton(stringResource(R.string.forget), Modifier.padding(top = 28.dp).fillMaxWidth().testTag("forget"), danger = true) { forget = true }
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 20.dp, bottom = 8.dp), color = tm.fg3, style = Type.meta)
         UpdateCheck()
+        PushUnlock(repo)
     }
     if (forget) Confirm(
         stringResource(R.string.forget_ask),
@@ -88,4 +93,18 @@ fun SettingsScreen(repo: Repo, onBack: () -> Unit) = Column(Modifier.fillMaxSize
             scope.launch { if (repo.removeDevice(d.id)) devices = repo.devices() else repo.say(app.tasmeer.multi.data.Notice.Failed) }
         }, { remove = null })
     }
+}
+
+/** Only while this phone has no Firebase project, from the PC or from here. */
+@Composable
+private fun PushUnlock(repo: Repo) {
+    val ready by Notify.ready.collectAsStateWithLifecycle()
+    if (ready) return
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val go: () -> Unit = { scope.launch { wrong = !repo.unlockPush(password) } }
+    Field(R.string.push_password, password, { password = it; wrong = false }, null, "push-password", KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go), go)
+    if (wrong) Text(stringResource(R.string.push_wrong), Modifier.padding(top = 6.dp), color = tm.warn, style = Type.meta)
+    QuietButton(stringResource(R.string.push_unlock), Modifier.padding(vertical = 8.dp).fillMaxWidth(), enabled = password.isNotEmpty(), onClick = go)
 }
