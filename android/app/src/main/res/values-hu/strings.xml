@@ -258,4 +258,7 @@
     <string name="mytodo_old">Frissítsd a Tasmeer Multit a gépeden, hogy itt is használhasd a teendőket.</string>
     <string name="mytodo_offline">Akkor látszik, ha a géped elérhető.</string>
     <string name="mytodo_failed">A listát nem sikerült beolvasni.</string>
+    <string name="push_password">Értesítések jelszava</string>
+    <string name="push_unlock">Értesítések bekapcsolása</string>
+    <string name="push_wrong">Hibás jelszó.</string>
 </resources>

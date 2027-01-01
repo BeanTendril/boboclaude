@@ -259,4 +259,7 @@
     <string name="mytodo_old">Update Tasmeer Multi on your PC to use the to-do list here.</string>
     <string name="mytodo_offline">Shown when your PC can be reached.</string>
     <string name="mytodo_failed">The list could not be read.</string>
+    <string name="push_password">Notification password</string>
+    <string name="push_unlock">Turn on notifications</string>
+    <string name="push_wrong">Wrong password.</string>
 </resources>
