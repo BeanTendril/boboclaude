@@ -1,4 +1,4 @@
-// Medium by default since Dec 31, 2026 (Max burned through the limits; it is asked for each message),
+// Medium by default since Dec 30, 2026 (Max burned through the limits; it is asked for each message),
 // and each Claude login's models from Claude Code itself, through a real hub (Dec 22, 2026).
 // Each case runs the hub in a child Node with a made-up home, the fake Claude, and
 // stand-in `claude` / `codex` first on PATH: nothing here reaches a real CLI, a real account or the network.
