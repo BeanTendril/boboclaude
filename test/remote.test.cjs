@@ -9,10 +9,10 @@ const { create } = require('../src/remote');
 const guestLib = require('../src/guests');
 
 // a guest's PC: its own guests.json, a window that keeps its events, and the host's gateway behind `post`
-async function rig(f, before) { // before: what is on the host's disk before it starts
+async function rig(f, before, env) { // before: what is on the host's disk before it starts
   const p = makePc(); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-remote-')); let hold = null; let down = false; let r = null; const evs = []; const local = []; const menus = [];
   try {
-    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); if (before) before(p, shop); await p.start();
+    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); if (before) before(p, shop); await p.start(env);
     const store = guestLib.create({ dataDir: dir });
     const post = async (_url, cookie, body) => { if (hold) await hold; if (down) throw new Error('down'); const r = await p.request('POST', '/m/g/api', { host: 'tasmeer.example.com', headers: { origin: 'https://tasmeer.example.com', 'content-type': 'application/json', cookie }, body }); return { status: r.status, json: r.json, cookie: String(r.headers['set-cookie'] || '') }; };
     r = create({ emit: (ch, d) => evs.push([ch, d]), store: () => store, post, back: () => local.push('back'), menu: (m) => menus.push(m), sure: async () => true, every: 150 });
@@ -117,3 +117,10 @@ test('a worker\'s chat is under its lead, and a picture the model showed is seen
   w = p.chat(path.join('shop', 'copy'), [['draw', ['here', { type: 'tool_use', id: 'toolu_f', name: 'mcp__tasmeer_multi__send_user_file', input: { files: [pic, txt] } }]]]);
   fs.writeFileSync(path.join(p.data, 'projects.json'), JSON.stringify({ projects: [{ id: 'p1', name: 'Shop', goal: '', folder: shop.cwd, leadKey: shop.key, where: 'folder', worker: {}, memory: [], createdAt: 1, tasks: [{ id: 't1', title: 'Draw it', brief: 'draw', state: 'done', key: w.key, createdAt: 1, after: [], log: [] }] }] }));
 }); });
+
+test('a to-do\'s prompt is written by Claude on the host (Jan 1, 2027)', () => rig(async (x) => {
+  await x.r.join(x.link, 'Pat'); await x.letIn(); await until(() => (x.last('sessions') || []).length === 1, 5000, 'the list'); const { key } = x.last('sessions')[0];
+  assert.deepEqual(await x.call('todo-prompt', key, 'the button'), { prompt: 'do it well' });
+  assert.ok((await x.call('todo-prompt', key, ' ')).error); assert.ok((await x.call('todo-prompt', 'claude:x', 'the button')).error); assert.deepEqual(x.local, []);
+  x.down(true); assert.match((await x.call('todo-prompt', key, 'the button')).error, /cannot be reached/);
+}, null, { TM_FAKE_ANSWER: 'do it well' }));
