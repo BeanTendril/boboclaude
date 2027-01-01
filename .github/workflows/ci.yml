@@ -66,7 +66,7 @@ jobs:
           test/mobile-gateway-helper.test.cjs
           test/mobile-gateway-organise.test.cjs test/mobile-gateway-settings.test.cjs test/mobile-fcm.test.cjs test/reset-at.test.cjs test/todo.test.cjs test/phonesetup.test.cjs test/guests.test.cjs test/remote.test.cjs test/selfupdate.test.cjs test/adb.test.cjs test/resetnews.test.cjs
           test/mobile-gateway-memory.test.cjs
-          test/mobile-gateway-todo.test.cjs
+          test/mobile-gateway-todo.test.cjs test/mobile-gateway-mytodo.test.cjs
           test/mobile-gateway-commands.test.cjs
           test/mobile-gateway-notify.test.cjs
           test/server-rpc.test.cjs
@@ -77,7 +77,7 @@ jobs:
           test/sidechat.test.cjs
           test/hub-side.test.cjs
           test/engine-readnow.test.cjs
-          test/hub-readnow.test.cjs
+          test/hub-readnow.test.cjs test/hub-todo.test.cjs
           test/byok.test.cjs
           test/engine-byok.test.cjs
           test/hub-byok.test.cjs

@@ -29,7 +29,7 @@ No keys or accounts come with it: everything stays yours, on your computer. Phon
 
 **Windows, older than 1.4.2:** close the app, download the new `.exe` from [the latest release](https://github.com/BeanTendril/boboclaude/releases/latest) and use that one from now on. Your chats, accounts and settings stay where they are.
 
-**Phone:** the phone app does not update itself. When a release has a newer `.apk`, install it over the old one; the pairing stays. (An `.apk` you built yourself is signed with your key: build the new version yourself too.)
+**Phone:** the phone app looks for a newer version when you open it and shows **Update** above the chats. The first time, Android asks you to let it install apps. **Phone app 1.5.2 or older:** it cannot do this yet, so install the newest `.apk` over it once; the pairing stays. (An `.apk` you built yourself is signed with your key, so it does not take these updates: build the new version yourself too.)
 
 ## What's new
 
@@ -1054,6 +1054,8 @@ nothing about you. Telegram and phone messages go out only if you set them up.
 
 - **Permissions:** new chats start in **Full access** (Claude Code's `bypassPermissions`) because that
   is how its author works. Switch to Edit files or Ask only in the pill's popover (Mode) if you want prompts.
+  In Full access a chat's own helpers are never stopped for a permission; the never-allow list still holds. In the other modes a helper
+  that asks after the reply has ended is told no, and the chat reports what was left out.
 - **Chats messaging chats:** one chat can set another to work, with that chat's permissions. Chats in
   Ask only cannot; a loop of chats messaging each other stops after 6 in a row.
 - **Helpers:** a helper works in the chat's folder with the chat's permissions, so in a Full access chat

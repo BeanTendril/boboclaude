@@ -72,6 +72,23 @@ test('a worker on Bypass is not stopped by a permission; one on Edit files still
   const edit = run('edit'); assert.deepEqual([edit.state, edit.asked], ['waiting', true]);
 });
 
+// Jan 1, 2027: a chat's own helper stood still for 55 minutes over the same kind of question
+test('on Bypass a chat\'s own helper is not stopped by a permission; the chat itself, a question and Edit files still ask', () => {
+  const run = (mode, ask) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); hub.handlers.open(null, LEAD); await wait(100); hub.handlers.send(null, LEAD, ${JSON.stringify(ask)});
+    const mine = () => ev('live').filter((x) => x.key === LEAD && x.live); await until(() => mine().some((x) => x.live.ask) || (mine().length && !ev('live').filter((x) => x.key === LEAD).pop().live), 'its answer or its question');
+    return { asked: mine().some((x) => x.live.ask) };`).asked;
+  const perm = (agent) => '[PERM=' + JSON.stringify({ tool_name: 'Bash', input: { command: 'rm -f x/*' }, ...agent }) + ']'; const helper = { agent_id: 'a1' };
+  assert.equal(run('full', perm(helper)), false); assert.equal(run('full', perm({})), true); assert.equal(run('edit', perm(helper)), true);
+  assert.equal(run('full', '[PERM=' + JSON.stringify({ tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }, ...helper }) + ']'), true);
+});
+
+// Jan 1, 2027: the question of a helper still at work after the reply was dropped, so nobody saw it and the helper waited forever
+test('a helper that asks after the reply has ended gets an answer: yes on Bypass, no on Edit files', () => {
+  const run = (mode) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); hub.handlers.open(null, LEAD); await wait(100); hub.handlers.send(null, LEAD, '[BGPERM]');
+    return { said: await until(() => (/HELPER (allow|deny)/.exec(JSON.stringify(rec)) || [])[1], 'the answer the helper got', 8000) };`).said;
+  assert.equal(run('full'), 'allow'); assert.equal(run('edit'), 'deny');
+});
+
 test('a new project from the message box: its first chat becomes the lead', () => {
   const r = inChild(`const made = await hub.handlers['project-create'](null, { name: 'Fresh', folder: REPO }); hub.handlers['set-prefs'](null, 'new', { cwd: REPO, projectId: made.id }); hub.handlers.open(null, 'new'); await wait(100); hub.handlers.send(null, 'new', 'Hello lead');
     await until(() => project().leadKey, 'the lead'); await until(() => listed(project().leadKey).project, 'the mark in the list'); const a = argvs()[0]; for (const n of ['a.txt', 'run.sh', 'x.py', 'y.msc']) { fs.writeFileSync(path.join(REPO, n), ''); await hub.handlers['open-file'](null, path.join(REPO, n)); } return { opened: ev('(open)'), shown: ev('(show)'), key: project().leadKey, part: a.argv.join(' ').includes('project_start_task'), name: listed(project().leadKey).project.name, draft: JSON.parse(JSON.stringify(ev('prefs').filter((p) => p && p.key === 'new').pop() || {})).projectId || '' };`);

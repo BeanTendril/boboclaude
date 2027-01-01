@@ -2,17 +2,31 @@
 (() => {
   const btn = document.getElementById('todo-btn'); const panel = document.getElementById('todo');
   if (!btn || !window.multi || !window.multi.todoGet) return;
-  const M = window.multi; let key = null; let list = { mode: 'one', items: [] }; let open = false; let timer = null; const shown = new Set(); const busy = new Set(); let note = ''; let known = new Set(); // known: the ids this window has read or saved; the hub keeps one it does not know (a guest's)
+  const M = window.multi; let key = null; let list = { mode: 'one', items: [] }; let open = false; let timer = null; const shown = new Set(); const busy = new Set(); let note = ''; let known = new Map(); // known: the ids this window has read or saved; the hub keeps one it does not know (a guest's)
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (text, label, click, cls = 'td-btn') => { const b = el('button', cls, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.onclick = click; return b; };
-  const flush = () => { if (!timer) return Promise.resolve(); clearTimeout(timer); timer = null; const ids = [...known]; known = new Set([...known, ...list.items.map((x) => x.id)]); return M.todoSave(key, list, ids); };
+  const words = (x) => JSON.stringify([x.text, x.prompt, x.on]); const asRead = (l) => new Map(l.items.map((x) => [x.id, words(x)]));
+  let saving = Promise.resolve(); // one save after the other, and an id counts as known only once it is stored: the hub drops a known one it no longer has (Jan 1, 2027)
+  const flush = () => {
+    if (!timer) return saving; clearTimeout(timer); timer = null; const k = key; const l = list; const ids = known;
+    saving = saving.catch(() => {}).then(async () => {
+      // a line changed elsewhere and not here (the phone had its prompt written) is taken over first: this save holds the whole list (Jan 1, 2027)
+      const there = await M.todoGet(k).catch(() => ({ items: [] })); let took = false;
+      for (const y of there.items) { const x = l.items.find((z) => z.id === y.id); if (x && ids.get(x.id) === words(x) && words(y) !== words(x)) { Object.assign(x, { text: y.text, prompt: y.prompt, on: y.on }); took = true; } }
+      if (took && k === key && open) draw();
+      const now = asRead(l); if (await M.todoSave(k, l, [...ids.keys()])) for (const [id, w] of now) ids.set(id, w);
+    });
+    return saving;
+  };
   const save = () => { clearTimeout(timer); timer = setTimeout(flush, 400); };
 
-  async function load() { const k = key; const l = await M.todoGet(k); if (k === key) { list = l; known = new Set(l.items.map((x) => x.id)); shown.clear(); note = ''; draw(); } }
-  async function write(x) {
+  async function load() { const k = key; const l = await M.todoGet(k); if (k === key) { list = l; known = asRead(l); shown.clear(); note = ''; draw(); } }
+  async function write({ id }) {
+    const find = () => list.items.find((y) => y.id === id); let x = find(); if (!x) return; // the list may have been read again meanwhile
     if (busy.has(x.id) || !x.text.trim()) return;
     const k = key; busy.add(x.id); draw(); const r = await M.todoPrompt(k, x.text); busy.delete(x.id);
     if (k !== key) return;
+    x = find(); if (!x) return draw();
     if (r.prompt) { x.prompt = r.prompt; shown.add(x.id); note = ''; save(); } else note = r.error || 'The prompt could not be written.';
     draw();
   }
@@ -25,7 +39,7 @@
 
   function row(x, n) {
     const [state, word] = chip(x);
-    const li = el('li', `td-item ${state}` + (x.on ? '' : ' off') + (seen.has(x.id) ? '' : ' new')); seen.add(x.id);
+    const li = el('li', `td-item ${state}` + (x.on ? '' : ' off') + (seen.has(x.id) ? '' : ' new')); seen.add(x.id); li.dataset.id = x.id;
     li.ondragover = (e) => { if (dragged && dragged !== x) { e.preventDefault(); li.classList.add('over'); } };
     li.ondragleave = () => li.classList.remove('over');
     li.ondrop = (e) => { e.preventDefault(); if (dragged) move(dragged, x); };
@@ -50,6 +64,7 @@
   function draw() {
     if (!open) return;
     const at = panel.querySelector('.td-list')?.scrollTop || 0; const typed = panel.querySelector('.td-add')?.value || '';
+    const a = panel.contains(document.activeElement) ? document.activeElement : null; const spot = a && { id: a.closest('.td-item')?.dataset.id, cls: a.className, from: a.selectionStart, to: a.selectionEnd };
     panel.textContent = '';
     const chosen = list.items.filter((x) => x.on); const ready = chosen.filter((x) => x.prompt).length; const without = chosen.filter((x) => !x.prompt);
     const head = el('header', 'td-head');
@@ -81,6 +96,9 @@
 
     panel.append(head, body, adder, el('p', 'td-note', note), foot);
     body.scrollTop = at; for (const t of panel.querySelectorAll('.td-text')) grow(t);
+    // a redraw while you type (Jan 1, 2027: finished ones leave by themselves) keeps the cursor where it was
+    const back = spot && [...panel.querySelectorAll('textarea, button, input')].find((e) => e.className === spot.cls && e.closest('.td-item')?.dataset.id === spot.id);
+    if (back) { back.focus({ preventScroll: true }); if (spot.from != null) back.setSelectionRange(spot.from, spot.to); }
   }
   function close() { flush(); open = false; panel.hidden = true; document.getElementById('shell').classList.remove('td-on'); btn.setAttribute('aria-expanded', 'false'); }
   btn.addEventListener('click', () => {
@@ -93,7 +111,7 @@
   for (const id of ['changes-btn', 'term-btn']) document.getElementById(id)?.addEventListener('click', () => { if (open) close(); });
   window.TMTodo = { close: () => { if (open) close(); } };
   // shortcut: a list is kept by the chat's key; a Claude chat that becomes a shared one starts an empty list, move it in the hub if that bites
-  // a guest changed the list: read it again, but not while something typed here is on its way
-  if (M.onTodo) M.onTodo(async ({ key: k }) => { if (k !== key || !open) return; await flush(); const l = await M.todoGet(k); if (k === key && !timer && !panel.contains(document.activeElement)) { list = l; known = new Set(l.items.map((x) => x.id)); draw(); } });
+  // changed elsewhere (a guest, the phone, a run that finished some): what was typed here is stored first, then the list is read again
+  if (M.onTodo) M.onTodo(async ({ key: k }) => { let l; do { if (k !== key || !open) return; await flush(); l = await M.todoGet(k); } while (timer && k === key); if (k === key && JSON.stringify(l) !== JSON.stringify(list)) { list = l; known = asRead(l); draw(); } });
   M.onView((v) => { const k = v && v.key && v.key !== 'new' ? v.key : null; btn.hidden = !k; if (k === key) return; flush(); key = k; list = { mode: 'one', items: [] }; if (!k) { if (open) close(); } else if (open) load(); });
 })();

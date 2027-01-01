@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { hide } = require('./todo');
 
 const ENGINES = ['claude', 'codex']; // Gemini (Antigravity) cannot be driven like this yet
 const CATCH_TAG = 'tasmeer-multi-catch-up';
@@ -79,10 +80,10 @@ function catchUp(m, engine, date = (ms) => new Date(ms).toISOString()) {
     `</${CATCH_TAG}>`,
   ].join('\n');
 }
-// A user message as the user wrote it, without the catch-up the app put in front of it.
+// A user message as the user wrote it, without the catch-up the app put in front of it, or the line a to-do run adds at its end (Jan 1, 2027).
 function stripCatchUp(text) {
   const t = String(text || ''); const m = CATCH_RE.exec(t);
-  return m ? { text: t.slice(m[0].length), caughtUp: true } : { text: t, caughtUp: false };
+  return m ? { text: hide(t.slice(m[0].length)), caughtUp: true } : { text: hide(t), caughtUp: false };
 }
 
 module.exports = { ENGINES, CATCH_TAG, init, fileOf, save, create, get, all, remove, setSession, addTurn, catchUp, stripCatchUp };

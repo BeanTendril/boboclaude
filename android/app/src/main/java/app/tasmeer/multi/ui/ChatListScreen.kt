@@ -91,6 +91,7 @@ fun ChatListScreen(repo: Repo, onOpen: (String) -> Unit, onNew: () -> Unit, onSe
         IconAction(Icons.settings, R.string.settings, Modifier.testTag("settings"), onClick = onSettings)
     }
     LinkStrip(link, repo::retry)
+    UpdateStrip()
     Row(Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal)).padding(start = 12.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SearchBox(query, { query = it }, Modifier.weight(1f))
         IconAction(Icons.compose, R.string.new_chat, Modifier.testTag("new-chat"), tint = tm.fg, onClick = onNew)

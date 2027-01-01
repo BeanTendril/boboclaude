@@ -486,7 +486,7 @@ function runOnce(root, { acct, chat, prompt }, on) {
       if (f) { asked.delete(r.request_id); f(r); }
     } else if (m.type === 'control_request') { // Claude Code asks this app something
       const r = m.request || {};
-      if (r.subtype === 'can_use_tool') emit({ kind: 'ask', id: m.request_id, tool: r.tool_name, input: r.input || {}, detail: toolDetail(r.input || {}) });
+      if (r.subtype === 'can_use_tool') emit({ kind: 'ask', id: m.request_id, tool: r.tool_name, input: r.input || {}, detail: toolDetail(r.input || {}), agent: r.agent_id });
       else write({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Tasmeer Multi does not handle "${r.subtype}" requests.` } });
     } else if (m.type === 'control_cancel_request') {
       emit({ kind: 'ask-cancel', id: m.request_id });

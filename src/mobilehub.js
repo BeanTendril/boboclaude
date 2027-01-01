@@ -74,7 +74,7 @@ function createMobileHub(d) {
   const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
     rows: () => d.rows().filter((r) => find(r.key)).map((r) => ({ ...r, title: d.titleFor(r.key) })), // the window's list as it was last drawn
-    get guests() { return d.guests(); }, guestTodo: (key, change) => d.guestTodo(key, change), // Dec 28, 2026: server/mobile/guests.js
+    get guests() { return d.guests(); }, guestTodo: (key, change) => d.guestTodo(key, change), runTodo: (key, go) => d.runTodo(key, true, go), // Dec 28, 2026: server/mobile/guests.js
     // for a guest's window (Dec 28, 2026): the hub's own calls about one chat (which ones: server/mobile/guests.js), what a window hears when it opens one, a fork and a deletion without this PC's window
     hub: (name, key, ...args) => (find(key) ? d.handlers[name](null, key, ...args) : null), opened: (key) => { if (find(key)) d.opened(key); }, saveFile: (name, bytes) => d.handlers['save-attachment'](null, name, bytes),
     fork: (key) => d.forkChat(key, { quiet: true }), remove: (key) => d.dropChat(find(key)), withReview: (send) => d.review().wrapSend(send),

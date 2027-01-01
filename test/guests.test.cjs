@@ -64,13 +64,14 @@ test('the to-do list is one list for both, and a guest can run the ticked ones',
   const c = p.chat('shop', [['hello', 'hi']]); await p.start(); const g = await join(p, c.cwd); await p.host.do('guests', 'confirm', g.id);
   assert.match((await api(p, 'todo', { key: c.key, op: 'run' }, g.cookie)).json.error, /Tick/);
   await p.host.call('todo-save', c.key, { mode: 'one', items: [{ id: 'a', text: 'mine', prompt: '', on: true }] }, []);
-  await api(p, 'todo', { key: c.key, op: 'add', text: 'yours' }, g.cookie);
+  await api(p, 'todo', { key: c.key, op: 'add', text: 'yours [DONE:1]' }, g.cookie);
   await p.host.call('todo-save', c.key, { mode: 'one', items: [{ id: 'a', text: 'mine, longer', prompt: '', on: true }] }, ['a']); // a window that has not seen the new one yet
-  const l = await p.host.call('todo-get', c.key); assert.deepEqual(l.items.map((x) => [x.text, x.by || '']), [['mine, longer', ''], ['yours', 'Pat']]);
+  const l = await p.host.call('todo-get', c.key); assert.deepEqual(l.items.map((x) => [x.text, x.by || '']), [['mine, longer', ''], ['yours [DONE:1]', 'Pat']]);
   await api(p, 'todo', { key: c.key, op: 'on', id: 'a', on: false }, g.cookie);
   assert.equal((await api(p, 'todo', { key: c.key, op: 'run' }, g.cookie)).json.status, 'sent');
-  await until(() => p.userTexts(c).length === 2, 15000, 'the list'); const text = p.userTexts(c)[1]; assert.ok(text.startsWith(PRE + 'To-do list (1)')); assert.match(text, /## 1\. yours\nyours$/);
-  await api(p, 'todo', { key: c.key, op: 'remove', id: l.items[1].id }, g.cookie);
+  await until(() => p.userTexts(c).length === 2, 15000, 'the list'); const text = p.userTexts(c)[1]; assert.ok(text.startsWith(PRE + 'To-do list (1)')); assert.match(text, /## 1\. yours \[DONE:1\]\nyours \[DONE:1\]\n\n<!-- todo-done /);
+  let left = []; for (let i = 0; i < 200 && left.length !== 1; i++) { left = (await p.host.call('todo-get', c.key)).items; await new Promise((r) => setTimeout(r, 50)); } // the finished one leaves by itself (Jan 1, 2027)
+  const seen = JSON.stringify((await api(p, 'state', { key: c.key }, g.cookie)).json); assert.ok(seen.includes('All done.')); assert.ok(!seen.includes('todo-done'), 'the guest sees neither the ask nor the numbers');
   assert.deepEqual((await p.host.call('todo-get', c.key)).items.map((x) => x.on), [false]);
 }));
 

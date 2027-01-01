@@ -1596,7 +1596,7 @@ async function deleteSide(key, why) {
   const told = !!m.side.deleting;
   mixed.remove(m.id);
   delete prefs.chat[key]; delete prefs.meta[key];
-  if (prefs.queue) delete prefs.queue[key]; if (prefs.unread) delete prefs.unread[key];
+  if (prefs.queue) delete prefs.queue[key]; if (prefs.unread) delete prefs.unread[key]; if (prefs.todoRuns) delete prefs.todoRuns[key];
   savePrefs();
   if (sideView && sideView.key === key) sideView = null;
   refreshSessions(); pushSides(); if (!told) send('side-gone', { key, why }); // told already when it went out of sight
@@ -1732,10 +1732,26 @@ function promptOf(text, files) { // your words, plus the paths of anything you a
 // The to-do list of a chat (Dec 28, 2026; src/todo.js, src/ui/todo.js).
 const todoChat = (key) => (typeof key === 'string' ? sessions.find((x) => x.key === key) : null);
 handle('todo-get', (_e, key) => todoLib.clean((prefs.todos || {})[key]));
-handle('todo-save', (_e, key, list, seen) => { if (!todoChat(key)) return false; const l = todoLib.merge((prefs.todos || {})[key], list, seen); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); return true; });
+handle('todo-save', (_e, key, list, seen) => { if (!todoChat(key)) return false; const l = todoLib.merge((prefs.todos || {})[key], list, seen); const was = JSON.stringify(todoLib.clean((prefs.todos || {})[key])); prefs.todos = prefs.todos || {}; if (l.items.length) prefs.todos[key] = l; else delete prefs.todos[key]; savePrefs(); if (JSON.stringify(l) !== was) send('todo', { key }); return true; }); // the phone and another window show it too (Jan 1, 2027)
 function guestTodo(key, change) { // a guest's side of it (docs/guests.md)
   const was = (prefs.todos || {})[key]; if (!change) return todoLib.clean(was);
   if (!todoChat(key)) return null; const l = todoLib.change(was, change, newId()); prefs.todos = prefs.todos || {}; prefs.todos[key] = l; savePrefs(); send('todo', { key }); return l;
+}
+// A run of the list (Jan 1, 2027): which items went, by number, is kept on disk before the message goes. go(message) sends it and says { error } when it did not.
+// The line that asks for the finished numbers is added only to what the engine reads (withTodoAsk), so no window, queue or phone ever holds it.
+function runTodo(key, written, go) {
+  const run = todoLib.startRun((prefs.todos || {})[key], newId(), written); if (!run) return null;
+  prefs.todoRuns = prefs.todoRuns || {}; const was = prefs.todoRuns[key]; prefs.todoRuns[key] = run; savePrefsNow();
+  const r = go(run.message); if (r.error) { if (was) prefs.todoRuns[key] = was; else delete prefs.todoRuns[key]; savePrefs(); }
+  return r;
+}
+const withTodoAsk = (key, prompt) => { const run = (prefs.todoRuns || {})[key]; return run && prompt.endsWith(run.message) ? prompt + '\n\n' + todoLib.ask(run.id) : prompt; };
+// A reply that ended well named finished numbers: those items leave the list. The run is kept while any of its items is left, a later reply may finish them.
+function todoDone(key, numbers) {
+  const run = (prefs.todoRuns || {})[key]; const list = run && todoLib.finished(run, numbers, (prefs.todos || {})[key]); if (!list) return;
+  if (list.items.length) prefs.todos[key] = list; else delete prefs.todos[key];
+  if (!list.items.some((x) => run.items.some(([id]) => id === x.id))) delete prefs.todoRuns[key];
+  savePrefsNow(); send('todo', { key });
 }
 handle('todo-prompt', async (_e, key, text) => {
   const s = todoChat(key); if (!s || typeof text !== 'string' || !text.trim()) return { error: 'There is nothing to write it from.' };
@@ -1748,9 +1764,9 @@ handle('todo-prompt', async (_e, key, text) => {
 });
 handle('todo-run', (_e, key) => {
   if (!todoChat(key)) return { error: 'That chat is not in the list any more.' };
-  const message = todoLib.runMessage((prefs.todos || {})[key]); if (!message) return { error: 'Choose at least one that has a prompt.' };
   if (runs.has(key)) return { error: 'A reply is running here. Run the list when it is done.' };
-  const st = startRun(key, message, { unattended: true }); // the never-allow list holds, as for a scheduled run
+  const st = runTodo(key, false, (message) => startRun(key, message, { unattended: true })); // the never-allow list holds, as for a scheduled run
+  if (!st) return { error: 'Choose at least one that has a prompt.' };
   return st.error ? { error: st.error === 'busy' ? 'This chat is busy somewhere else.' : st.error } : {};
 });
 handle('send', (_e, key, text, files) => {
@@ -1834,7 +1850,7 @@ function runMatchesChat(key, entry) {
 function sayInto(key, entry, prompt, now, source = 'send-now') {
   if (!(entry.handle && entry.handle.say && !entry.done)) return null;
   if (!allowMessage(key, entry.acct, entry.p, entry.proc?.settings?.effort || entry.effectiveEffort, source, prompt)) return false;
-  const id = entry.handle.say(prompt, { now });
+  const id = entry.handle.say(withTodoAsk(key, prompt), { now });
   if (!id) return null;
   if (entry.turn) entry.turn.user = (entry.turn.user + '\n\n(sent while it worked) ' + prompt).slice(0, 8000);
   entry.live.said = [...(entry.live.said || []), { id, text: prompt, at: Date.now(), taken: false, now: !!now }].slice(-10);
@@ -2155,8 +2171,8 @@ function startRun(key, prompt, opts = {}) {
   // a side chat whose first message would copy a chat that is gone (deleted, or archived out of its folder)
   if (chat.fork && chat.fork.file && !fs.existsSync(chat.fork.file)) return fail('The chat this side chat was copied from is gone, so it cannot answer. Delete it from its menu.');
   // In a mixed chat the engine that answers is first told what the other engines did since it last spoke.
-  let sendPrompt = prompt;
-  if (mx) { const head = mixed.catchUp(mx, acct.engine, usDate); if (head) sendPrompt = head + '\n\n' + prompt; }
+  let sendPrompt = withTodoAsk(key, prompt);
+  if (mx) { const head = mixed.catchUp(mx, acct.engine, usDate); if (head) sendPrompt = head + '\n\n' + sendPrompt; }
   // Browsers (Nov 30, 2026): once one of the user's own browsers is plugged in, Claude runs drop Claude in Chrome
   // and every Claude or GPT chat follows its own globe switch (src/browsers/policy.js).
   const bset = runBrowserSetup({ engine: acct.engine, inUse: !!(browsers && browsers.inUse()), chatOn: p.browsers !== false, chromePref: chromeOn() });
@@ -2252,9 +2268,26 @@ function startRun(key, prompt, opts = {}) {
   if (acct.engine === 'claude') entry.proc = P.add({ key, entry, handle: entry.handle, token: entry.token, mcpFile: entry.mcpFile, settings });
   return { entry };
 }
+// A worker on Bypass goes on by itself: Claude Code asks about some commands (rm folder/*) in that mode too. Its never-allow
+// list was checked before this, and a question or a plan still comes to you (Dec 30, 2026). The same for a chat's own helpers
+// (ev.agent): one stood still for 55 minutes (Jan 1, 2027).
+function allowsItself(entry, ev) {
+  return !!((entry.task || ev.agent) && entry.p.mode === 'full' && !['AskUserQuestion', 'ExitPlanMode'].includes(ev.tool) && entry.handle?.answer?.(ev.id, { behavior: 'allow', updatedInput: ev.input }));
+}
 function onRunEvent(entry, ev) {
+  // a to-do run's own lines stop here (Jan 1, 2027): the numbers are kept for the end of the reply, nobody else sees them
+  if (ev.kind === 'text') { const run = (prefs.todoRuns || {})[entry.key]; if (run && !ev.partial) entry.todoDone = todoLib.doneIn(ev.text, run.id) || entry.todoDone; ev = { ...ev, text: (ev.partial ? todoLib.hideLive : todoLib.hide)(ev.text) }; }
+  else if (ev.kind === 'said') ev = { ...ev, text: todoLib.hide(ev.text) };
+  if (ev.untaken) ev = { ...ev, untaken: ev.untaken.map((t) => (typeof t === 'string' ? todoLib.hide(t) : t)) };
   if (ev.kind === 'wake') { wakeRun(entry); return; }
   if (ev.kind === 'bg' || ev.kind === 'task' || ev.kind === 'exit') { procEvent(entry, ev); return; }
+  // The reply is over but a helper of it still works, and asks (Jan 1, 2027): this was dropped, so the helper waited forever. Yes on
+  // Bypass, as below. Else no, in words the chat reports.
+  // shortcut: no card for it, as the window draws one only in a running reply; upgrade when people on Edit files miss it.
+  if (entry.done && ev.kind === 'ask') {
+    if (!allowsItself(entry, ev)) entry.handle?.answer?.(ev.id, { behavior: 'deny', message: 'The reply this belongs to has ended, so the user could not be asked. Do what you can without it, and say in your report what you could not do.' });
+    return;
+  }
   if (entry.done && ev.kind !== 'session') return;
   const live = entry.live; const acct = entry.acct;
   if (ev.kind === 'session') {
@@ -2277,9 +2310,7 @@ function onRunEvent(entry, ev) {
   if (ev.kind === 'model') { if (entry.turn) { entry.turn.model = ev.model; const m = mixed.get(entry.mixed.id); if (m) mixed.save(m); } return; }
   if (ev.kind === 'usage') { mergeRunUsage(acct.id, ev.usage); handoffCheck(acct.id); return; } // the limits this run reports, folded in live
   if (ev.kind === 'ask') { // Claude Code asks you something (a question, a permission, a plan): show it, ping you if you are elsewhere
-    // A worker on Bypass goes on by itself: Claude Code asks about some commands (rm folder/*) in that mode too. Its never-allow
-    // list was checked before this, and a question or a plan still comes to you (Dec 30, 2026).
-    if (entry.task && entry.p.mode === 'full' && !['AskUserQuestion', 'ExitPlanMode'].includes(ev.tool) && entry.handle?.answer?.(ev.id, { behavior: 'allow', updatedInput: ev.input })) return;
+    if (allowsItself(entry, ev)) return;
     askSlot(entry).claude({ id: ev.id, tool: ev.tool, input: ev.input, detail: ev.detail, kind: ev.tool === 'AskUserQuestion' ? 'question' : ev.tool === 'ExitPlanMode' ? 'plan' : 'permission' });
     if (!entry.task) askNotify(entry.key, live); if (!entry.task && !entry.project) sched.watchAsk(entry, ev.id, ev.tool === 'AskUserQuestion' ? 'a question' : ev.tool); return; // unattended: denied after a while (Dec 18, 2026)
   }
@@ -2419,6 +2450,7 @@ const newsOf = (entry) => String(entry.reply).replace(/[*_`#|]+|\]\([^)]*\)/g, '
 function finishRun(entry, ev) {
   if (entry.done) return;
   entry.done = true; if (reviewHub) reviewHub.onRunEnd(entry.key);
+  if (!ev.error && entry.todoDone) todoDone(entry.key, entry.todoDone); // not after an error, a stop or a limit
   if (entry.forkLost) ev = { ...ev, error: 'Claude did not make a copy of the chat, so this side chat stopped. Delete it from its menu and open a new one.' };
   // Messages sent into this reply that Claude never read (it was stopped, it failed, its process ended): the engine had
   // Claude Code drop its copy; they go back to the front of the queue and are sent next (Dec 3, 2026).
@@ -3366,7 +3398,7 @@ cph = createCheckpointHub({ root, prefs: () => prefs, save: savePrefs, send, han
     mixedCut: (key, turnAt) => { const m = mixedOf(key); if (m && turnAt) { m.turns = m.turns.filter((t) => t.at < turnAt); mixed.save(m); } }, mixedChat: (k) => (isMixed(k) ? mixedOf(k) : null) });
 // ---------- the phone's gateway: a second client of this hub (Dec 26, 2026; src/mobilehub.js) ----------
 phone = createMobileHub({ settings: () => ({ awake: canKeepAwake() ? prefs.keepAwake !== false : null, cli: canCliUp() ? prefs.autoCli !== false : null, compactList: !!prefs.compactList, folderNames: prefs.folderNames === true, checkpoints: cph.modes(), autoSwitch: autoSwitchOn(), plans: accountsOut().filter((a) => !a.byok && mixed.ENGINES.includes(a.engine)).map((a) => ({ id: a.id, engine: a.engine, label: a.label, rule: autoswitch.ruleOf(prefs.autoSwitchRules, a.id) })) }),
-  projects: () => (projHub ? projHub.view() : []), forkChat, dropChat, opened: (k) => { reviewHub.onOpen(k); termHub.onOpen(k); }, guests: () => guests, guestTodo, rows: () => lastRows, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
+  projects: () => (projHub ? projHub.view() : []), forkChat, dropChat, opened: (k) => { reviewHub.onOpen(k); termHub.onOpen(k); }, guests: () => guests, guestTodo, runTodo, rows: () => lastRows, root, review: () => reviewHub, organise: organiseNow, commands: allCommands, contextOf: readContextFile, asTyped: (k, eng) => { const m = isMixed(k) && mixedOf(k); return !m || !mixed.catchUp(m, eng); }, lock: () => { const p = claudeAccountPolicy({ engine: 'claude' }); return p && p.only ? p.accountId : ''; }, prefs: () => prefs, sessions: () => sessions, runs, handlers, log: (l) => usageLog(l), history, isSideKey, facts: (k) => (projHub ? projHub.facts(k) : {}), titleFor: (k) => titleFor(k), chatPrefs, getAcct, effortFor, accounts: accountsOut,
   busyElsewhere, queueOf, helpersOf: (k) => P.helpersOf(k), stopTask: async (k, id) => { const r = P.forKey(k).find((x) => x.bg.some((t) => t.id === id)); return !!r && r.handle.stopTask(id); }, sendTo, promptOf, newChat: (prompt, p) => { const key = makeMixed(prompt, p); trackEffort('remote new chat'); return key; }, saveNow: savePrefsNow, markRead, search: (q, n) => searchChats(q, n), withFiles, readMixed, mixedOf, mixedItems, byTime,
   leafOf: claudeLeaf, branchOf: (eng, file) => { if (eng !== 'claude') return null; try { return branchLib.view(file); } catch { return null; } } });
 let guests = null; // src/guests.js

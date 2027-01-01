@@ -23,7 +23,7 @@ gradlew.bat assembleDebug assembleRelease testDebugUnitTest lintDebug
 
 **The key** is in `%USERPROFILE%\.tasmeer-android\` (`release.jks` and `signing.properties` with its password), never in the repo. Keep a copy of that
 folder: a phone takes an update only when it is signed with the same key. Without a key `assembleRelease` stops and says what is missing.
-`android/signing.properties`, which git ignores, is used first when it exists. For an update, raise `versionCode` in `app/build.gradle.kts`.
+`android/signing.properties`, which git ignores, is used first when it exists. For an update, raise `versionCode` in `app/build.gradle.kts`: phones refuse a release whose `versionCode` is not higher.
 
 ## How it is built
 
@@ -38,6 +38,8 @@ folder: a phone takes an update only when it is signed with the same key. Withou
   lost connection or a killed app the same `clientId` goes out again, and the PC starts nothing twice. `uncertain` asks the person. A message
   older than six days is never sent again by itself, because the PC forgets a `clientId` after seven.
 - **Connection.** Only while the app is in front, and for a minute after. After each `ready` one `sync` replaces the whole picture; what comes while it is under way is applied after it.
+- **Updates** (Jan 1, 2027). Release builds only. `core/Update.kt` picks `BoboClaude-<version>-android.apk` from the newest GitHub release by the version in the file's name, `data/Updater.kt` downloads, checks and
+  hands it to Android's `PackageInstaller`, `ui/UpdateStrip.kt` shows it. What is checked: `docs/SECURITY.md`, "Updates".
 - **On the phone's storage:** the address, the closed key, unsent messages with their files, and drafts, all in the folder Android does not back up. Files opened from a chat
   are in the cache. Chats are never stored. Nothing is logged.
 

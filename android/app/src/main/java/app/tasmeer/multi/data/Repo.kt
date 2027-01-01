@@ -90,6 +90,9 @@ class Repo(private val context: Context) {
     val echoes: StateFlow<List<Echo>> = _echoes
     private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 4)
     val notices: SharedFlow<Notice> = _notices
+    private val _myTodoTick = MutableStateFlow(0)
+    /** Grows when the open chat's to-do list changed on the PC: read it again. */
+    val myTodoTick: StateFlow<Int> = _myTodoTick
     private val _said = MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** what the PC itself said to the person, in its own words */
     val said: SharedFlow<String> = _said
@@ -293,6 +296,7 @@ class Repo(private val context: Context) {
                 "items" -> { val e = Wire.decodeFromJsonElement<ItemsEvent>(d); mine(e.key) { it.copy(items = Merge.items(it.items, e.upsert, it.more)) }; settle() }
                 "reset" -> { val e = Wire.decodeFromJsonElement<ResetEvent>(d); if (_open.value?.key == e.key) scope.launch { load(e.key) } }
                 "live" -> { val e = Wire.decodeFromJsonElement<LiveEvent>(d); mine(e.key) { it.copy(live = e.live, background = e.background ?: it.background, memory = e.memory, todo = e.todo) } } // the PC sends both each time; null: there is none
+                "my-todo" -> _myTodoTick.update { it + 1 }
                 "queue" -> { val e = Wire.decodeFromJsonElement<QueueEvent>(d); mine(e.key) { it.copy(queue = e.queue) } }
             }
         } catch (_: IllegalArgumentException) { /* one event this version cannot read; the next whole picture has it */ }
@@ -320,7 +324,7 @@ class Repo(private val context: Context) {
 
     // ---- calls ----
 
-    private suspend fun ask(m: String, args: JsonObjectBuilder.() -> Unit = {}): JsonElement = (conn ?: throw NoAnswer()).call(m, buildJsonObject(args))
+    private suspend fun ask(m: String, timeoutMs: Long = Link.CALL_MS, args: JsonObjectBuilder.() -> Unit = {}): JsonElement = (conn ?: throw NoAnswer()).call(m, buildJsonObject(args), timeoutMs)
 
     /** Something the person asked for; when it does not work, they are told. */
     private fun act(words: Boolean = false, f: suspend () -> Unit) = scope.launch {
@@ -566,6 +570,18 @@ class Repo(private val context: Context) {
     suspend fun around(key: String): Around = withContext(thread) { runCatching { Wire.decodeFromJsonElement<Around>(ask("chat-around") { put("key", key) }) }.getOrDefault(Around()) }
     suspend fun devices(): List<Device>? = withContext(thread) { runCatching { Wire.decodeFromJsonElement<DevicesReply>(ask("devices")).devices }.getOrNull() }
     suspend fun removeDevice(id: String): Boolean = withContext(thread) { runCatching { ask("device-remove") { put("id", id) } }.isSuccess }
+    /** Throws [CallError] or [NoAnswer]. */
+    suspend fun myTodo(key: String): MyTodo = withContext(thread) { Wire.decodeFromJsonElement<MyTodo>(ask("my-todo") { put("key", key) }) }
+    /** One change, never the whole list: the window may have added to it meanwhile. [failed]: what was typed must not be lost. */
+    fun myTodoSet(key: String, op: String, failed: () -> Unit = {}, args: JsonObjectBuilder.() -> Unit, done: (MyTodo) -> Unit) = act(words = true) {
+        try { done(Wire.decodeFromJsonElement<MyTodo>(ask("my-todo-set") { put("key", key); put("op", op); args() })) } catch (e: Exception) { failed(); throw e }
+    }
+    /** The PC gives Claude three minutes for it, and keeps the prompt also when this answer is lost. */
+    fun myTodoPrompt(key: String, id: String, end: (MyTodo?) -> Unit) = act(words = true) {
+        var l: MyTodo? = null
+        try { l = Wire.decodeFromJsonElement<MyTodo>(ask("my-todo-prompt", 200_000) { put("key", key); put("id", id) }) } finally { end(l) }
+    }
+    fun myTodoRun(key: String, done: () -> Unit) = act(words = true) { ask("my-todo-run") { put("key", key) }; done() }
     /** Throws [CallError] or [NoAnswer]. */
     suspend fun artifacts(key: String?): List<Artifact> = withContext(thread) { Wire.decodeFromJsonElement<ArtifactsReply>(ask("artifacts") { key?.let { put("key", it) } }).artifacts }
 

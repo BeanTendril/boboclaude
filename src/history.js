@@ -7,6 +7,7 @@ const { MAIN } = require('./engine');
 const codexsegs = require('./codexsegs'); // Dec 21, 2026, round 2: a Codex chat that was taken back has a second file (src/codexsegs.js)
 const branch = require('./branch'); // Dec 21, 2026, round 2: only the branch Claude Code continues (src/branch.js)
 const { createChatFiles } = require('./chatfiles'); // which chat files there are (Dec 22, 2026)
+const { hide } = require('./todo'); // the finished numbers at the end of a to-do run are the app's, not for reading (Jan 1, 2027)
 const { stripCatchUp } = require('./mixed'); // a mixed chat's messages carry a catch-up block in front (mixed.js)
 const { stepOf, todoOf, resultOf } = require('./mobile/items'); // what the phone shows of a step (Dec 27, 2026)
 
@@ -205,7 +206,7 @@ function normalize(engine, e) {
       if (a.commandMode === 'task-notification' || from === 'task-notification' || /^\s*<task-notification>/.test(t)) { out.push(taskNote(t, ts)); return out; }
       // a message another Claude session sent this one (the Claude app's SendMessage), not you
       if (from === 'peer' || /^\s*<cross-session-message/.test(t)) { out.push({ role: 'note', text: 'A message from another Claude session' + (a.origin && a.origin.name ? `, "${clip(a.origin.name, 80)}"` : ''), ts }); return out; }
-      out.push({ role: 'user', text: t, ts, via: '', midRun: true });
+      out.push({ role: 'user', text: hide(t), ts, via: '', midRun: true });
       return out;
     }
     if (e.type === 'user' && e.message && (e.isCompactSummary || e.isVisibleInTranscriptOnly)) { out.push({ role: 'note', text: 'Claude Code summarized the earlier conversation here (the chat got long)', ts }); return out; }
@@ -221,7 +222,7 @@ function normalize(engine, e) {
         // Claude Code's own line when a turn is cut off ("No response requested.", model "<synthetic>") is not the chat's answer.
         // Only that exact text is the stopped note: other <synthetic> entries (a rate limit, a spend limit) keep their words.
         if (c.type === 'text' && c.text && c.text.trim() === 'No response requested.' && e.message.model === '<synthetic>') out.push({ role: 'stopped', ts });
-        else if (c.type === 'text' && c.text && c.text.trim()) out.push({ role: 'assistant', text: c.text, ts, model: e.message.model });
+        else if (c.type === 'text' && c.text && hide(c.text).trim()) out.push({ role: 'assistant', text: hide(c.text), ts, model: e.message.model });
         else if (c.type === 'thinking' && c.thinking && c.thinking.trim()) out.push({ role: 'thinking', text: c.thinking.slice(0, 20000), ts }); // shown folded, like the Claude app
         else if (c.type === 'tool_use') out.push(toolItem(c, ts));
       }
@@ -231,7 +232,7 @@ function normalize(engine, e) {
     if (e.type === 'turn_context' && p.model) { out.push({ role: 'model', model: p.model, effort: p.effort || p.reasoning_effort || '' }); return out; }
     if (e.type !== 'response_item') return out;
     if (p.type === 'message' || p.type === 'function_call_output') {
-      const said = codexSays(p); const t = p.role === 'assistant' ? codexText(p.content) : '';
+      const said = codexSays(p); const t = p.role === 'assistant' ? hide(codexText(p.content)) : '';
       if (said) out.push({ role: 'user', text: said.text, ts, ...(said.via ? { via: said.via } : {}), ...(said.caughtUp ? { caughtUp: true } : {}) });
       else if (t.trim()) out.push({ role: 'assistant', text: t, ts });
     } else if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call') {

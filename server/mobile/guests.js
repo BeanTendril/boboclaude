@@ -7,7 +7,6 @@ const fs = require('fs');
 const path = require('path');
 const I = require('../../src/mobile/items');
 const { CallError, bad, gone } = require('./errors');
-const { runAsWritten } = require('../../src/todo');
 const { applyDelta } = require('../../src/ui/term-core');
 
 const TEXT_MAX = 6000; const ITEMS = 80; const PER_SECOND = 20; const VIEW_MS = 60e3; const FILE_MAX = 10 * 1024 * 1024; const PARTS_PER_SECOND = 60;
@@ -180,7 +179,7 @@ function createGuestDoor({ client, publicHost, log }) {
     async fork(g, a) { mine(g, a.key); need(g, 'organise'); const r = await client.fork(a.key); return r.error ? { error: r.error } : { key: r.key }; },
     async delete(g, a) { mine(g, a.key); need(g, 'delete'); const error = await client.remove(a.key); plain.delete(a.key); views.delete(a.key); return error ? { error } : {}; },
     todo(g, a) {
-      mine(g, a.key); need(g, 'write'); if (a.op === 'run') { const t = runAsWritten(client.guestTodo(a.key)); if (!t) throw bad('Tick at least one first.'); return relay(g, a.key, t); }
+      mine(g, a.key); need(g, 'write'); if (a.op === 'run') { const r = client.runTodo(a.key, (text) => relay(g, a.key, text)); if (!r) throw bad('Tick at least one first.'); return r; }
       const op = { op: a.op, id: String(a.id || ''), by: g.name }; if (!['add', 'on', 'remove', 'save'].includes(a.op)) throw bad('No such change.');
       if (a.op === 'add') op.text = words(a.text, 2000); if (a.op === 'on') op.on = a.on === true; if (a.op === 'save') { if (!Array.isArray(a.seen)) throw bad('No such change.'); op.list = a.list; op.seen = a.seen; } return client.guestTodo(a.key, op) ? {} : { error: 'That did not work.' };
     },
