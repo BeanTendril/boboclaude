@@ -1,6 +1,6 @@
-// Max by default, and each Claude login's models from Claude Code itself, through a real hub (Dec 22, 2026; Tasmeer: "update
-// asap and make it default on max"). Claude Code never keeps "max" as a default (its docs: "Claude Code applies max to the
-// current session only"), so the app does. Each case runs the hub in a child Node with a made-up home, the fake Claude, and
+// Medium by default since Dec 31, 2026 (Max burned through the limits; it is asked for each message),
+// and each Claude login's models from Claude Code itself, through a real hub (Dec 22, 2026).
+// Each case runs the hub in a child Node with a made-up home, the fake Claude, and
 // stand-in `claude` / `codex` first on PATH: nothing here reaches a real CLI, a real account or the network.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,14 +50,14 @@ function inChild(body, { prefs = {}, env: extra = {} } = {}) {
   } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* a fake still closing */ } }
 }
 
-test('a new Claude chat runs on Max unless you pick something else, whatever the login\'s own setting says', () => {
+test('a new Claude chat runs on Medium unless you pick something else, whatever the login\'s own setting says', () => {
   const got = inChild(`
     const plain = await say('hello'); const shown = acct('main-claude').models.efforts.default;
     const picked = await say('hello again', { effort: 'high' }); const back = await say('and again', { effort: '' });
     return { plain, shown, picked, back, codex: acct('main-codex').models.efforts.default };`);
-  assert.equal(got.plain, 'max'); assert.equal(got.shown, 'max', 'the picker shows what a chat with no pick runs on');
-  assert.equal(got.picked, 'high', 'a pick wins'); assert.equal(got.back, 'max');
-  assert.equal(got.codex, 'xhigh', 'Codex keeps its own default (config.toml)');
+  assert.equal(got.plain, 'medium'); assert.equal(got.shown, 'medium', 'the picker shows what a chat with no pick runs on');
+  assert.equal(got.picked, 'high', 'a pick wins'); assert.equal(got.back, 'medium');
+  assert.equal(got.codex, 'medium', 'Codex too, whatever its config.toml says');
 });
 
 test('"Make High the default" changes it for chats with no pick, is kept, and Codex is not touched', () => {
@@ -69,7 +69,7 @@ test('"Make High the default" changes it for chats with no pick, is kept, and Co
     await hub.handlers.organise(null, { kind: 'default-effort', engine: 'nobody', effort: 'low' });
     return { run, shown, kept, odd, codex: acct('main-codex').models.efforts.default };`);
   assert.equal(got.run, 'high'); assert.equal(got.shown, 'high'); assert.deepEqual(got.kept, { claude: 'high' });
-  assert.match(got.odd, /^[a-z]*$/, 'it goes on a command line: letters only'); assert.equal(got.codex, 'xhigh');
+  assert.equal(got.odd, 'medium', 'it goes on a command line: only a known level'); assert.equal(got.codex, 'medium');
 });
 
 test('the picker lists what Claude Code offers this login, new models included, and the default says its real name', () => {
@@ -101,5 +101,5 @@ test('an account whose first list came short says its versions at once, and gets
 test('a Claude Code that gives no list leaves the picker as it was', () => {
   const got = inChild(`await wait(2500); const m = acct('main-claude').models; return { n: m.options.length, file: fs.existsSync(path.join(DATA, 'claude-models.json')), eff: m.efforts.default };`,
     { env: { TM_MODELS_EXE: `node "${path.join(FIX, 'fake-claude-models.cjs')}"`, TM_FAKE_MODELS: 'none', TM_MODELS_FIRST_MS: '200' } });
-  assert.ok(got.n >= 1); assert.equal(got.file, false); assert.equal(got.eff, 'max');
+  assert.ok(got.n >= 1); assert.equal(got.file, false); assert.equal(got.eff, 'medium');
 });
