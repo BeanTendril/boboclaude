@@ -11,7 +11,7 @@ const { CallError, bad, gone } = require('./errors');
 const fileIds = require('../../src/mobile/files'); const items = require('../../src/mobile/items');
 const { createFiles } = require('./files');
 const { createMarks } = require('./marks');
-const { createSends, tidy } = require('./sends');
+const { createSends, tidy } = require('./sends'); const { MAX_ITEMS } = require('../../src/todo');
 const { createChats } = require('./chats');
 const { createChanges } = require('./changes');
 const { createGuestDoor } = require('./guests'); const { createSettings } = require('./settings'); const { createProjects } = require('./projects');
@@ -73,11 +73,13 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     if (ch === 'queue') { sendQueue(d.key); listChanged(); return; }
     if (ch === 'accounts') { if (!conns.size) return; const a = chats.accounts(); const j = text(a); if (j !== accountsWere) { accountsWere = j; tell(conns, 'accounts', { accounts: a }); } return; }
     if (ch === 'projects') { sendProjects(); return; }
+    if (ch === 'todo') { const w = chats.views.get(d.key); if (w) tell(w.who, 'my-todo', { key: d.key }); return; }
     if (ch === 'sessions' || ch === 'org' || ch === 'chat-prefs') listChanged();
   }));
 
   // ---------- the calls ----------
   const known = (key) => { const c = typeof key === 'string' && key.length <= 200 ? client.chat(key) : null; if (!c) throw gone('That chat is not in the list any more.'); return c; };
+  const todoItem = (key, id) => { const x = client.guestTodo(key).items.find((y) => y.id === id); if (!x) throw gone('That one is not in the list any more.'); return x; };
   const words = (t) => { if (t !== undefined && typeof t !== 'string') throw bad('The text is not a text.'); if ((t || '').length > TEXT_MAX) throw new CallError('too-big', 'That message is too long.'); return tidy(t); };
   function pick(accountId, engine, { model, effort }) { // an account that may answer, and only models and levels it has
     const a = chats.accounts().find((x) => x.id === accountId); if (!a || !a.signedIn || a.off || (engine === 'claude' && a.engine !== 'claude')) throw bad('That account cannot answer this chat.');
@@ -115,6 +117,22 @@ async function createGateway({ hub, dataDir, port = 7879, publicHost = '', log =
     },
     send: (c, a) => sendOnce(c, a, () => known(a.key), (t, paths, keyIs) => { keyIs(a.key); return { ...client.send(a.key, t, paths), key: a.key }; }),
     stop: (_c, a) => { client.stop(known(a.key).key); return {}; },
+    // the person's own to-do list (Jan 1, 2027; src/todo.js), one change at a time: the whole list from a phone could be an old one. `todo` on a page is another thing, the AI's own list
+    'my-todo': (_c, a) => client.guestTodo(known(a.key).key),
+    'my-todo-set': (_c, a) => {
+      const { key } = known(a.key); const { items } = client.guestTodo(key); const c = { op: a.op, id: a.id };
+      const short = (k, max) => { const t = words(a[k]); if (t.length > max) throw new CallError('too-big', 'That is too long for the to-do list.'); return t; };
+      if (a.op === 'add') { if (items.length >= MAX_ITEMS) throw bad('The to-do list is full.'); c.text = short('text', 2000); if (!c.text) throw bad('There is nothing to add.'); }
+      else if (a.op === 'mode') { if (a.mode !== 'one' && a.mode !== 'agents') throw bad('mode is one or agents.'); c.mode = a.mode; }
+      else if (a.op === 'edit') { if (a.text === undefined && a.prompt === undefined) throw bad('There is nothing to change.'); if (a.text !== undefined) { c.text = short('text', 2000); if (!c.text) throw bad('There is nothing in it.'); } if (a.prompt !== undefined) c.prompt = short('prompt', 8000); }
+      else if (a.op === 'on') c.on = a.on === true; else if (a.op !== 'remove') throw bad('op is add, edit, on, remove or mode.');
+      if (a.op !== 'add' && a.op !== 'mode') todoItem(key, a.id); return client.guestTodo(key, c);
+    },
+    'my-todo-prompt': async (_c, a) => { // written on the PC and kept there, also when the phone is gone by then; what was changed meanwhile stays
+      const { key } = known(a.key); const x = todoItem(key, a.id); const r = await client.hub('todo-prompt', key, x.text); if (!r || !r.prompt) throw new CallError('failed', (r && r.error) || 'The prompt could not be written.');
+      const now = client.guestTodo(key).items.find((y) => y.id === x.id); return now && now.text === x.text && now.prompt === x.prompt ? client.guestTodo(key, { op: 'edit', id: x.id, prompt: r.prompt }) : client.guestTodo(key);
+    },
+    'my-todo-run': (_c, a) => { const r = client.hub('todo-run', known(a.key).key); if (!r || r.error) throw new CallError('failed', (r && r.error) || 'That did not work on the PC.'); return {}; },
     unqueue: async (_c, a) => ({ removed: await client.takeBack(known(a.key).key, String(a.id)) }),
     answer: (_c, a) => {
       known(a.key); if (a.decision !== 'allow' && a.decision !== 'deny') throw bad('decision is allow or deny.'); if (a.answers !== undefined && !isObj(a.answers)) throw bad('answers is an object.');

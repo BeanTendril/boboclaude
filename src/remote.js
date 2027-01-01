@@ -146,8 +146,13 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
   async function remove(key) { const k = theirs(key); if (!k || k === '-') return; if (await sure(`Delete "${titleIn(key)}" permanently?`, 'This erases its history from the other PC. It cannot be undone.', 'Delete permanently')) { const r = await did('delete', { key: k }); if (!r.error && on && cur === k) emit('select', 'new'); } }
   const rename = (key) => emit('ask', { kind: 'rename-chat', key, name: titleIn(key) });
   const archive = (key) => did('organise', { key: theirs(key), archived: true });
+  let pics = Promise.resolve(); // one picture at a time: the host takes only so many calls a second
   const CALLS = {
-    async answer(key, id, reply) { const k = theirs(key); if (!k) return false; const r = await did('answer', { key: k, id, reply }); return r.ok === true; },
+    picture(key, p) { // -> a data: address, or '' (Dec 30, 2026)
+      const k = theirs(key); const id = on.id; if (!k) return '';
+      pics = pics.then(async () => { if (!on || on.id !== id) return ''; const r = await ask('picture', { key: k, path: p }, 120000); return /^data:image\/[a-z+]+;base64,[\w+/=]*$/.test(r.picture) ? r.picture : ''; }).catch(() => ''); return pics;
+    },
+    async answer(key, id, reply) { const k = theirs(key); if (!k) return false; const r = await ask('answer', { key: k, id, reply }, 120000); if (on) soon(); return r.error ? { error: str(r.error) } : r.ok === true; }, // the card says why (Dec 29, 2026)
     projects: () => projects, 'project-create': async (o) => { const r = await onProject('create', '', { ...o, leadKey: o && o.leadKey ? theirs(o.leadKey) : '' }); return r || { error: NO }; }, 'project-update': (id, x) => onProject('update', id, x), 'project-remove': (id) => onProject('remove', id), 'project-remember': (id, x) => onProject('remember', id, x),
     'project-forget': (id, x) => onProject('forget', id, x), 'project-task': (id, tid, what, arg) => onProject('task', id, tid, what, arg), 'project-watch': () => true, 'fork-chat': forkChat, 'delete-chat': remove,
     open(key) { turn += 1; clearTimeout(timer); have = null; rev = ''; todoRev = ''; cur = theirs(key); if (cur === '-') cur = ''; if (!cur && state === 'ok') blank(''); look(); },

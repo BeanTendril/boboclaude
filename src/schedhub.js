@@ -3,7 +3,7 @@
 // the window's calls, the chat tool schedule_message, the auto-deny of an unanswered question, and the continue at a
 // limit reset. The hub gives it what it needs in `d` (see createSchedHub's callers) and calls the small hooks at the end.
 //
-// State: schedules.json (the schedules); prefs.limited[key] = { at, account, noRoom, prompt, ran, cont, n, resetAt };
+// State: schedules.json (the schedules); prefs.limited[key] = { at, account, tried, noRoom, prompt, ran, cont, n, resetAt };
 // prefs.neverAllow (the never-allow list, absent = the defaults), prefs.askTimeoutMin, prefs.continueAtReset (default off),
 // prefs.chatNotes[key] = [{ at, text }] (notes the app wrote in a chat).
 const fs = require('fs');
@@ -16,16 +16,26 @@ const CONTINUE_DELAY_MS = 60000; // a minute after the account's reset time
 const headName = (t) => String(t || '').replace(/["\]\r\n]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 60);
 const SCHEDULED_HEAD = (name) => `[Tasmeer Multi: Scheduled: ${headName(name)}]`;
 
-// When the stopped account has its limit back: the later reset of the windows that are used up. With none used up, the
-// time already known stands, or the soonest reset: once the 5 hours are back, the only reset left is often next week's,
-// and the chat must not wait for that (Dec 28, 2026).
+// How long a plan's windows run: one that runs now began that long before its reset time.
+const RUNS = { '5-hour': 5 * 3600e3, Weekly: 168 * 3600e3 };
+
+// When the stopped account has its limit back: the later reset of the windows that are used up. With none used up, and one
+// of them begun again since the stop, it is back: the time of the stop says so (Dec 30, 2026: an account checked after its
+// reset names only the next one, hours away; and Codex dates a window nobody uses from every check, so its start is no fixed
+// time). Else the time already known stands, or the soonest reset: once the 5 hours are back, the only reset left is often
+// next week's, and the chat must not wait for that (Dec 28, 2026).
 function resetAt(usage, l) {
-  const ws = ((usage && usage.windows) || []).filter((w) => w && w.resetsAt && w.resetsAt > (l.at || 0) - 1000);
+  const all = ((usage && usage.windows) || []).filter((w) => w && typeof w === 'object'); const stop = l.at || 0;
+  const ws = all.filter((w) => w.resetsAt && w.resetsAt > stop - 1000);
   const used = ws.filter((w) => typeof w.used === 'number' && w.used >= 99.5);
   if (used.length) return Math.max(...used.map((w) => w.resetsAt));
+  const began = (w) => (w.resetsAt ? w.resetsAt - RUNS[w.label] : w.label === '5-hour' && !w.used ? usage.at : 0);
+  if (all.some((w) => RUNS[w.label] && typeof w.used === 'number' && began(w) > stop)) return stop;
   const soon = ws.length ? Math.min(...ws.map((w) => w.resetsAt)) : 0;
   return l.resetAt && soon ? Math.min(l.resetAt, soon) : l.resetAt || soon;
 }
+// Has an account that hit its limit at `since` had it back by `t`? (No when it is not known.)
+const isBack = (usage, since, t) => { const at = resetAt(usage, { at: since }); return !!at && at <= t; };
 
 function createSchedHub(d) {
   const prefs = () => d.prefs();
@@ -206,21 +216,71 @@ function createSchedHub(d) {
   }
 
   // ---------- Continue at reset ----------
-  // A chat a usage limit stopped, with no other account of its kind that had room, may carry on by itself when the account
-  // resets (opt-in per chat; prefs.continueAtReset is the default for chats that get stopped from now on).
+  // A chat a usage limit stopped, with no other account of its kind that had room, may carry on by itself when one of them
+  // has room again (opt-in per chat; prefs.continueAtReset is the default for chats that get stopped from now on).
   function limitedRecord(entry, { noRoom }) {
     const live = entry.live; const prev = entry.contN || 0;
     const ran = !!(live.steps || live.subSteps || String(entry.reply || '').trim() || String(live.text || '').trim() || (live.said || []).some((m) => m.taken));
     const original = String(entry.contText || live.user || '').slice(0, 8000);
-    return { at: now(), real: Date.now(), account: entry.acct.id, noRoom: !!noRoom, prompt: original, ran: ran || !!entry.contRan, cont: !!noRoom && prev < MAX_CONTINUES && (entry.contAgain === true || prefs().continueAtReset === true), n: prev };
+    return { at: now(), real: Date.now(), account: entry.acct.id, tried: entry.tried || [], noRoom: !!noRoom, prompt: original, ran: ran || !!entry.contRan, cont: !!noRoom && prev < MAX_CONTINUES && (entry.contAgain === true || prefs().continueAtReset === true), n: prev };
   }
-  const resetAtOf = (l) => resetAt((prefs().usage || {})[l.account], l);
+  // Where the chat goes on, and since when it can: the first of all the switched-on accounts of its kind (Dec 30, 2026: it waited
+  // for the one it stopped on alone, while another had its limit back). One that refused this message counts only after a reset of
+  // its own, whatever its numbers say, so no two accounts can pass a chat back and forth. -> { at, to, tried }; at: the time of the
+  // stop when there is room already (a time that moves with the clock never comes), 0: not known yet
+  function goesOn(l, clock = now()) {
+    const usage = prefs().usage || {}; const acct = d.getAcct(l.account); const t = clock - CONTINUE_DELAY_MS;
+    const own = acct && acct.off ? 0 : resetAt(usage[l.account], l);
+    const resets = Object.values(usage).flatMap((u) => ((u && u.windows) || []).map((w) => w && w.resetsAt)).filter((x) => x > t).sort((a, b) => a - b);
+    for (const at of [t, ...resets]) {
+      if (own && own <= at) break;
+      const tried = [l.account, ...(l.tried || []).filter((id) => !isBack(usage[id], l.at, at))];
+      const to = d.roomiest(l.account, tried, at); if (to) return { at: at > t ? at : l.at, to, tried };
+    }
+    return { at: own, to: l.account, tried: [] };
+  }
+  // One switch for the coordinator and its interrupted local workers. Never synthesize
+  // a message for an idle coordinator, a manual stop, or an unanswered question.
+  function group(key) {
+    const p = d.projectOf?.(key);
+    if (!p || p.archivedAt) return [];
+    const limits = prefs().limited || {};
+    const tasks = p.tasks.filter(t => t.key && t.where === 'pc' && t.state === 'waiting' &&
+      !t.question && !t.card && !t.say && !t.moving && !d.runs.has(t.key) && !d.queueOf?.(t.key)?.length &&
+      t.app && (t.note === 'Its account reached the usage limit.' || t.note?.startsWith('The app was closed while it worked.')));
+    if (!limits[key]?.noRoom && !tasks.some(t => limits[t.key]?.noRoom || t.note === 'Its account reached the usage limit.')) return [];
+    return tasks;
+  }
   const contView = (key) => {
+    const tasks = group(key);
+    if (tasks.length) {
+      const limits = prefs().limited || {};
+      const records = tasks.map(t => limits[t.key]);
+      if (limits[key]?.noRoom) records.push(limits[key]);
+      const on = records.every(l => l?.cont);
+      const times = on ? records.map(l => goesOn(l).at).filter(Boolean) : [];
+      return { workers: tasks.length, on, at: times.length ? Math.min(...times) + CONTINUE_DELAY_MS : 0, canOffer: true, engine: '' };
+    }
     const l = (prefs().limited || {})[key]; if (!l || !l.noRoom || (l.n || 0) >= MAX_CONTINUES + 1) return null;
-    const r = l.cont ? l.resetAt || resetAtOf(l) : 0;
-    return { on: !!l.cont, at: r ? r + CONTINUE_DELAY_MS : 0, canOffer: true };
+    const at = l.cont ? goesOn(l).at : 0; const acct = d.getAcct(l.account);
+    return { on: !!l.cont, at: at ? at + CONTINUE_DELAY_MS : 0, canOffer: true, engine: acct ? acct.engine : '' };
   };
   d.handle('continue-at-reset', (_e, key, on) => {
+    const tasks = group(key);
+    if (tasks.length) {
+      const limits = prefs().limited ||= {};
+      for (const t of tasks) {
+        if (!on && limits[t.key]?.synthetic) { delete limits[t.key]; continue; }
+        if (!on && !limits[t.key]) continue;
+        const l = limits[t.key] ||= { at: t.stateAt || now(), real: Date.now(), account: t.accountId, ran: true, synthetic: true, tried: [] };
+        l.noRoom = true; l.cont = !!on; l.groupKey = key;
+        if (on) l.realAtApproval = Date.now(); // Only later activity cancels this explicit group approval.
+        if (on) l.n = Math.min(l.n || 0, MAX_CONTINUES - 1);
+      }
+      const lead = limits[key];
+      if (lead?.noRoom) { lead.cont = !!on; if (on) lead.n = Math.min(lead.n || 0, MAX_CONTINUES - 1); }
+      d.save(); d.pushSessions(); return { ok: true, cont: contView(key) };
+    }
     const l = (prefs().limited || {})[key]; if (!l || !l.noRoom) return { error: 'This chat was not stopped by a limit with no other account to move to.' };
     l.cont = !!on; l.n = on ? Math.min(l.n || 0, MAX_CONTINUES - 1) : l.n; d.save(); d.pushSessions(); return { ok: true, cont: contView(key) };
   });
@@ -229,17 +289,22 @@ function createSchedHub(d) {
     for (const key of Object.keys(p.limited || {})) {
       const l = p.limited[key]; if (!l || !l.cont || !l.noRoom) continue;
       if (d.runs.has(key)) continue;
+      if (l.groupKey && !group(l.groupKey).some(t => t.key === key)) {
+        l.cont = false; if (l.synthetic) delete p.limited[key]; d.save(); d.pushSessions(); continue;
+      }
       const real = d.renamed.get(key) || key; const s = d.sessions().find((x) => x.key === real);
       if (!s) { if (d.sessions().length) { delete p.limited[key]; d.save(); } continue; }
       // (the chat file's times are real time; l.real is the real time of the stop, since tests move the app clock)
       // you wrote in the chat yourself since (here it ends the stop at once; in another app it shows in the file)
       let talk = 0; try { talk = d.lastTalk(s); } catch { talk = 0; }
-      if (d.busyElsewhere(s) || (talk && talk > (l.real || l.at) + 5000)) { l.cont = false; d.save(); d.pushSessions(); note(real, 'You wrote in this chat yourself, so it will not continue by itself at the limit reset.'); continue; }
-      const at = resetAtOf(l); if (at && at !== l.resetAt) { l.resetAt = at; d.save(); d.pushSessions(); }
-      if (!at || t < at + CONTINUE_DELAY_MS) continue;
+      if (d.busyElsewhere(s) || (talk && talk > (l.realAtApproval || l.real || l.at) + 5000)) { l.cont = false; d.save(); d.pushSessions(); note(real, 'You wrote in this chat yourself, so it will not continue by itself at the limit reset.'); continue; }
+      const own = resetAt((p.usage || {})[l.account], l); if (own && own !== l.resetAt) { l.resetAt = own; d.save(); }
+      const next = goesOn(l, t); d.pushSessions(); // the time shown (sent only when it changed)
+      if (!next.at || t < next.at + CONTINUE_DELAY_MS) continue;
+      if (l.groupKey && d.workerLow?.(next.to)) continue;
       const text = l.ran || !l.prompt ? 'continue' : l.prompt;
       const prompt = SCHEDULED_HEAD('Continue at limit reset') + '\n\n' + text;
-      const opts = { by: 'schedule', schedule: { id: 'continue', name: 'Continue at limit reset' }, unattended: true, contAgain: true, contN: (l.n || 0) + 1, contText: l.prompt, contRan: l.ran };
+      const opts = { by: 'schedule', schedule: { id: 'continue', name: 'Continue at limit reset' }, unattended: true, contAgain: true, contN: (l.n || 0) + 1, contText: l.prompt, contRan: l.ran, to: next.to, tried: next.tried };
       d.log(`continue at reset: ${real} (${l.ran ? 'continue' : 'the message that was stopped'})`);
       const st = d.startRun(real, prompt, opts);
       if (st.error && st.error !== 'busy') { l.cont = false; d.save(); d.pushSessions(); note(real, 'Could not continue at the limit reset: ' + st.error); }
@@ -255,4 +320,4 @@ function createSchedHub(d) {
   };
 }
 
-module.exports = { createSchedHub, SCHEDULED_HEAD, headName, resetAt };
+module.exports = { createSchedHub, SCHEDULED_HEAD, headName, resetAt, isBack };

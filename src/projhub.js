@@ -68,10 +68,12 @@ function createProjHub(d) {
     const p = store.get(pid); if (!p) return '';
     return [`You are the lead of the project "${p.name}" in Tasmeer Multi. The user talks only to you; you give the work to workers and keep it together. A worker is a full chat of its own, on this PC or in Claude's cloud. The user sees every task in a panel beside this chat.`,
       p.goal && 'The goal of the project: ' + p.goal, 'Its folder: ' + p.folder, memoryOf(p), 'How to lead:',
-      '- Answer quick questions yourself. For anything that takes real work, start a task with mcp__tasmeer_multi__project_start_task instead of doing it in this chat, then end your turn: a message comes to you when a worker stops.',
-      '- Write each brief so that it stands on its own, because a worker sees nothing of this chat: what you want, what done looks like, the facts, files and links it needs, and how it can check its own work. Do not prescribe every step.',
+      // every tool is there, the words hold it back (Dec 30, 2026: without a command line it could not check, merge or switch the PC off)
+      '- You have every tool, but never start on the work of the project itself by your own choice: writing code, making models, sounds, texts or scenes, fixing bugs, building. That goes to workers, also when it looks small: start a task with mcp__tasmeer_multi__project_start_task, then end your turn, a message comes to you when a worker stops. Do such work yourself only when the user asks you in this chat to do it yourself. Never start hidden agents (the Agent tool): the user does not see them in the panel.',
+      '- Do these yourself: write the plan and the briefs, read files anywhere on this PC, look at logs and results, check and merge what workers made, write to other chats (send_message), answer questions, and do what the user asks for on the PC itself, such as switching it off.',
+      '- Include every applicable user constraint and only necessary facts, never transcripts or full logs. Write each brief so that it stands on its own, because a worker sees nothing of this chat: what you want, what done looks like, the facts, files and links it needs, and how it can check its own work. Do not prescribe every step.',
       '- Split the work so that no two workers change the same files. Use "after" when a task needs the result of another. A follow-up in the same area goes to the worker that knows it (project_message_task), not to a new one.',
-      '- There is no fixed number of workers at a time: start all the tasks you need at once. The app only holds one back while this PC has too little free memory.',
+      '- There is no fixed number of workers at a time: start all the tasks you need at once. The app queues work when memory or usage is low.',
       `- Where: "pc" when a task needs this PC (the user's browsers, logins, a local database, files that are not on GitHub); "cloud" when the code is on GitHub and nothing here is needed. This project's usual place is ${p.where === 'cloud' ? 'the cloud' : 'this PC'}.${d.onGitHub(p.folder) ? '' : ' It has no GitHub remote, so what a cloud worker commits cannot reach this PC: for a change in the code use "pc", or have the cloud worker send the text in its answer.'} The user can move a task to the other place at any time, with a click on it.`,
       p.worker && Object.keys(p.worker).length && '- The user chose what workers run with, under the message box, and that holds whatever you name: leave account, model and effort out of project_start_task.',
       '- When a worker stops, look at what it made (its pull request, its files) before you believe it. If something is not right, tell the worker. Then tell the user in a few plain sentences what is finished, what they should look at, and the one thing you need from them, if any.',
@@ -80,9 +82,24 @@ function createProjHub(d) {
       '- Set a task to done with project_update_task once nothing is left to do on it.'].filter(Boolean).join('\n');
   }
   const REPORT_LINE = '- Begin the last message of every turn with one line, before anything else: TASK REPORT {"state":"review","note":"2 to 4 plain sentences for the user","steps":["first step","second step"],"done_steps":2,"outputs":["https://links.to/what-you-made"],"question":""}. The state is "review" (there is something to look at), "done", or "waiting" when only the user can decide (then write the question). After that line, say what you did, what you checked and saw, and what is open.';
+  function workerContext(p, t) {
+    const words = s => new Set(s.toLowerCase().match(/[\p{L}\d_]{4,}/gu) || []);
+    const query = words([t.title, t.brief, ...t.steps.map(s => s.text)].join(' '));
+    const notes = p.memory.map(m => m.text).filter(s => !t.brief.includes(s));
+    const shared = s => /^(global|all|mindenki|minden feladat):|(?:^|\s)(always|must|never|tilos|mindig|kötelező)(?:\s|$)/i.test(s);
+    const relevant = notes.filter(s => !shared(s))
+      .map(text => ({ text, score: [...words(text)].filter(w => query.has(w)).length }))
+      .filter(m => m.score)
+      .sort((a,b) => b.score - a.score);
+    const deps = p.tasks.filter(x => t.after?.includes(x.id)).map(x =>
+      [x.title, clip(x.note || x.last || '', 500), ...x.outputs.map(o => o.url || o.file)].filter(Boolean).join(' — '));
+    return [notes.filter(shared).join('\n'), relevant.length && 'Relevant project notes:\n' + clip(relevant.map(m => m.text).join('\n'), 2200),
+      deps.length && 'Direct dependencies:\n' + clip(deps.join('\n'), 3000),
+      'Use these results first. Read only the files and sections needed for this task. Ask the lead for missing context.'].filter(Boolean).join('\n\n');
+  }
   function briefFor(p, t, how, cwd) { // how: 'claude' (has task_report), 'plain' (GPT, Gemini), 'cloud'
     const place = how === 'cloud' ? "You are in Claude's cloud, in a fresh copy of the project." : t.copy ? `You are in ${cwd}, a copy of the project that is yours alone, on the branch ${t.copy.branch}; other workers have their own.` : `You are in ${cwd}.`;
-    return [`You are a worker in the project "${p.name}" of Tasmeer Multi. Your task: ${t.title}`, t.brief, p.goal && 'The goal of the whole project: ' + p.goal, memoryOf(p),
+    return [`You are a worker in the project "${p.name}" of Tasmeer Multi. Your task: ${t.title}`, t.brief, p.goal && 'The goal of the whole project: ' + p.goal, workerContext(p, t),
       ['How to work:', `- ${place} Work on your own until the task is finished. Commit what you change${how === 'cloud' || t.copy ? '; when the task calls for it, push your branch and open a pull request' : ' only if the task asks for it'}. Never merge one, and publish nothing.`,
         "- Check your own work end to end before you call it finished: run it, look at it, try to break it. If the project has a skill called verify, use it.",
         how === 'claude' ? '- Keep your task up to date for the user with mcp__tasmeer_multi__task_report: your steps when you know them, done_steps after each one, "waiting" with the question when only the user can decide, and at the end "review" (there is something to look at) or "done", with a note of 2 to 4 plain sentences and links to what you made. Your last message goes to the lead of the project: what you did, what you checked and saw, what is open.' : REPORT_LINE].join('\n')].filter(Boolean).join('\n\n');
@@ -124,7 +141,10 @@ function createProjHub(d) {
       for (const t of p.tasks) { const w = n.why[t.id] || ''; if (w !== (why.get(t.id) || '')) { if (w) why.set(t.id, w); else why.delete(t.id); push(); } }
       for (const t of n.start) {
         const own = rules.runsWith(p, t).accountId; const account = (own && d.account(own)) || d.lead(p.leadKey)?.acct;
-        const route = d.claudeRoute?.(account);
+        const target = t.where === 'cloud' ? cloudAccount(p, { accountId: own }) : (own || !account ? account : d.roomy(account));
+        const route = d.claudeRoute?.(target || account);
+        const low = !t.say && d.lowUsage?.(route ? route.account : target);
+        if (low) { why.set(t.id, 'Waiting for usage reset: ' + low.label + ' has ' + low.left + '% left.'); push(); continue; }
         if (route && !route.account) { why.set(t.id, 'Waiting for the only enabled Claude account to have usage available.'); push(); continue; }
         if (t.where !== 'cloud') freeMb -= rules.NEED_MB;
         patch(p, t, { state: 'working', first: false });
@@ -152,7 +172,7 @@ function createProjHub(d) {
       if (!made.error) { patch(p, t, { copy: { path: made.path, branch: made.branch } }); cwd = made.path; } if (!mine(t, g)) return { error: 'It was stopped.' }; if (made.error) return fail(p, t, made.error); // (a copy that came after a stop is kept for when it goes on)
     }
     const same = acct.engine === lead.acct.engine; const now = store.task(p.id, t.id); const home = !!t.teleport; const s = home ? t.say : null;
-    const newChat = { accountId: acct.id, cwd, mode: w.mode || lead.mode || 'edit', model: w.model || (same ? lead.model || '' : ''), effort: w.effort || (same ? lead.effort || '' : ''), title: t.title, ...(home ? { teleport: t.cloudId } : {}) };
+    const newChat = { accountId: acct.id, cwd, mode: w.mode || lead.mode || 'edit', model: w.model || (same ? lead.model || '' : ''), effort: p.worker?.effort || (acct.engine === 'claude' && !acct.byok ? 'medium' : ''), title: t.title, ...(home ? { teleport: t.cloudId } : {}) };
     step.set(t.id, 'Starting'); const st = d.startRun('new:' + Math.random().toString(36).slice(2, 10), home ? BACK + adds(p, s) : briefFor(p, now, acct.engine === 'claude' ? 'claude' : 'plain', cwd), { newChat, from: { key: p.leadKey, title: p.name }, hop: 0, reportBack: false, message: t.title, task: { pid: p.id, tid: t.id }, stay: !!w.accountId });
     if (st.error) return fail(p, t, st.error); g.entry = st.entry; g.took = s; patch(p, t, { accountId: acct.id, model: w.model, effort: w.effort }); d.keyOf(st.entry).then((key) => { if (key) named(st.entry, key); }); return { ok: true };
   }
@@ -340,7 +360,7 @@ function createProjHub(d) {
       const where = args.where === 'cloud' || args.where === 'pc' ? args.where : p.where; if (where === 'cloud' && !d.isRepo(p.folder)) return { error: 'A cloud worker needs a project that is in git, and this folder is not. Start it with where "pc".' };
       const acct = args.account ? d.account(args.account) : null; if (args.account && !acct) return { error: `No account "${args.account}".` }; if (acct && acct.engine !== 'claude' && acct.engine !== 'codex') return { error: 'Gemini cannot be told which folder to work in, so it cannot be a worker. Use a Claude or a Codex account.' };
       const wanted = Array.isArray(args.after) ? args.after : []; const lost = wanted.find((x) => !find(p, x)); if (lost !== undefined) return { error: `No task "${lost}" to wait for. The tasks are:\n${p.tasks.map(lineOf).join('\n') || 'none'}` };
-      const r = store.addTask(p.id, { title: args.title, brief: args.brief, steps: args.steps, where, accountId: acct ? acct.id : '', model: args.model, effort: args.effort, own: args.own_copy !== false, after: wanted.map((x) => find(p, x).id) }); if (r.error) return r;
+      const r = store.addTask(p.id, { title: args.title, brief: args.brief, steps: args.steps, where, accountId: acct ? acct.id : '', model: args.model, effort: '', own: args.own_copy !== false, after: wanted.map((x) => find(p, x).id) }); if (r.error) return r;
       n.tasks += 1; push(); pump(); const g = going.get(r.task.id); let quick = true; if (g) { g.waits = 'lead'; quick = await within(g.work, QUICK()); if (!quick) g.waits = ''; } const t = store.task(p.id, r.task.id);
       if (t.state === 'queued') return { text: `"${t.title}" (${t.id}) is queued. ${why.get(t.id) || ''}` }; if (t.state === 'waiting' && quick) return { error: `"${t.title}" (${t.id}) could not start: ${t.note}` };
       if (!quick) return { text: `"${t.title}" (${t.id}) is being set up; that can take some minutes. A message comes to you when it stops, or when it cannot start. Do not start it again.` };
@@ -360,7 +380,7 @@ function createProjHub(d) {
   // ---------- the window's calls ----------
   d.handle('projects', () => view());
   d.handle('project-create', (_e, x) => { const r = store.create(x); if (r.error) return r; if (x.leadKey) { const l = store.setLead(r.project.id, x.leadKey); if (l.error) { store.remove(r.project.id); return l; } } push(); return { id: r.project.id }; });
-  d.handle('project-update', (_e, pid, x) => { const r = store.update(pid, x); push(); pump(); return r.error ? r : { ok: true }; });
+  d.handle('project-update', (_e, pid, x) => { const r = store.update(pid, x); if (!r.error && x.worker) d.effortChanged?.('worker picker'); push(); pump(); return r.error ? r : { ok: true }; });
   d.handle('project-remove', (_e, pid) => { const p = store.get(pid); if (p && p.tasks.some((t) => t.state === 'working')) return { error: 'Some of its workers are still working. Stop them first.' }; store.remove(pid); push(); return { ok: true }; });
   d.handle('project-lead', (_e, pid, key) => { const r = store.setLead(pid, key); push(); return r.error ? r : { ok: true }; });
   d.handle('project-remember', (_e, pid, line) => { const r = store.remember(pid, line); push(); return r.error ? r : { ok: true }; });

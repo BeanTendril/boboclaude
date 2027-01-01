@@ -226,7 +226,7 @@ test('model picks keep OpenRouter-style names; a name that is not plain is dropp
     return { kept: a && a.model, newModel: b && b.model, newEffort: b && b.effort };`);
   assert.equal(got.kept, 'google/gemini-3-pro');
   assert.equal(got.newModel, '');
-  assert.equal(got.newEffort, 'highrm');
+  assert.equal(got.newEffort, 'medium', 'an unknown level becomes the default one');
 });
 
 test('switching a chat to or from a key account clears the model and effort picked for the other one', () => {

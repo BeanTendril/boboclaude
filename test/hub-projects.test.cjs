@@ -42,8 +42,8 @@ test('a lead starts workers: each in a copy of its own, a question is shown, the
     const live = ev('live').filter((x) => x.key === task('Two').key && x.live && x.live.ask).pop().live.ask; hub.handlers.answer(null, task('Two').key, live.id, { decision: 'allow', answers: { 'Pick one': 'Blue' } });
     await until(() => tasks().every((t) => t.state === 'done'), 'all done'); await until(() => ev('live').some((x) => x.key === LEAD && x.live && JSON.stringify(x.live.user || '').includes('news from the workers')), 'the lead to get the news'); await until(() => !ev('live').filter((x) => x.key === LEAD).pop().live, 'the lead to read it');
     const w = argvs().filter((a) => envOf0(a) === 'worker'); function envOf0(a) { try { return envOf(a).TM_PROJECT; } catch { return a.argv.join(' ').includes('task_report') ? 'worker' : ''; } }
-    return { said, part: lead.TM_PROJECT, allow: la.argv.join(' ').includes('project_start_task'), note, asked, tasks: tasks().map((t) => [t.title, t.state, t.note, !!t.copy, t.key.startsWith('claude:')]), cwds: [...new Set(argvs().filter((a) => a.argv.join(' ').includes('task_report')).map((a) => path.basename(path.dirname(a.cwd)) + '/' + path.basename(a.cwd)))].length, notes: ev('(notify)'), text: JSON.stringify(ev('live').filter((x) => x.key === LEAD && x.live && x.live.user).map((x) => x.live.user)) };`);
-  assert.match(r.said[0].text, /Started "One".*copy of its own/); assert.equal(r.part, 'lead'); assert.ok(r.allow, 'its tools need no approval'); assert.match(r.note, /You are the lead of the project "Shop"/); assert.match(r.note, /A faster shop/);
+    return { windows: [...new Set(argvs().map((a) => a.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW))], said, part: lead.TM_PROJECT, leadArgs: la.argv.join(' '), allow: la.argv.join(' ').includes('project_start_task'), note, asked, tasks: tasks().map((t) => [t.title, t.state, t.note, !!t.copy, t.key.startsWith('claude:')]), cwds: [...new Set(argvs().filter((a) => a.argv.join(' ').includes('task_report')).map((a) => path.basename(path.dirname(a.cwd)) + '/' + path.basename(a.cwd)))].length, notes: ev('(notify)'), text: JSON.stringify(ev('live').filter((x) => x.key === LEAD && x.live && x.live.user).map((x) => x.live.user)) };`);
+  assert.match(r.said[0].text, /Started "One".*copy of its own/); assert.deepEqual(r.windows, ['150000'], 'every chat is summarised early'); assert.equal(r.part, 'lead'); assert.doesNotMatch(r.leadArgs, /--tools |--strict-mcp-config/, 'the lead keeps every tool: it merges, reads, writes to other chats (Dec 30, 2026)'); assert.ok(r.allow, 'its tools need no approval'); assert.match(r.note, /You are the lead of the project "Shop"/); assert.match(r.note, /A faster shop/); assert.match(r.note, /You have every tool, but never start on the work of the project itself/); assert.match(r.note, /switching it off/);
   assert.deepEqual(r.asked, { q: 'Pick one', asking: true, needs: { ...r.asked.needs, waits: 1 }, hidden: true }); assert.deepEqual(r.tasks.map((t) => [t[0], t[1], t[3], t[4]]), [['One', 'done', true, true], ['Two', 'done', true, true], ['Three', 'done', true, true]]); assert.match(r.tasks[0][2], /^ANSWER/); assert.match(r.tasks[1][2], /PICKED Blue/); assert.equal(r.cwds, 3);
   assert.match(r.text, /news from the workers of your project/); assert.ok(r.notes.some((n) => /"Two" asks: Pick one/.test(n.body)), JSON.stringify(r.notes));
 });
@@ -63,8 +63,57 @@ test('the account of a worker runs out: its chat goes on with another one, and t
   assert.match(r.said.text, /Started "One"/); assert.equal(r.runs, 2, 'started on the one with the most room, then on the other'); assert.deepEqual([r.state, r.acct], ['done', 'main-claude'], r.note); assert.match(r.note, /ANSWER/);
 });
 
+// Dec 30, 2026: a worker on Bypass stood still over an "rm folder/*", which Claude Code asks about in that mode too
+test('a worker on Bypass is not stopped by a permission; one on Edit files still asks', () => {
+  const run = (mode) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); ${BEGIN} await start('One', '[PERM]');
+    await until(() => ['done', 'waiting'].includes(task('One').state) && task('One').key, 'its answer or its question');
+    return { state: task('One').state, note: task('One').note, asked: ev('live').some((x) => x.key === task('One').key && x.live && x.live.ask) };`);
+  const full = run('full'); assert.deepEqual([full.state, full.asked], ['done', false], full.note); assert.match(full.note, /PERM/);
+  const edit = run('edit'); assert.deepEqual([edit.state, edit.asked], ['waiting', true]);
+});
+
+// Jan 1, 2027: a chat's own helper stood still for 55 minutes over the same kind of question
+test('on Bypass a chat\'s own helper is not stopped by a permission; the chat itself, a question and Edit files still ask', () => {
+  const run = (mode, ask) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); hub.handlers.open(null, LEAD); await wait(100); hub.handlers.send(null, LEAD, ${JSON.stringify(ask)});
+    const mine = () => ev('live').filter((x) => x.key === LEAD && x.live); await until(() => mine().some((x) => x.live.ask) || (mine().length && !ev('live').filter((x) => x.key === LEAD).pop().live), 'its answer or its question');
+    return { asked: mine().some((x) => x.live.ask) };`).asked;
+  const perm = (agent) => '[PERM=' + JSON.stringify({ tool_name: 'Bash', input: { command: 'rm -f x/*' }, ...agent }) + ']'; const helper = { agent_id: 'a1' };
+  assert.equal(run('full', perm(helper)), false); assert.equal(run('full', perm({})), true); assert.equal(run('edit', perm(helper)), true);
+  assert.equal(run('full', '[PERM=' + JSON.stringify({ tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }, ...helper }) + ']'), true);
+});
+
+// Jan 1, 2027: the question of a helper still at work after the reply was dropped, so nobody saw it and the helper waited forever
+test('a helper that asks after the reply has ended gets an answer: yes on Bypass, no on Edit files', () => {
+  const run = (mode) => inChild(`hub.handlers['set-prefs'](null, LEAD, { mode: '${mode}' }); hub.handlers.open(null, LEAD); await wait(100); hub.handlers.send(null, LEAD, '[BGPERM]');
+    return { said: await until(() => (/HELPER (allow|deny)/.exec(JSON.stringify(rec)) || [])[1], 'the answer the helper got', 8000) };`).said;
+  assert.equal(run('full'), 'allow'); assert.equal(run('edit'), 'deny');
+});
+
 test('a new project from the message box: its first chat becomes the lead', () => {
   const r = inChild(`const made = await hub.handlers['project-create'](null, { name: 'Fresh', folder: REPO }); hub.handlers['set-prefs'](null, 'new', { cwd: REPO, projectId: made.id }); hub.handlers.open(null, 'new'); await wait(100); hub.handlers.send(null, 'new', 'Hello lead');
     await until(() => project().leadKey, 'the lead'); await until(() => listed(project().leadKey).project, 'the mark in the list'); const a = argvs()[0]; for (const n of ['a.txt', 'run.sh', 'x.py', 'y.msc']) { fs.writeFileSync(path.join(REPO, n), ''); await hub.handlers['open-file'](null, path.join(REPO, n)); } return { opened: ev('(open)'), shown: ev('(show)'), key: project().leadKey, part: a.argv.join(' ').includes('project_start_task'), name: listed(project().leadKey).project.name, draft: JSON.parse(JSON.stringify(ev('prefs').filter((p) => p && p.key === 'new').pop() || {})).projectId || '' };`);
   assert.deepEqual([r.opened, r.shown], [['a.txt'], ['run.sh', 'x.py', 'y.msc']], 'a click on a file never runs it'); assert.match(r.key, /^claude:/); assert.ok(r.part); assert.equal(r.name, 'Fresh'); assert.equal(r.draft === '' || r.draft === undefined || r.draft.length > 0, true);
+});
+
+test('Max requires fresh host approval, including messages sent during a run', () => {
+  const r = inChild(`
+    let calls = 0;
+    host.confirmMax = () => ++calls === 2;
+    hub.handlers['set-prefs']({ remote: true }, LEAD, { effort: 'max' });
+    const first = hub.handlers.send(null, LEAD, 'blocked text');
+    const before = argvs().length;
+    const second = hub.handlers.send(null, LEAD, '[STEP] test');
+    const args = await until(() => argvs()[0], 'approved start');
+    const third = hub.handlers['send-now'](null, LEAD, 'blocked again');
+    const audit = fs.readFileSync(path.join(DATA,'effort-history.jsonl'),'utf8');
+    return { calls, first, before, second, third, args:args.argv, audit };
+  `);
+  assert.equal(r.calls, 3);
+  assert.equal(r.first, 'refused');
+  assert.equal(r.before, 0);
+  assert.equal(r.second, 'sent');
+  assert.equal(r.third, 'refused');
+  assert.ok(r.args.includes('max'));
+  assert.match(r.audit, /remote effort picker/);
+  assert.doesNotMatch(r.audit, /blocked text|blocked again/);
 });

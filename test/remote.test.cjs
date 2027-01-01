@@ -9,10 +9,10 @@ const { create } = require('../src/remote');
 const guestLib = require('../src/guests');
 
 // a guest's PC: its own guests.json, a window that keeps its events, and the host's gateway behind `post`
-async function rig(f) {
+async function rig(f, before) { // before: what is on the host's disk before it starts
   const p = makePc(); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-remote-')); let hold = null; let down = false; let r = null; const evs = []; const local = []; const menus = [];
   try {
-    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); await p.start();
+    const shop = p.chat('shop', [['hello', 'hi there']]); const other = p.chat('other', [['private', 'things']]); if (before) before(p, shop); await p.start();
     const store = guestLib.create({ dataDir: dir });
     const post = async (_url, cookie, body) => { if (hold) await hold; if (down) throw new Error('down'); const r = await p.request('POST', '/m/g/api', { host: 'tasmeer.example.com', headers: { origin: 'https://tasmeer.example.com', 'content-type': 'application/json', cookie }, body }); return { status: r.status, json: r.json, cookie: String(r.headers['set-cookie'] || '') }; };
     r = create({ emit: (ch, d) => evs.push([ch, d]), store: () => store, post, back: () => local.push('back'), menu: (m) => menus.push(m), sure: async () => true, every: 150 });
@@ -88,6 +88,14 @@ test('the guest works there as at home: answers, terminal, a file, a new name, a
   await x.p.host.do('guests', 'right', id, 'terminal', false); await new Promise((r) => setTimeout(r, 400)); assert.match((await x.call('term-new', key)).error, /host/); await until(async () => { await x.call('chat-menu', key); return !x.menus.at(-1).some((i) => i.label === 'Terminal'); }, 5000, 'the menu without it'); assert.deepEqual(x.local, []);
 }));
 
+test('an answer that cannot be given says why: the host is off, or has switched it off; one for a question that is gone is just not taken (Dec 29, 2026)', () => rig(async (x) => {
+  await x.r.join(x.link, 'Pat'); const id = await x.letIn(); await until(() => (x.last('sessions') || []).length === 1, 5000, 'the list'); const { key } = x.last('sessions')[0]; await x.call('open', key); await until(() => (x.last('view') || {}).key === key, 5000, 'the chat');
+  assert.equal(await x.call('send', key, '[ASK] choose', []), 'sent'); await until(() => { const l = x.last('live'); return l && l.live && l.live.ask; }, 15000, 'the question'); const { ask } = x.last('live').live; const say = (to) => x.call('answer', key, to, { decision: 'allow', answers: { 'Pick one': 'Red' } });
+  x.down(true); assert.match((await say(ask.id)).error, /cannot be reached/); x.down(false);
+  await x.p.host.do('guests', 'right', id, 'answer', false); assert.match((await say(ask.id)).error, /switched that off/); await x.p.host.do('guests', 'right', id, 'answer', true);
+  assert.equal(await say('gone'), false); assert.equal(await say(ask.id), true, 'and then it goes through'); await until(() => x.evs.some(([c, d]) => c === 'append' && /PICKED Red/.test(JSON.stringify(d))), 15000, 'it went on');
+}));
+
 test('the projects of the shared folder: the Tasks panel has them, a new one starts there, workers run with what the guest may set', () => rig(async (x) => {
   await x.p.host.call('project-create', { name: 'Theirs', folder: x.other.cwd, leadKey: x.other.key }); await x.p.host.call('project-create', { name: 'Shop', folder: x.shop.cwd, leadKey: x.shop.key });
   await x.r.join(x.link, 'Pat'); const id = await x.letIn(); await until(() => (x.last('projects') || []).length === 1, 5000, 'the project'); const [p] = x.last('projects'); assert.equal(p.name, 'Shop'); assert.equal(p.folder, 'shop'); await until(() => (x.last('sessions') || []).length === 1, 5000, 'the list'); assert.equal(p.leadKey, x.last('sessions')[0].key); assert.equal(x.last('sessions')[0].project.name, 'Shop');
@@ -97,3 +105,15 @@ test('the projects of the shared folder: the Tasks panel has them, a new one sta
   await x.call('set-prefs', 'new', { cwd: 'shop', projectId: n.id }); assert.equal(x.last('chat-prefs').projectId, n.id); assert.equal(await x.call('send', 'new', 'lead it', []), 'sent'); await until(() => (x.last('projects').find((y) => y.id === n.id) || {}).leadKey, 8000, 'its lead');
   assert.match((await x.call('project-task', 'nope', 't', 'stop')).error, /not shared/); assert.deepEqual(x.local, []);
 }));
+
+test('a worker\'s chat is under its lead, and a picture the model showed is seen; nothing else can be fetched (Dec 30, 2026)', () => { let w; let pic; return rig(async (x) => {
+  await x.r.join(x.link, 'Pat'); await x.letIn(); const rows = await until(() => (x.last('sessions') || []).length === 2 && x.last('sessions'), 5000, 'both chats'); const lead = rows.find((r) => r.key.endsWith(x.shop.key)); const sub = rows.find((r) => r.key.endsWith(w.key));
+  assert.equal(sub.parent, lead.key); assert.equal(sub.worker.title, 'Draw it');
+  x.call('open', sub.key); await until(() => (x.last('view') || {}).key === sub.key && x.last('view').items.some((i) => i.role === 'files'), 5000, 'its words and the picture');
+  assert.equal(await x.call('picture', sub.key, pic), 'data:image/png;base64,' + Buffer.from('a picture').toString('base64'));
+  assert.equal(await x.call('picture', sub.key, path.join(path.dirname(pic), 'secret.png')), ''); assert.equal(await x.call('picture', sub.key, path.join(path.dirname(pic), 'notes.txt')), ''); assert.deepEqual(x.local, []);
+}, (p, shop) => {
+  const dir = path.join(p.tmp, 'out'); fs.mkdirSync(dir); pic = path.join(dir, 'a.png'); const txt = path.join(dir, 'notes.txt'); fs.writeFileSync(pic, 'a picture'); fs.writeFileSync(txt, 'words'); fs.writeFileSync(path.join(dir, 'secret.png'), 'not shown');
+  w = p.chat(path.join('shop', 'copy'), [['draw', ['here', { type: 'tool_use', id: 'toolu_f', name: 'mcp__tasmeer_multi__send_user_file', input: { files: [pic, txt] } }]]]);
+  fs.writeFileSync(path.join(p.data, 'projects.json'), JSON.stringify({ projects: [{ id: 'p1', name: 'Shop', goal: '', folder: shop.cwd, leadKey: shop.key, where: 'folder', worker: {}, memory: [], createdAt: 1, tasks: [{ id: 't1', title: 'Draw it', brief: 'draw', state: 'done', key: w.key, createdAt: 1, after: [], log: [] }] }] }));
+}); });

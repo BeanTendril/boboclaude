@@ -81,6 +81,10 @@ A removed device: its sockets close at once, its tickets die, and each call, eve
 | `send` | `{ clientId, key, text, attachments? }` | `SendResult` |
 | `stop` | `{ key }` | `{}` the reply and its background work, as Stop on the PC |
 | `unqueue` | `{ key, id }` | `{ removed }` |
+| `my-todo` | `{ key }` | `MyTodo`: the person's own to-do list, the one in the window's side panel (Jan 1, 2027). Not the chat's `todo`, which is the AI's |
+| `my-todo-set` | `{ key, op, id?, text?, prompt?, on?, mode? }` `op`: `add`, `edit`, `on`, `remove`, `mode`. One change, never the whole list, so lines added elsewhere stay | `MyTodo` |
+| `my-todo-prompt` | `{ key, id }` Claude writes the prompt and the PC stores it; up to three minutes | `MyTodo` |
+| `my-todo-run` | `{ key }` sends the ticked ones that have a prompt to the chat | `{}` |
 | `answer` | `{ key, askId, decision: allow\|deny, answers?, message? }` | `{ ok }`; `ok:false`: answered already |
 | `set-chat` | `{ key, accountId?, model?, effort?, mode? }` | `{ chat }`; `mode` (also of `chat-new`): `ask`, `plan`, `edit`, `full` |
 | `projects` | `{}` | `{ projects }`; from then on the event `projects` brings all of them after each change |
@@ -173,6 +177,7 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 - `memory` (Dec 27, 2026) is what Claude Code or Codex itself wrote last, never a guess: show it from 80%, as the PC does. `compact` sends Claude Code's `/compact`: it is a short reply of its own
   (`live`), after it the number is small or null. It cannot be taken back, so ask once. `compact: false`: GPT answers next (Codex makes room by itself), or Claude has first to hear what GPT did.
 - `todo` (Dec 27, 2026) is the chat's own list, from the calls that keep it (Claude's tasks or to-do list, GPT's plan), in the chat's order; the one touched last counts. Nothing is made up: a
+- `MyTodo` (Jan 1, 2027): `{ mode: one or agents, items: [{ id, text, prompt, on, by? }] }`. What a run finished leaves the list by itself; the rest stays. A PC app from before these calls answers `not-allowed`, and the phone then says the PC app needs an update.
   list that was last touched far back in a very long chat may be null. When a reply was stopped, `now` stays where it was: read it together with `Chat.state`.
 - `thinking` text is never sent: the phase is all the phone gets.
 
@@ -190,6 +195,7 @@ Line = [' '|'+'|'-', number before | null, number after | null, text]
 | `reset` | `{ key }` history changed under it (rewind): open it again | who has the chat open |
 | `live` | `{ key, live, background, memory?, todo? }` at most 5 a second | who has the chat open |
 | `queue` | `{ key, queue }` all that waits, also when a message went into the running reply (`sent-in`), when Claude has read it, and when it was taken back | who has the chat open |
+| `my-todo` | `{ key }` the person's own to-do list changed: read it again | who has the chat open |
 
 ### Notifications (Dec 27, 2026)
 While it runs the app keeps its own connection open; for a phone whose app is not running see "Notifications" below. In the background it calls `chat-close` first; from then on only `chats` and `accounts` come, and that is enough. Measured with the
@@ -275,7 +281,7 @@ only what is new: a call and its result may lie on two pages. A run's `tool-done
 ## Accounts on and off, and around the message box (Dec 27, 2026)
 
 `account-off` `{ id, off }` answers `{ accounts }`: the window's own switch. An `Account` that is off carries `off: true` and is refused by `set-chat` and `chat-new`.
-`chat-around` `{ key }` answers `{ branch, pony: null | { level, cost, minutes } }`: the branch of the chat's folder and ponytail's numbers, for the open chat only. The folder's path never goes to the phone.
+`chat-around` `{ key }` answers `{ branch, pony: null | { level, cost, minutes } }`: the branch of the chat's folder and ponytail's numbers, for the open chat only. The phone app shows only the branch since Jan 1, 2027; `pony` stays for older ones. The folder's path never goes to the phone.
 
 ## Notifications (Dec 27, 2026)
 

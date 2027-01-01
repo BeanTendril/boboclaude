@@ -12,7 +12,6 @@ const lead = [{
     after: { type: 'array', items: { type: 'string' }, description: 'Ids of tasks that must be done before this one starts.' },
     account: { type: 'string', description: 'Only when the user named one: an account email, claude, or codex (Gemini cannot be a worker). Default: the Claude account with the most room left.' },
     model: { type: 'string', description: 'Only when the user asked for one, or for a task that is plainly small. Default: the model of this chat.' },
-    effort: { type: 'string', description: 'low, medium, high, xhigh or max. Default: the effort of this chat.' },
     own_copy: { type: 'boolean', description: "false: work in the project's folder itself instead of a copy (nothing to change in the code, or files that are not in git)." },
   }, required: ['title', 'brief'] },
 }, {
@@ -29,7 +28,7 @@ const lead = [{
   inputSchema: { type: 'object', properties: { task: { type: 'string', description: 'The id of the task, or its exact title.' }, state: { type: 'string', enum: ['done', 'review', 'waiting'] }, title: { type: 'string' }, note: { type: 'string', description: '1 to 4 plain sentences for the user.' } }, required: ['task'] },
 }, {
   name: 'project_remember',
-  description: 'Save one lasting rule or decision of the user for this project ("Always target main"). Every worker that starts later gets it, and so do you. The user sees the list and can remove a line.',
+  description: 'Save one lasting rule or decision of the user for this project ("Always target main"). Prefix shared rules with Global: so all workers receive them. Other notes are matched to the task. The user sees the list and can remove a line.',
   inputSchema: { type: 'object', properties: { line: { type: 'string', description: 'One plain sentence.' } }, required: ['line'] },
 }];
 const worker = [{

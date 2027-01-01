@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const { hideIn } = require('./todo');
 
 const HOME = os.homedir();
 const CONV_DIR = path.join(HOME, '.gemini', 'antigravity', 'conversations');
@@ -482,4 +483,6 @@ function nameLastReply(items, code) { // the chat file records which model wrote
   return items;
 }
 
-module.exports = { installed, list, items, run, rename, setArchived, annotationArchived, models, defaultModel, refreshModels, modelsFromStatus, loadCatalog, nameLastReply, quota, serviceKey, ensureService, pickService, idleStop, stillOwn, init, quit, CONV_DIR, APP_EXE, LS_EXE };
+// for reading: run() above still gives the hub the finished numbers of a to-do run (Jan 1, 2027)
+const shownItems = async (file) => { const r = await items(file); return { ...r, items: hideIn(r.items) }; };
+module.exports = { installed, list, items: shownItems, run, rename, setArchived, annotationArchived, models, defaultModel, refreshModels, modelsFromStatus, loadCatalog, nameLastReply, quota, serviceKey, ensureService, pickService, idleStop, stillOwn, init, quit, CONV_DIR, APP_EXE, LS_EXE };

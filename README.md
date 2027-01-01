@@ -29,7 +29,7 @@ No keys or accounts come with it: everything stays yours, on your computer. Phon
 
 **Windows, older than 1.4.2:** close the app, download the new `.exe` from [the latest release](https://github.com/BeanTendril/boboclaude/releases/latest) and use that one from now on. Your chats, accounts and settings stay where they are.
 
-**Phone:** the phone app does not update itself. When a release has a newer `.apk`, install it over the old one; the pairing stays. (An `.apk` you built yourself is signed with your key: build the new version yourself too.)
+**Phone:** the phone app looks for a newer version when you open it and shows **Update** above the chats. The first time, Android asks you to let it install apps. **Phone app 1.5.2 or older:** it cannot do this yet, so install the newest `.apk` over it once; the pairing stays. (An `.apk` you built yourself is signed with your key, so it does not take these updates: build the new version yourself too.)
 
 ## What's new
 
@@ -152,7 +152,16 @@ is told to carry on from where it stopped, so nothing is done twice. Agents stil
 work on the old account are never stopped; that carry-on waits for them, which is seconds once that account is
 out. A passing rate limit (an API 429) moves nothing, and an account you pick yourself always wins. New chats and
 helpers start on the new account too. It never moves a chat to an account that uses your own API key (that is
-billed per message) and stays put when no other account has room.
+billed per message) and stays put when no other account has room. An account a long reply ran out on earlier counts
+again once it has had its reset. The new account has to read the whole chat once, at full price, so Claude Code sums a
+chat up at about 150,000 tokens (set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` yourself for another size).
+A long Claude chat at work hands itself over before that: at 5% left (10% when several chats run on the account) it
+finishes its step, writes what is done and what is next, is shortened on the old account, and goes on by itself on the
+new one from the summary. While something still works in its background, it goes on where it is. A long chat that is
+resting is shortened on its old account too, once that has 10% or less left (within an hour of its last reply). When a
+long chat changes account at your next message, also by your own pick, it is shortened first and the message waits for
+that: on the old account if it still can, else on the new one with Sonnet, as somebody has to read the chat once. A chat
+on Max does none of this, as Max is asked for at each message.
 
 **Set it in the account picker.** Open the pill in the [message box](#the-message-box-one-bar-one-pill) (the account, model and effort): under the accounts, "Auto-switch"
 shows the picked account's rule in one line and opens to it. Two sliders set how much may be left before its
@@ -239,7 +248,8 @@ a hidden helper but a chat of its own, with its own history, that you can open a
   model, effort and mode of every worker that starts from then on. It holds whatever the lead names; in the cloud only the account counts.
 - **It remembers.** A rule you state once ("always target main") goes into the project, and every later worker gets it. See, add or remove
   them in **Context**.
-- **It cannot run away.** On this PC a worker has the lead's rights, unless you set others under **Workers**. In the cloud it runs commands without asking, on Claude's
+- **It cannot run away.** On this PC a worker has the lead's rights, unless you set others under **Workers**. On Bypass it is never stopped for a permission,
+  also not for the few commands Claude Code asks about in that mode (`rm folder/*`); the never-allow list still holds. In the cloud it runs commands without asking, on Claude's
   machine and a copy of the project, so a lead that is not on Full asks you once per project first. A lead in Ask mode starts nothing, and after
   twelve tasks without a word from you it stops and asks.
 
@@ -252,8 +262,8 @@ The message box is 736 px wide, centred, with one bar under the text. At the lef
 drop works too) and, once you type, **Stash** and **Stashed (n)**. At the right, in this order: the **mode** as a
 small chip, only when it is not the usual "Bypass (auto)" (a pencil and "Edit files", or a shield and "Ask only"; a
 click opens the pill's popover); a red chip that names a limit with 10% or less left, such as "5-hour 7% left"; the
-**who-answers pill**; the **mic** (talk to type, or double-click the
-box); and **send** (a round button; the square **Stop** while a reply works; **Send now** beside it when a reply
+**who-answers pill**; and
+**send** (a round button; the square **Stop** while a reply works; **Send now** beside it when a reply
 runs and you typed something).
 
 The **pill** shows the account's seat token (with its usage ring), the model and the effort word. One click (or
@@ -727,10 +737,12 @@ screen.
 - **Continue at reset.** A chat that a usage limit stopped, where no other account of its kind had room, can carry on by
   itself: **Continue at reset** on its row in "Needs you" and in a bar above the message box (it is opt-in for each chat;
   Unattended runs has a default for chats stopped from now on, off at first). The row then says **Continues at 3:40 PM**
-  with a Cancel. A minute after the account's reset the app sends `continue`, or the message that was stopped if none of
-  it ran. It never sends if you wrote to the chat yourself since (here or in another app), and it gives up after three
-  tries in a row that hit the limit again. The reset time is the one the app already keeps for the account (under
-  Accounts); if it is not known yet the row says so.
+  with a Cancel. The time is that of the first account to have room again, out of all the switched-on ones of the chat's
+  kind (Claude for Claude, Codex for Codex), and the chat goes on there; with Auto-switch off it waits for its own. A
+  minute after the reset the app sends `continue`, or the message that was stopped if none of it ran. It never sends if
+  you wrote to the chat yourself since (here or in another app), and it gives up after three tries in a row that hit the
+  limit again. The reset times are the ones the app already keeps for the accounts (under Accounts); if none is known
+  yet the row says so.
 ### Memory and learning
 
 Four things that make the chats remember, and let you take a chat with you:
@@ -920,7 +932,7 @@ page nor another program can drive your browser through them. It never types int
 ### The rest
 
 Files a run shows you as cards, model and effort pickers per chat (in the message box's pill), slash commands and skills,
-attachments by paste or drop, voice typing, read-aloud, and dark and light themes.
+attachments by paste or drop, read-aloud, and dark and light themes.
 
 ![The light theme](docs/light.png)
 
@@ -1042,6 +1054,8 @@ nothing about you. Telegram and phone messages go out only if you set them up.
 
 - **Permissions:** new chats start in **Full access** (Claude Code's `bypassPermissions`) because that
   is how its author works. Switch to Edit files or Ask only in the pill's popover (Mode) if you want prompts.
+  In Full access a chat's own helpers are never stopped for a permission; the never-allow list still holds. In the other modes a helper
+  that asks after the reply has ended is told no, and the chat reports what was left out.
 - **Chats messaging chats:** one chat can set another to work, with that chat's permissions. Chats in
   Ask only cannot; a loop of chats messaging each other stops after 6 in a row.
 - **Helpers:** a helper works in the chat's folder with the chat's permissions, so in a Full access chat

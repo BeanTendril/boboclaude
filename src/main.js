@@ -58,6 +58,7 @@ const remote = require('./remote').create({ emit: toWindow, menu: (items) => sho
 const desktopHost = {
   emit: (ch, d) => { const e = remote.pass(ch, d); if (e) toWindow(ch, e.d); }, // on the Remote tab the window hears nothing of this PC's chats
   menu: showMenu,
+  confirmMax: opts => !!win && !win.isDestroyed() && dialog.showMessageBoxSync(win, opts) === 1,
   message: async (opts) => { if (win) return dialog.showMessageBox(win, opts); hostLog(`not shown, no window is open: ${opts.message}`); return { response: opts.cancelId ?? 0 }; }, // nobody is there to answer: that is a no
   async saveText(name, text) { // export: pick where, write it, show it in its folder
     const r = process.env.CLAUDE_MULTI_TEST_CONFIRM ? { filePath: path.join(root(), 'export-test.md') } : await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Markdown', extensions: ['md'] }] });
@@ -112,7 +113,7 @@ for (const [name, fn] of Object.entries(hub.handlers)) {
   const own = name !== 'open' ? fn : (...a) => { const r = fn(...a); const then = whenOpened; whenOpened = null; if (then) then(); return r; };
   ipcMain.handle(name, (...a) => remote.route(name, own, a));
 }
-// Windows voice: typing by voice and reading the last reply aloud (desktop only).
+// Windows voice: reading the last reply aloud (desktop only).
 // Settings > Connect phone (Dec 28, 2026). Here and not in the hub: the server and the phone run that one too.
 for (const [name, fn] of Object.entries(require('./phonesetup').create(root, () => !!gateway))) ipcMain.handle('phone-' + name, (_e, a) => fn(a));
 // Settings > Work together (Dec 28, 2026; docs/guests.md): also only here, so neither a phone nor a guest can let anybody in
@@ -125,7 +126,6 @@ const SHARE = {
   invite({ cwd, hours }) { if (!shareNow().ready) return { error: 'Give this PC an address first: Phone > Set up.' }; const r = hub.guests.invite(cwd, hours); return r.error ? r : { url: `https://${phone.publicHost}/m/g/#${r.token}` }; },
 };
 for (const [name, fn] of Object.entries(SHARE)) ipcMain.handle('share-' + name, (_e, a) => fn(a));
-ipcMain.handle('voice-type', () => { if (win) { win.show(); win.focus(); } setTimeout(() => voice.startVoiceTyping(), 120); return 'windows'; });
 ipcMain.handle('speak-last', (_e, key) => { if (remote.active()) return false; if (voice.isSpeaking()) { voice.stopSpeaking(); return false; } hub.readLastReply(key); return true; });
 ipcMain.handle('stop-speaking', () => voice.stopSpeaking());
 

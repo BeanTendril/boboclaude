@@ -129,7 +129,6 @@ These come in later phases:
 
 - Gemini (Antigravity);
 - the browser tools;
-- voice typing;
 - attaching files and photos from the phone;
 - notifications when the app is closed;
 - your PC's own chats.

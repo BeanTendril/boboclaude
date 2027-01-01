@@ -7,7 +7,6 @@ const fs = require('fs');
 const path = require('path');
 const I = require('../../src/mobile/items');
 const { CallError, bad, gone } = require('./errors');
-const { runAsWritten } = require('../../src/todo');
 const { applyDelta } = require('../../src/ui/term-core');
 
 const TEXT_MAX = 6000; const ITEMS = 80; const PER_SECOND = 20; const VIEW_MS = 60e3; const FILE_MAX = 10 * 1024 * 1024; const PARTS_PER_SECOND = 60;
@@ -15,6 +14,7 @@ const TEXT_MAX = 6000; const ITEMS = 80; const PER_SECOND = 20; const VIEW_MS = 
 const HUB = new Map([['write', ['unqueue', 'queue-send-now', 'read-now', 'take-back']], ['terminal', ['term-open', 'term-new', 'term-buffer', 'term-run', 'term-input', 'term-eof', 'term-stop', 'term-close', 'term-clear']],
   ['changes', ['changes', 'changes-file', 'changes-refresh', 'changes-commit', 'changes-push', 'changes-pr-create', 'changes-pr', 'changes-draft', 'review-add', 'review-remove', 'review-clear', 'pr-watch', 'pr-watch-dismiss', 'checkpoints', 'checkpoint-info', 'checkpoint-now', 'rewind', 'rewind-redo']]].flatMap(([r, l]) => l.map((n) => [n, r])));
 const EVENTS = { term: 'terminal', 'term-status': 'terminal', 'changes-count': 'changes', checkpoints: 'changes', review: 'changes', 'pr-watch': 'changes' };
+const PICTURES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp', '.bmp': 'bmp', '.svg': 'svg+xml' };
 const sha = (s) => crypto.createHash('sha256').update(s).digest('base64');
 
 function createGuestDoor({ client, publicHost, log }) {
@@ -127,6 +127,13 @@ function createGuestDoor({ client, publicHost, log }) {
       if (a.low <= w.low && w.v.start > 0) { const l = forWindow(client.reader.older(w.v)); w.items.unshift(...l); w.low -= l.length; }
       return { items: w.items.slice(0, Math.max(0, a.low - w.low)), low: w.low, more: w.v.start > 0 };
     },
+    // a picture the chat itself showed (Dec 30, 2026): only a path that stands in it as a shown file, so nothing else on this PC can be asked for
+    async picture(g, a) {
+      mine(g, a.key); const w = await plainOf(a.key); const type = typeof a.path === 'string' && PICTURES[path.extname(a.path).toLowerCase()];
+      if (!type || !w.items.some((i) => i.role === 'files' && i.files.includes(a.path))) throw gone('That picture is not in this chat.');
+      let b; try { if ((await fs.promises.stat(a.path)).size > FILE_MAX) throw new CallError('too-big', 'That picture is too big.'); b = await fs.promises.readFile(a.path); } catch (e) { if (e instanceof CallError) throw e; throw gone('That picture is not on the PC any more.'); }
+      return { picture: `data:image/${type};base64,${b.toString('base64')}` };
+    },
     start(g, a) {
       need(g, 'write'); const text = textOf(a); const base = fresh(g); const p = { ...base, ...allowed(g, picks(a.pick), base.mode) };
       const lead = a.project ? projectsOf(g).find((x) => x.id === a.project && !x.leadKey) : null; const key = p.accountId && client.newChat({ ...p, cwd: g.cwd }, text); if (key && lead) client.project('lead', lead.id, key);
@@ -172,7 +179,7 @@ function createGuestDoor({ client, publicHost, log }) {
     async fork(g, a) { mine(g, a.key); need(g, 'organise'); const r = await client.fork(a.key); return r.error ? { error: r.error } : { key: r.key }; },
     async delete(g, a) { mine(g, a.key); need(g, 'delete'); const error = await client.remove(a.key); plain.delete(a.key); views.delete(a.key); return error ? { error } : {}; },
     todo(g, a) {
-      mine(g, a.key); need(g, 'write'); if (a.op === 'run') { const t = runAsWritten(client.guestTodo(a.key)); if (!t) throw bad('Tick at least one first.'); return relay(g, a.key, t); }
+      mine(g, a.key); need(g, 'write'); if (a.op === 'run') { const r = client.runTodo(a.key, (text) => relay(g, a.key, text)); if (!r) throw bad('Tick at least one first.'); return r; }
       const op = { op: a.op, id: String(a.id || ''), by: g.name }; if (!['add', 'on', 'remove', 'save'].includes(a.op)) throw bad('No such change.');
       if (a.op === 'add') op.text = words(a.text, 2000); if (a.op === 'on') op.on = a.on === true; if (a.op === 'save') { if (!Array.isArray(a.seen)) throw bad('No such change.'); op.list = a.list; op.seen = a.seen; } return client.guestTodo(a.key, op) ? {} : { error: 'That did not work.' };
     },

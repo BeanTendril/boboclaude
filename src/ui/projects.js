@@ -38,12 +38,12 @@
   const MODES = [['full', 'Bypass permissions'], ['edit', 'Edit files'], ['ask', 'Ask only']]; const accountsNow = () => (typeof accounts === 'object' && accounts ? accounts : []);
   function workerWords(p) {
     const w = p.worker || {}; const a = w.accountId && accountsNow().find((x) => x.id === w.accountId); const cap = (t) => t[0].toUpperCase() + t.slice(1);
-    return [a && a.label, w.model && ((accountsNow().flatMap((x) => (x.models && x.models.options) || []).find((o) => o.value === w.model) || {}).label || w.model), w.effort && cap(w.effort), w.mode && MODES.find(([v]) => v === w.mode)[1]].filter(Boolean).join(', ') || 'same as lead';
+    return [a && a.label, w.model && ((accountsNow().flatMap((x) => (x.models && x.models.options) || []).find((o) => o.value === w.model) || {}).label || w.model), w.effort && cap(w.effort), w.mode && MODES.find(([v]) => v === w.mode)[1]].filter(Boolean).join(', ') || 'lead settings, default effort';
   }
   function workerMenu(p, at) {
     const w = p.worker || {}; const acct = accountsNow().find((x) => x.id === (w.accountId || p.leadAccount)); const info = (acct && acct.models) || {}; const opts = info.options || []; const m = acct && acct.engine === 'codex' ? opts.find((o) => o.value === (w.model || info.default)) : null; const efforts = m && m.efforts && m.efforts.length ? m.efforts : (info.efforts && info.efforts.options) || [];
     const run = []; const set = async (x) => { const r = await M.projectUpdate(p.id, { worker: { ...w, ...x } }); if (r && r.error && window.tmUI) window.tmUI.toast(r.error); };
-    const pick = (label, k, list, x = {}) => ({ id: 's' + k, label, sub: [['', 'Same as the lead chat'], ...list].map(([v, text]) => ({ id: String(run.push(() => set({ ...x, [k]: v })) - 1), type: 'radio', label: text, checked: (w[k] || '') === v })) });
+    const pick = (label, k, list, x = {}) => ({ id: 's' + k, label, sub: [['', k === 'effort' ? (acct?.engine === 'claude' && !acct.byok ? 'Medium' : 'Engine default') : 'Same as the lead chat'], ...list].map(([v, text]) => ({ id: String(run.push(() => set({ ...x, [k]: v })) - 1), type: 'radio', label: text, checked: (w[k] || '') === v })) });
     const items = [{ id: 'h', label: 'Workers that start from now on', head: true, enabled: false }, pick('Account', 'accountId', accountsNow().filter((x) => (x.engine === 'claude' || x.engine === 'codex') && x.signedIn && !x.off).map((x) => [x.id, x.label]), { model: '', effort: '' }), pick('Model', 'model', opts.filter((o) => o.value).map((o) => [o.value, o.label]), { effort: '' }), ...(efforts.length ? [pick('Effort', 'effort', efforts.map((o) => [o.value, o.label]))] : []), pick('Mode', 'mode', MODES), { type: 'separator' }, { id: 'c', label: "In Claude's cloud only the account counts", head: true, enabled: false }];
     window.TMMenu.open({ items, at: { anchor: at.getBoundingClientRect() }, onPick: (id) => { if (run[id]) run[id](); } });
   }

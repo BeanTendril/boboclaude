@@ -155,7 +155,7 @@ html.phone .bar { flex-wrap: wrap; min-height: 44px; gap: 0 2px; margin-left: 0;
 html.phone .bar-l, html.phone .bar-r { display: contents; }
 html.phone .bar::before { content: ""; order: 0; flex: 1 1 0; min-width: 0; }
 html.phone #attach-btn, html.phone #dot-who { order: -1; }
-html.phone #mode-chip { order: 1; } html.phone #low-chip { order: 2; } html.phone #who-pill { order: 3; } html.phone #mic { order: 4; } html.phone #go-now { order: 5; } html.phone #go { order: 6; }
+html.phone #mode-chip { order: 1; } html.phone #low-chip { order: 2; } html.phone #who-pill { order: 3; } html.phone #go-now { order: 5; } html.phone #go { order: 6; }
 html.phone #stashbar { order: 9; flex: 1 0 100%; margin: 0; }
 html.phone .bar .icon-btn { width: 44px; height: 44px; }
 html.phone .who-pill { height: 44px; padding: 0 8px 0 6px; font-size: 14px; border-radius: 12px; }

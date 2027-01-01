@@ -212,3 +212,17 @@ test('the window can tell that the chat went another way from where it ended bef
   fs.appendFileSync(f, JSON.stringify(asst('00000000-0000-4000-8000-000000000001', 'orphan')) + '\n'); // a line whose parent is not in the file
   assert.strictEqual(branch.view(f).wentAnotherWay(a2.uuid), false, 'no common point: not called a rewind');
 });
+
+// Dec 30, 2026: the window froze 1-3 s at every look into a big chat, because only 6 indexes were kept and each one was rebuilt whole.
+test('many chats looked at in turn are each read once, and warm() reads them ahead', async () => {
+  const make = (tag) => Array.from({ length: 10 }, (_, i) => { const a = user(null, 'q' + i); return write(tag + i, [a, asst(a.uuid, 'a' + i)]); });
+  const seen = make('turn'); const ahead = make('ahead');
+  for (const f of seen) branch.view(f);
+  await branch.warm(ahead);
+  const real = fs.openSync; let opened = 0; fs.openSync = (...a) => { opened += 1; return real(...a); };
+  try { for (const f of [...seen, ...ahead]) assert.ok(branch.view(f)); } finally { fs.openSync = real; }
+  assert.strictEqual(opened, 0);
+  const fresh = user(null, 'x'); const y = asst(fresh.uuid, 'y'); const plain = write('w-a', [fresh, y]);
+  await branch.warm([plain, path.join(dir, 'not-there.jsonl')]);
+  assert.deepStrictEqual(await shown(plain), ['x', 'y']);
+});

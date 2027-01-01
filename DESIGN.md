@@ -68,7 +68,7 @@ glance; dark mode by default; nothing removed.
 | Popover | dropdown, slash, menu | content | 12 px, items 7 px (12 minus 5 inset) | items |
 
 Rules for what the line above the composer says, in priority order: 1) the chat's file was archived,
-2) something else wrote to this chat in the last minute, 3) voice typing is listening. Usage sits
+2) something else wrote to this chat in the last minute. Usage sits
 under the composer, never inside it.
 
 ## The signature

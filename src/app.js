@@ -125,7 +125,7 @@ function chatFacts(s, where) {
     'Right-click: pin, star, rename, folders, delete. Drag to move.',
   ].filter(Boolean).join('\n');
   const fresh = done && freshDone[s.key] && performance.now() - freshDone[s.key] < 1700 ? freshDone[s.key] : 0; // the done dot's one-time spring
-  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames !== true, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
+  const sig = JSON.stringify([s.key, titleOf(s), s.engine, !!(cur && s.key === cur.key), working, done, !!s.waiting, !!s.asking, s.askKind || '', !!s.limited, s.cont ? [s.cont.on, s.cont.at, s.cont.workers] : 0, s.wt ? s.wt.branch + (s.wt.gone ? '!' : '') : '', isStarred(s), isArchived(s), !!s.archivedFile, draft, ago(s.updated), where, tip, fresh, s.agents || 0, org.folderNames !== true, s.project ? [s.project.words, s.project.waits] : 0]); // + Folder names off (Dec 21, 2026, round 2)
   return { mt, working, done, draft, tip, sig };
 }
 function chatRow(s, where, facts = chatFacts(s, where)) {
@@ -318,7 +318,7 @@ function renderSide() {
     const nAsk = needs.filter(waitsOn).length; const nLim = needs.length - nAsk;
     const sub = [nAsk ? `${nAsk} waiting for your answer` : '', nLim ? `${nLim} stopped by a usage limit` : ''].filter(Boolean).join(', ');
     add(headFor('__needs', 'Needs you', needs.length, { icon: 'alert', title: sub, cls: 'sect' }));
-    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
+    if (!collapsed.__needs) { add(kept('needs-sub', sub, () => el('div', 'needs-sub', sub))); for (const s of needs) { addRow(s, 'needs'); const cr = window.schedUI && s.limited && s.cont ? kept('cont:' + s.key, JSON.stringify([s.cont.on, s.cont.at, s.cont.workers]), () => window.schedUI.contRow(s)) : null; if (cr) add(cr); } } // "Continue at reset" under a limit row (Dec 18, 2026)
     for (const s of needs) placed.add(s.key);
     // Dec 27, 2026: one clay box holds the whole section, instead of a tint on each row
     const inside = nodes.splice(from); const wrap = kept('needs-box', '', () => el('div', 'needs-box'));
@@ -665,6 +665,8 @@ function renderRelay(p) { // a message this chat sent another chat, or a chat it
 // ---------- files a run showed you, questions it asked, plans it proposed (from the chat file) ----------
 const IMG = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
 const fileUrl = (p) => (window.tmRemote && window.tmRemote.on ? 'data:,' : 'file:///' + String(p).replace(/\\/g, '/').split('/').map((s, i) => (i === 0 && /^[A-Za-z]:$/.test(s) ? s : encodeURIComponent(s))).join('/')); // a path another PC sent is never opened here (Dec 28, 2026)
+// On Remote the other PC is asked for a picture its chat showed (Dec 30, 2026)
+const drawPicture = (im, p) => { if (!(window.tmRemote && window.tmRemote.on && M.picture && cur)) { im.src = fileUrl(p); return; } im.dataset.of = p; M.picture(cur.key, p).catch(() => '').then((u) => { if (im.dataset.of === p) im.src = u || 'data:,'; }); };
 // Files you attached (Nov 25, 2026): the app sends their paths after your words ("Attached file(s) (open
 // from these paths):" and a "- path" line each), so Claude, Codex or Gemini can open them. In the chat they
 // show as the files themselves, as the Claude app shows them: pictures whole above your words, other files
@@ -712,15 +714,15 @@ function renderFiles(p) {
     const name = f.split(/[\\/]/).pop(); const ext = (name.includes('.') ? name.split('.').pop() : '').toUpperCase().slice(0, 5) || 'FILE';
     const isImg = IMG.test(f); const card = el('div', 'fcard' + (isImg ? ' img' : '')); card.title = f;
     if (isImg) {
-      const im = document.createElement('img'); im.className = 'fthumb'; im.alt = name; im.loading = 'lazy'; im.src = fileUrl(f);
+      const im = document.createElement('img'); im.className = 'fthumb'; im.alt = name; im.loading = 'lazy';
       im.onerror = () => { card.classList.remove('img'); card.classList.add('missing'); im.replaceWith(el('span', 'file-ext', ext)); };
-      im.onclick = () => { if (M.openFile) showPicture(f); }; card.append(im);
+      im.onclick = () => { if (M.openFile) showPicture(f); }; drawPicture(im, f); card.append(im);
     } else card.append(el('span', 'file-ext', ext));
     const info = el('div', 'finfo'); info.append(el('span', 'file-name', name), el('span', 'file-meta', f.split(/[\\/]/).slice(0, -1).join('\\')));
     const acts = el('div', 'facts');
     const open = el('button', 'ghost-btn', 'Open'); open.type = 'button'; open.onclick = () => (isImg ? showPicture(f) : M.openFile(f));
     const show = el('button', 'ghost-btn', 'Show in folder'); show.type = 'button'; show.onclick = () => M.revealFile(f);
-    open.hidden = !M.openFile; show.hidden = !M.revealFile; // the phone: the file is on the server
+    open.hidden = !M.openFile; show.hidden = !M.revealFile || !!(window.tmRemote && window.tmRemote.on); // the phone: the file is on the server
     acts.append(open, show); info.append(acts); card.append(info); row.append(card);
   }
   box.append(row); return box;
@@ -735,13 +737,13 @@ function showPicture(p) {
   viewerPath = String(p || '');
   v.classList.remove('actual'); miss.hidden = true; im.hidden = false;
   im.onerror = () => { im.hidden = true; im.removeAttribute('src'); miss.hidden = false; };
-  im.src = fileUrl(viewerPath);
+  im.removeAttribute('src'); drawPicture(im, viewerPath);
   $('#viewer-name').textContent = viewerPath.split(/[\\/]/).pop().replace(/^\d{10,}-[0-9a-f]{6,}-/, ''); // a pasted picture's saved name starts with a time and an id
   v.hidden = false; $('#viewer-close').focus();
 }
 function closePicture() {
   const v = $('#viewer'); if (v.hidden) return;
-  v.hidden = true; $('#viewer-img').removeAttribute('src'); viewerPath = ''; input.focus();
+  v.hidden = true; $('#viewer-img').removeAttribute('src'); delete $('#viewer-img').dataset.of; viewerPath = ''; input.focus();
 }
 $('#viewer-close').addEventListener('click', closePicture);
 $('#viewer-folder').addEventListener('click', () => { if (viewerPath) M.revealFile(viewerPath); });
@@ -782,7 +784,7 @@ function askCard(key, live) {
   const reply = async (r, lock = true) => {
     if (lock) { card.classList.add('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = true; }); }
     const ok = await M.answer(key, a.id, r);
-    if (!ok) { card.classList.remove('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = false; }); err.textContent = 'Could not send your answer: this run may have ended.'; err.hidden = false; }
+    if (!ok || ok.error) { card.classList.remove('sent'); card.querySelectorAll('button, input').forEach((x) => { x.disabled = false; }); err.textContent = (ok && ok.error) || 'Could not send your answer: this run may have ended.'; err.hidden = false; }
   };
   if (a.kind === 'question') buildQuestions(card, a, reply);
   else if (a.kind === 'plan') buildChoice(card, a, reply, 'Plan ready for your OK', 'Keep planning', 'Approve plan');
@@ -1231,23 +1233,33 @@ function movedNote(m) {
         : `${m.from} hit its limit, so this chat moved to ${m.to}. Send your next message to carry on there.`));
   return n;
 }
+// The end of the chat, but a question that waits is shown from its first line: pinned to the end, a tall card showed only its last
+// questions (Dec 30, 2026). It is brought into view once; after that you scroll it yourself.
+function toEnd(log, at = log.scrollTop, opened = false) {
+  const card = log.querySelector('.ask-card:not(.sent)');
+  if (!card) { log.scrollTop = log.scrollHeight; return; }
+  if (card.dataset.seen && !opened) { log.scrollTop = at; return; }
+  card.dataset.seen = '1'; log.scrollTop += card.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
+}
 const atBottom = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
-function finishLog(log, stick) {
+// `at`: where you were before the caller took anything out. Read later, the log is short for a moment and the browser has already moved it up,
+// so every new step threw you higher (Dec 31, 2026).
+function finishLog(log, stick, at = log.scrollTop) {
   log.querySelectorAll(':scope > .live-part, :scope > .empty-note').forEach((n) => n.remove());
   const ln = cur ? [...liveNodes(), ...agentsNodes(cur.key), ...saidNodes(cur.key, false), ...queueNodes(cur.key)] : []; for (const n of ln) log.append(n);
   if (cur && !cur.items.length && !ln.length && cur.key !== 'new') log.append(el('div', 'empty-note', cur.error ? 'Could not read this chat: ' + cur.error : 'No messages to show in this chat.'));
-  if (stick || (cur && cur.justOpened)) { log.scrollTop = log.scrollHeight; if (cur) cur.justOpened = false; }
+  if (stick || (cur && cur.justOpened)) { toEnd(log, at, !!(cur && cur.justOpened)); if (cur) cur.justOpened = false; } else if (log.scrollTop !== at) log.scrollTop = at;
 }
 let shownBlocks = 0; // blocks of this chat already on screen; only blocks after these animate in
 function renderLog() { // full rebuild: opening a chat, loading earlier messages
-  const log = $('#log'); const stick = atBottom(log);
+  const log = $('#log'); const stick = atBottom(log); const at = log.scrollTop;
   log.textContent = ''; shownBlocks = 0;
   if (!cur) return;
   if (cur.more) { const b = el('button', 'load-more', 'Load earlier messages'); b.type = 'button'; b.onclick = () => { b.disabled = true; b.textContent = 'Loading...'; M.more(); }; log.append(b); }
   const blocks = groupItems(histItems()); const frag = document.createDocumentFragment();
   blocks.forEach((b, i) => { const n = blockNode(b); if (i < blocks.length - CV_LIVE && blocks.length > CV_FROM) n.classList.add('cv'); frag.append(n); }); // far-off finished turns skip layout (below)
   log.append(frag); shownBlocks = blocks.length;
-  finishLog(log, stick);
+  finishLog(log, stick, at);
   lastAnchor = stick ? null : anchorOf(log);
 }
 // Long chats stay fast (Dec 18, 2026). A chat with many turns marks every finished assistant turn except the last CV_LIVE with "cv": the
@@ -1279,7 +1291,7 @@ function settleAnchor(log, a) {
 let userScrolledAt = 0; // the last wheel, touch, click or key in the chat: settling never fights a person who has taken over
 for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('#log')) userScrolledAt = performance.now(); }, { passive: true, capture: true });
 function renderTail() { // new messages arrived: redraw only the last block and anything after it
-  const log = $('#log'); if (!cur) return; const stick = atBottom(log);
+  const log = $('#log'); if (!cur) return; const stick = atBottom(log); const at = log.scrollTop;
   const blocks = groupItems(histItems());
   const nodes = [...log.querySelectorAll(':scope > .blk')];
   const keep = Math.max(0, Math.min(nodes.length, blocks.length) - 1);
@@ -1293,7 +1305,7 @@ function renderTail() { // new messages arrived: redraw only the last block and 
     log.append(n);
   });
   shownBlocks = blocks.length;
-  finishLog(log, stick);
+  finishLog(log, stick, at);
 }
 let liveAt = 0; // when the running reply's box was last built whole
 function renderLive() { const log = $('#log'); if (!cur) return; liveAt = performance.now(); finishLog(log, atBottom(log)); }
@@ -1306,7 +1318,7 @@ function renderWords() {
   const stick = atBottom(log);
   if (body && live.text) { body.innerHTML = window.renderMarkdown(live.text); liveTextAt[cur.key] = Date.now(); }
   if (think) think.textContent = lastWords(live.thinking, 180);
-  if (stick) log.scrollTop = log.scrollHeight;
+  if (stick) toEnd(log);
 }
 // One redraw per frame, doing the most any update asked for (a new message in the file redraws the tail;
 // a live update only the run's box). Before, a live update in the same frame cancelled a tail redraw.
@@ -1335,9 +1347,9 @@ $('#log').addEventListener('scroll', () => {
   if (anchorFrame) return; // remember the block you are reading, once a frame, for the resize below
   anchorFrame = requestAnimationFrame(() => { anchorFrame = 0; lastAnchor = logStuck ? null : anchorOf($('#log')); });
 }, { passive: true });
-new ResizeObserver(() => { const log = $('#log'); if (logStuck) log.scrollTop = log.scrollHeight; }).observe($('#dock'));
+new ResizeObserver(() => { const log = $('#log'); if (logStuck) toEnd(log); }).observe($('#dock'));
 let logWidth = 0; // a new width re-flows every turn: keep the block you were reading where it was (or the bottom, if you were there)
-new ResizeObserver(() => { const log = $('#log'); const w = log.clientWidth; if (!logWidth) { logWidth = w; return; } if (w === logWidth) return; logWidth = w; if (logStuck) log.scrollTop = log.scrollHeight; else restoreAnchor(log, lastAnchor); }).observe($('#log'));
+new ResizeObserver(() => { const log = $('#log'); const w = log.clientWidth; if (!logWidth) { logWidth = w; return; } if (w === logWidth) return; logWidth = w; if (logStuck) toEnd(log); else restoreAnchor(log, lastAnchor); }).observe($('#log'));
 // "Opus 5.5" from claude-opus-5-5; other ids shown as they are.
 function niceModel(id) {
   const m = String(id || '').match(/^claude-([a-z]+)-([0-9][0-9-]*)/);
@@ -1936,7 +1948,7 @@ M.onSessions((list) => {
   const doneNow = new Set(list.filter((s) => s.done && !(s.running || s.active)).map((s) => s.key));
   if (seenSessions) for (const k of doneNow) if (!wasDone.has(k)) freshDone[k] = performance.now();
   wasDone = doneNow; seenSessions = true;
-  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker, s.cwd])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
+  const sig = JSON.stringify(list.map((s) => [s.key, s.title, s.running, s.active, s.waiting, s.done, s.agents || 0, Math.floor((Date.now() - s.updated) / 60000), !!s.limited, s.cont ? [s.cont.on, s.cont.at, s.cont.workers] : 0, s.project ? [s.project.words, s.project.waits] : 0, !!s.worker, s.cwd])); // a project's counts, and a chat that became a worker (Dec 24, 2026); limited and cont: "Continue at reset" changes the row (Dec 18, 2026)
   if (sig === lastSessions) { sessions = list; return; }
   lastSessions = sig; sessions = list;
   if (cur && cur.key !== 'new') { const s = list.find((x) => x.key === cur.key); if (s && titleOf(s) !== cur.title) { cur.title = titleOf(s); renderHead(); } }
@@ -2217,21 +2229,7 @@ document.addEventListener('keydown', (e) => {
   if (k) { e.preventDefault(); M.deleteChat(k); }
 });
 
-// ---------- voice ----------
-// Double-click the message box (or press Talk): Windows voice typing types what you say into it.
-let hintTimer = null;
-function talk() {
-  if (!M.voiceType) return; // Windows voice typing: the desktop app only
-  input.focus();
-  M.voiceType();
-  $('#voice-hint').hidden = false; input.classList.add('listening');
-  clearTimeout(hintTimer); hintTimer = setTimeout(endTalk, 60000);
-}
-function endTalk() { $('#voice-hint').hidden = true; input.classList.remove('listening'); }
-input.addEventListener('dblclick', (e) => { e.preventDefault(); talk(); });
-$('#mic').addEventListener('click', talk);
-input.addEventListener('blur', () => setTimeout(endTalk, 400));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endTalk(); });
+// ---------- read aloud ----------
 // Speaker: on = read every finished reply aloud. Right-click reads the last reply now (or stops the voice).
 function applySpeaker() {
   const b = $('#speaker'); b.classList.toggle('on', !!org.readAloud);
@@ -2628,7 +2626,7 @@ if (window.visualViewport) {
 }
 // What this place has: a control whose call is missing is not here (Explorer, voice, local files; Claude in
 // Chrome needs the person's own Chrome, which a server does not have).
-for (const [sel, f] of [['#reveal', 'reveal'], ['#mic', 'voiceType'], ['#speaker', 'speakLast'], ['#attach-btn', 'saveAttachment'], ['#sc-attach-btn', 'saveAttachment'], ['#viewer-folder', 'revealFile']]) if (typeof M[f] !== 'function') $(sel).classList.add('not-here');
+for (const [sel, f] of [['#reveal', 'reveal'], ['#speaker', 'speakLast'], ['#attach-btn', 'saveAttachment'], ['#sc-attach-btn', 'saveAttachment'], ['#viewer-folder', 'revealFile']]) if (typeof M[f] !== 'function') $(sel).classList.add('not-here');
 if (M.where === 'server') $('#chrome').classList.add('not-here');
 phoneMQ.addEventListener('change', applyPhone);
 applyPhone();
@@ -2717,18 +2715,19 @@ function sideLiveNodes() {
   return out;
 }
 function renderSideHist() {
-  const log = $('#sc-log'); const hist = log.querySelector('.sc-hist'); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+  const log = $('#sc-log'); const hist = log.querySelector('.sc-hist'); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160; const at = log.scrollTop;
   hist.textContent = '';
   if (sideCur) { const frag = document.createDocumentFragment(); for (const b of groupItems(sideCur.items)) frag.append(blockNode(b, true)); hist.append(frag); }
-  renderSideLive(stick);
+  renderSideLive(stick, at);
 }
-function renderSideLive(stick) {
+function renderSideLive(stick, at = $('#sc-log').scrollTop) {
   const log = $('#sc-log'); const live = log.querySelector('.sc-live');
   if (stick === undefined) stick = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+  const opened = !!(sideCur && sideCur.justOpened);
   live.textContent = '';
   if (sideCur) live.append(...sideLiveNodes());
-  if (sideCur && sideCur.justOpened) { sideCur.justOpened = false; stick = true; }
-  if (stick) log.scrollTop = log.scrollHeight;
+  if (opened) { sideCur.justOpened = false; stick = true; }
+  if (stick) toEnd(log, at, opened); else if (log.scrollTop !== at) log.scrollTop = at;
   renderSideHead(); renderSideSend();
 }
 function showSidePanel({ again = false } = {}) {

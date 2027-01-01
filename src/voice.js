@@ -1,5 +1,4 @@
 // Voice, using what Windows already has (nothing downloaded, nothing sent anywhere by this app).
-//  - Talk to type: Windows voice typing (Win+H).
 //  - Read aloud: Windows' built-in speech voices (System.Speech), offline.
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -11,13 +10,6 @@ const ps = (script, input) => {
   if (input != null) p.stdin.end(input, 'utf8'); else p.stdin.end();
   return p;
 };
-
-// Presses Win+H, the same as doing it by hand. Windows then types what you say into the focused box.
-function startVoiceTyping() {
-  ps("Add-Type -Namespace TM -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte b, byte s, uint f, System.UIntPtr e);';"
-    + ' [TM.K]::keybd_event(0x5B,0,0,[UIntPtr]::Zero); [TM.K]::keybd_event(0x48,0,0,[UIntPtr]::Zero);'
-    + ' [TM.K]::keybd_event(0x48,0,2,[UIntPtr]::Zero); [TM.K]::keybd_event(0x5B,0,2,[UIntPtr]::Zero)');
-}
 
 let speaker = null;
 function plain(md) {
@@ -39,4 +31,4 @@ function speak(text, voice) {
 function stopSpeaking() { if (speaker) { try { speaker.kill(); } catch { /* gone */ } speaker = null; } }
 const isSpeaking = () => !!speaker;
 
-module.exports = { startVoiceTyping, speak, stopSpeaking, isSpeaking, plain };
+module.exports = { speak, stopSpeaking, isSpeaking, plain };

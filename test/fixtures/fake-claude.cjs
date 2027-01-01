@@ -4,9 +4,11 @@
 //   [BG]       starts a background agent, answers LAUNCHED. After TM_FAKE_HELPER_MS (default 1200) the agent ends:
 //              task_updated, task_notification, background_tasks_changed [], then a turn the fake starts by itself
 //              (init, "HELPER DONE", result).
+//   [BGPERM]   like [BG], but its helper asks for a permission after LAUNCHED and ends with the answer: 'HELPER <allow|deny>'.
 //   [FLICKER]  like [BG], but the list goes empty and, 150 ms later, holds a second task, which ends after
 //              TM_FAKE_HELPER_MS more (list empty, no turn of its own).
 //   [ERR]      an error result.
+//   [DONE:1,3] a to-do run: a summary that names 1 and 3 as finished ([THENERR]: and then fails).
 //   [STAMP]    first words 'STAMP:<ms>' (when written), the reply ends 700 ms later.
 //   [PERM]     asks for a permission (Bash), answers 'PERM <allow|deny>: <words>'.
 //   [ASK]      asks with AskUserQuestion ('Pick one': Red / Blue), answers 'PICKED <answer>'.
@@ -17,8 +19,10 @@
 // stdin ends and no task is left.
 // TM_FAKE_ARGV_FILE: each start adds one line { argv, pid } to that file (how the app started it, and its pid).
 // With it, the variables a key account sets (Dec 5, 2026; test keys are made up).
-const ENV_SEEN = ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CONFIG_DIR', 'TM_BYOK_KEY', 'TM_PORT_BASE'];
+const ENV_SEEN = ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CONFIG_DIR', 'TM_BYOK_KEY', 'TM_PORT_BASE', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW'];
 if (process.env.TM_FAKE_ARGV_FILE) require('fs').appendFileSync(process.env.TM_FAKE_ARGV_FILE, JSON.stringify({ argv: process.argv.slice(2), pid: process.pid, cwd: process.cwd(), env: Object.fromEntries(ENV_SEEN.filter((k) => k in process.env).map((k) => [k, process.env[k]])) }) + '\n');
+// --output-format json (Jan 1, 2027; askAboutChat in src/engine.js): one plain question on stdin, one JSON answer, nothing kept
+if (process.argv[process.argv.indexOf('--output-format') + 1] === 'json') { process.stdin.resume().on('end', () => { process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: process.env.TM_FAKE_ANSWER || 'ANSWER' }) + '\n', () => process.exit(0)); }); return; }
 const HELPER_MS = Number(process.env.TM_FAKE_HELPER_MS) || 1200;
 // TM_FAKE_HOME_WRITE=1: like the real Claude Code, keep the chat in <config dir>/projects/<folder>/<session>.jsonl
 // (a session id of its own, or the one it resumes), so the app lists the chat and reads the answer back.
@@ -95,7 +99,7 @@ function onUser(text) {
   sys('init', { cwd: process.cwd(), model: 'fake' });
   echo(text);
   const tag = /\[CTX:(\d+)\]/.exec(text); if (tag) ctxTokens = Number(tag[1]);
-  if (text.trim() === '/compact') { // Claude Code in -p stream-json mode compacts and says so with a compact_boundary
+  if (/^\/compact\b/.test(text.trim())) { // Claude Code in -p stream-json mode compacts and says so with a compact_boundary
     const pre = ctxTokens; ctxTokens = 12000;
     sys('compact_boundary', { compact_metadata: { trigger: 'manual', pre_tokens: pre } });
     if (WRITE) { const fs = require('fs'); const path = require('path'); fs.mkdirSync(ownDir(), { recursive: true }); fs.appendFileSync(path.join(ownDir(), SID + '.jsonl'), JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual', preTokens: pre }, uuid: require('crypto').randomUUID(), sessionId: SID, timestamp: new Date().toISOString(), isSidechain: false }) + '\n'); }
@@ -146,7 +150,7 @@ function onUser(text) {
     result(words, text.includes('[SPEND]')); return;
   }
   // [RATE99] / [RATE100]: Claude Code reports, mid-run, that this account has used 99% (100%) of its 5-hour limit
-  for (const [tag, used] of [['[RATE99]', 0.99], ['[RATE100]', 1]]) if (text.includes(tag)) out({ type: 'rate_limit_event', session_id: SID, rate_limit_info: { status: 'allowed_warning', unifiedWindows: { five_hour: { utilization: used, resetsAt: Math.floor(Date.now() / 1000) + 3600, status: 'allowed_warning' } } } });
+  for (const [tag, used] of [['[RATE92]', 0.92], ['[RATE95]', 0.95], ['[RATE99]', 0.99], ['[RATE100]', 1]]) if (text.includes(tag)) out({ type: 'rate_limit_event', session_id: SID, rate_limit_info: { status: 'allowed_warning', unifiedWindows: { five_hour: { utilization: used, resetsAt: Math.floor(Date.now() / 1000) + 3600, status: 'allowed_warning' } } } });
   // [STAMP]: its first words carry the time they were written (STAMP:<ms>); the reply ends 700 ms later, as a
   // real reply keeps streaming, so the app shows the words while it works
   if (text.includes('[STAMP]')) {
@@ -176,7 +180,7 @@ function onUser(text) {
     waitingAsk = (resp) => { const r = (resp && resp.response) || {}; say('PERM ' + (r.behavior || 'nothing') + (r.message ? ': ' + r.message : '')); result('PERM'); };
     return;
   }
-  if (text.includes('[BG]') || text.includes('[FLICKER]')) {
+  if (text.includes('[BG]') || text.includes('[BGPERM]') || text.includes('[FLICKER]')) {
     msgStart();
     out({ type: 'assistant', session_id: SID, parent_tool_use_id: null, message: { role: 'assistant', model: 'fake', content: [{ type: 'tool_use', id: 'toolu_agent1', name: 'Agent', input: { run_in_background: true, description: 'sleeper' } }] } });
     setTasks([T1]);
@@ -184,7 +188,13 @@ function onUser(text) {
     out({ type: 'user', session_id: SID, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_agent1', content: 'Async agent launched successfully.' }] }, tool_use_result: { isAsync: true, status: 'async_launched', agentId: 'agent1' } });
     sys('task_progress', { task_id: 'agent1', run_id: 'r1', tool_use_id: 'toolu_agent1', description: 'Running Sleep for 30 seconds', usage: { total_tokens: 18579, tool_uses: 1, duration_ms: 1297 }, last_tool_name: 'Bash' });
     say('LAUNCHED'); result('LAUNCHED');
-    if (text.includes('[FLICKER]')) setTimeout(() => {
+    if (text.includes('[BGPERM]')) {
+      setTimeout(() => out({ type: 'control_request', request_id: 'bgperm-' + Date.now(), request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -f x/*' }, agent_id: 'agent1' } }), 300);
+      waitingAsk = (resp) => {
+        tasks = []; sys('background_tasks_changed', { tasks: [] });
+        setTimeout(() => { const words = 'HELPER ' + ((resp && resp.response) || {}).behavior; sys('init', { cwd: process.cwd(), model: 'fake' }); say(words); result(words); maybeExit(); }, 50);
+      };
+    } else if (text.includes('[FLICKER]')) setTimeout(() => {
       sys('task_updated', { task_id: 'agent1', run_id: 'r1', patch: { status: 'completed', end_time: Date.now() } });
       setTasks([]);
       setTimeout(() => { setTasks([T2]); setTimeout(() => setTasks([]), HELPER_MS); }, 150);
@@ -205,7 +215,11 @@ function onUser(text) {
     for (const t of two) { sys('task_started', { ...t, tool_use_id: 'toolu_' + t.task_id, is_backgrounded: true }); out({ type: 'user', session_id: SID, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_' + t.task_id, content: 'Async agent launched successfully.' }] }, tool_use_result: { isAsync: true, status: 'async_launched', agentId: t.task_id } }); }
     say('LAUNCHED'); result('LAUNCHED'); setTimeout(() => setTasks([]), HELPER_MS); return;
   }
+  if (text.includes('[STEPBG]')) { setTasks([T1]); setTimeout(() => setTasks([]), HELPER_MS); return step(text); } // a step while something works in the background
   if (text.includes('[STEP]')) return step(text);
+  // [DONE:1,3] (Jan 1, 2027): a to-do run that names those numbers as finished, the way the hub asked for it
+  const fin = text.match(/\[DONE:([\d,]*)\]/); const code = (text.match(/<!-- todo-done ([^\s:]+):/) || [])[1];
+  if (fin) { say('All done.\n\n<!-- todo-done ' + code + ': ' + fin[1] + ' -->'); if (text.includes('[THENERR]')) result('boom', true); else result('All done.'); return; }
   // TM_FAKE_ANSWER (Dec 18, 2026, "Write it for me"): every plain message is answered with exactly this text (\n for a new line)
   if (process.env.TM_FAKE_ANSWER) { say(process.env.TM_FAKE_ANSWER.replace(/\\n/g, '\n')); result('ANSWER'); return; }
   say('ANSWER ' + text.replace(/\[[A-Z]+\]/g, '').trim()); result('ANSWER');

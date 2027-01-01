@@ -134,10 +134,10 @@ test('the short list never replaces a full one, and is asked again by itself unt
   } finally { M.forget(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('Max is the default for Claude plans; an API key, Codex and Gemini are left alone; your own choice wins', () => {
-  assert.equal(M.defaultEffort({}, { engine: 'claude' }), 'max'); assert.equal(M.defaultEffort(null, { engine: 'claude' }), 'max');
+test('Medium is the default for Claude plans; and Codex; an API key and Gemini are left alone; your own choice wins', () => {
+  assert.equal(M.defaultEffort({}, { engine: 'claude' }), 'medium'); assert.equal(M.defaultEffort(null, { engine: 'claude' }), 'medium');
   assert.equal(M.defaultEffort({}, { engine: 'claude', byok: { provider: 'anthropic' } }), '', 'each reply is paid for');
-  assert.equal(M.defaultEffort({}, { engine: 'codex' }), ''); assert.equal(M.defaultEffort({}, { engine: 'antigravity' }), ''); assert.equal(M.defaultEffort({}, null), '');
+  assert.equal(M.defaultEffort({}, { engine: 'codex' }), 'medium'); assert.equal(M.defaultEffort({}, { engine: 'antigravity' }), ''); assert.equal(M.defaultEffort({}, null), '');
   assert.equal(M.defaultEffort({ defaultEffort: { claude: 'high' } }, { engine: 'claude' }), 'high'); assert.equal(M.defaultEffort({ defaultEffort: { codex: 'low' } }, { engine: 'codex' }), 'low');
-  assert.equal(M.defaultEffort({ defaultEffort: { claude: '' } }, { engine: 'claude' }), '', 'the login\'s own setting again');
+  assert.equal(M.defaultEffort({ defaultEffort: { claude: '' } }, { engine: 'claude' }), 'medium', 'fallback instead of login\'s own setting again');
 });

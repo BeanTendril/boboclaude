@@ -17,7 +17,7 @@ const fs = require('fs');
 
 const MAX_BYTES = 600 * 1024 * 1024; // a bigger file is shown as before (not filtered): its index would be too large for memory
 const BIG_LINE = 4 * 1024 * 1024; // a line this long is not parsed; its uuid and parent are read with a pattern
-const KEEP_FILES = 6;
+const KEEP_FILES = 400; // Dec 30, 2026: was 6, so with more chats in use a big one was read whole again at every look and the window froze for 1-3 s. 81 real chats take 27 MB.
 const NOTICE = /^\s*<(task-notification|local-command-stdout|local-command-stderr|command-name)\b/;
 const MESSAGE_TYPES = new Set(['user', 'assistant']);
 
@@ -53,6 +53,28 @@ function addLine(ix, line) {
   if (!e || typeof e.uuid !== 'string' || e.isSidechain === true || !Object.prototype.hasOwnProperty.call(e, 'parentUuid')) return;
   ix.nodes.set(e.uuid, { p: e.parentUuid || e.logicalParentUuid || null, type: e.type, prompt: isPromptEntry(e), marker: isCaveat(e), hide: isRewindCommand(e) });
   if (MESSAGE_TYPES.has(e.type)) ix.leaf = e.uuid;
+}
+
+// Read these files ahead in small steps, so that opening one does not stop the window. view() may read the same file meanwhile.
+async function warm(files) {
+  for (const file of files) {
+    let fh = null;
+    try {
+      if ((await fs.promises.stat(file)).size > MAX_BYTES) continue;
+      fh = await fs.promises.open(file, 'r');
+      let ix = indexes.get(file); if (!ix) { ix = newIndex(); indexes.set(file, ix); }
+      let step = 1024 * 1024;
+      while (indexes.get(file) === ix) {
+        const from = ix.off; const { bytesRead, buffer } = await fh.read(Buffer.alloc(step), 0, step, from);
+        if (ix.off !== from) continue; // view() got further in the meantime
+        const lastNl = buffer.subarray(0, bytesRead).lastIndexOf(10);
+        if (lastNl < 0) { if (bytesRead < step) break; step *= 2; continue; } // the end, or a line longer than the step
+        for (const line of buffer.toString('utf8', 0, lastNl).split('\n')) addLine(ix, line);
+        ix.off = ix.size = from + lastNl + 1; ix.version += 1; ix.active = null; ix.memo = null;
+        await new Promise((r) => setTimeout(r, 15)); // the window gets its turn
+      }
+    } catch { /* gone or locked: view() reads it when it is needed */ } finally { if (fh) await fh.close().catch(() => {}); }
+  }
 }
 
 // Bring the index of this file up to date: read only what was added since last time (a rewritten or shorter file starts over).
@@ -131,4 +153,4 @@ function view(file, { at = null } = {}) {
 function forget(file) { if (file) indexes.delete(file); else indexes.clear(); }
 // For tests and the rewind: is this uuid on the branch the chat continues from (or was never indexed)?
 function isActive(file, uuid) { const v = view(file); return !v || v.keeps({ uuid }); }
-module.exports = { view, forget, isActive, isPromptEntry, MAX_BYTES };
+module.exports = { view, warm, forget, isActive, isPromptEntry, MAX_BYTES };

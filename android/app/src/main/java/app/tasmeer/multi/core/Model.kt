@@ -48,9 +48,7 @@ data class Named(val id: String, val label: String = "")
 
 /** What the window shows around a chat's message box. */
 @Serializable
-data class Pony(val level: String = "", val cost: Double = 0.0, val minutes: Double = 0.0)
-@Serializable
-data class Around(val branch: String = "", val pony: Pony? = null)
+data class Around(val branch: String = "")
 
 @Serializable
 data class Limit(val id: String, val label: String = "", val usedPct: Double? = null, val resetsAt: Long = 0) {
@@ -331,6 +329,14 @@ data class Todo(val items: List<TodoItem> = emptyList(), val more: Int = 0)
 /** [state]: done, now, next */
 @Serializable
 data class TodoItem(val text: String = "", val state: String = "next")
+
+/** The person's own to-do list, the one in the window's side panel (Jan 1, 2027). Not [Todo], which is the AI's. [mode]: one, agents */
+@Serializable
+data class MyTodo(val mode: String = "one", val items: List<MyTodoItem> = emptyList())
+
+/** [on]: goes with the next run. [by]: the guest who wrote it. */
+@Serializable
+data class MyTodoItem(val id: String, val text: String = "", val prompt: String = "", val on: Boolean = true, val by: String? = null)
 
 @Serializable
 data class MoreItems(

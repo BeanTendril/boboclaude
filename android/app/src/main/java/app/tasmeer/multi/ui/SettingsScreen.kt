@@ -74,7 +74,8 @@ fun SettingsScreen(repo: Repo, onBack: () -> Unit) = Column(Modifier.fillMaxSize
             }
         } ?: Text(stringResource(R.string.devices_offline), color = tm.fg3, style = Type.control)
         QuietButton(stringResource(R.string.forget), Modifier.padding(top = 28.dp).fillMaxWidth().testTag("forget"), danger = true) { forget = true }
-        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(vertical = 20.dp), color = tm.fg3, style = Type.meta)
+        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 20.dp, bottom = 8.dp), color = tm.fg3, style = Type.meta)
+        UpdateCheck()
     }
     if (forget) Confirm(
         stringResource(R.string.forget_ask),

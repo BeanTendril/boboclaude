@@ -102,16 +102,6 @@ fun Composer(
         Modifier.fillMaxWidth().windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        around.pony?.let { p ->
-            val m = p.minutes.toInt()
-            Row(Modifier.widthIn(max = 736.dp).fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).background(tm.raise).padding(start = 14.dp, end = 4.dp).testTag("pony"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ponytail " + p.level, color = tm.fg, style = Type.control.copy(fontWeight = FontWeight.W500), maxLines = 1)
-                Text(String.format(Locale.US, "$%.2f", p.cost) + " · " + if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m", Modifier.weight(1f), color = tm.fg3, style = Type.meta, maxLines = 1)
-                listOf("Review" to "/ponytail:ponytail-review", "Audit" to "/ponytail:ponytail-audit").forEach { (word, command) ->
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = ready, role = Role.Button) { onSend(command, emptyList()) }.heightIn(min = 48.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { Text(word, color = tm.fg2, style = Type.control) }
-                }
-            }
-        }
         above()
         val shape = RoundedCornerShape(24.dp)
         Column(Modifier.widthIn(max = 736.dp).fillMaxWidth().clip(shape).background(tm.raise).border(1.dp, tm.line2, shape)) {

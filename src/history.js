@@ -7,6 +7,7 @@ const { MAIN } = require('./engine');
 const codexsegs = require('./codexsegs'); // Dec 21, 2026, round 2: a Codex chat that was taken back has a second file (src/codexsegs.js)
 const branch = require('./branch'); // Dec 21, 2026, round 2: only the branch Claude Code continues (src/branch.js)
 const { createChatFiles } = require('./chatfiles'); // which chat files there are (Dec 22, 2026)
+const { hide } = require('./todo'); // the finished numbers at the end of a to-do run are the app's, not for reading (Jan 1, 2027)
 const { stripCatchUp } = require('./mixed'); // a mixed chat's messages carry a catch-up block in front (mixed.js)
 const { stepOf, todoOf, resultOf } = require('./mobile/items'); // what the phone shows of a step (Dec 27, 2026)
 
@@ -109,7 +110,7 @@ function commandText(t) {
 function toolItem(c, ts) {
   const inp = c.input || {};
   if (/^(SendUserFile|mcp__tasmeer_multi__send_user_file)$/.test(c.name) && Array.isArray(inp.files)) return { role: 'files', files: inp.files.map(String).slice(0, 20), caption: String(inp.caption || '').slice(0, 300), ts };
-  if (c.name === 'AskUserQuestion' && Array.isArray(inp.questions)) return { role: 'ask', questions: inp.questions.slice(0, 4).map((q) => ({ question: String(q.question || ''), header: String(q.header || ''), options: (q.options || []).map((o) => String(o.label || '')) })), ts };
+  if (c.name === 'AskUserQuestion' && Array.isArray(inp.questions)) return { role: 'ask', questions: inp.questions.map((q) => ({ question: String(q.question || ''), header: String(q.header || ''), options: (q.options || []).map((o) => String(o.label || '')) })), ts };
   if (c.name === 'ExitPlanMode' && inp.plan) return { role: 'plan', text: String(inp.plan).slice(0, 20000), ts };
   // A message this chat sent another chat, or a chat it started (Tasmeer Multi's chat tools)
   if (/^mcp__tasmeer_multi__(send_message|start_chat)$/.test(c.name)) {
@@ -205,7 +206,7 @@ function normalize(engine, e) {
       if (a.commandMode === 'task-notification' || from === 'task-notification' || /^\s*<task-notification>/.test(t)) { out.push(taskNote(t, ts)); return out; }
       // a message another Claude session sent this one (the Claude app's SendMessage), not you
       if (from === 'peer' || /^\s*<cross-session-message/.test(t)) { out.push({ role: 'note', text: 'A message from another Claude session' + (a.origin && a.origin.name ? `, "${clip(a.origin.name, 80)}"` : ''), ts }); return out; }
-      out.push({ role: 'user', text: t, ts, via: '', midRun: true });
+      out.push({ role: 'user', text: hide(t), ts, via: '', midRun: true });
       return out;
     }
     if (e.type === 'user' && e.message && (e.isCompactSummary || e.isVisibleInTranscriptOnly)) { out.push({ role: 'note', text: 'Claude Code summarized the earlier conversation here (the chat got long)', ts }); return out; }
@@ -221,7 +222,7 @@ function normalize(engine, e) {
         // Claude Code's own line when a turn is cut off ("No response requested.", model "<synthetic>") is not the chat's answer.
         // Only that exact text is the stopped note: other <synthetic> entries (a rate limit, a spend limit) keep their words.
         if (c.type === 'text' && c.text && c.text.trim() === 'No response requested.' && e.message.model === '<synthetic>') out.push({ role: 'stopped', ts });
-        else if (c.type === 'text' && c.text && c.text.trim()) out.push({ role: 'assistant', text: c.text, ts, model: e.message.model });
+        else if (c.type === 'text' && c.text && hide(c.text).trim()) out.push({ role: 'assistant', text: hide(c.text), ts, model: e.message.model });
         else if (c.type === 'thinking' && c.thinking && c.thinking.trim()) out.push({ role: 'thinking', text: c.thinking.slice(0, 20000), ts }); // shown folded, like the Claude app
         else if (c.type === 'tool_use') out.push(toolItem(c, ts));
       }
@@ -231,7 +232,7 @@ function normalize(engine, e) {
     if (e.type === 'turn_context' && p.model) { out.push({ role: 'model', model: p.model, effort: p.effort || p.reasoning_effort || '' }); return out; }
     if (e.type !== 'response_item') return out;
     if (p.type === 'message' || p.type === 'function_call_output') {
-      const said = codexSays(p); const t = p.role === 'assistant' ? codexText(p.content) : '';
+      const said = codexSays(p); const t = p.role === 'assistant' ? hide(codexText(p.content)) : '';
       if (said) out.push({ role: 'user', text: said.text, ts, ...(said.via ? { via: said.via } : {}), ...(said.caughtUp ? { caughtUp: true } : {}) });
       else if (t.trim()) out.push({ role: 'assistant', text: t, ts });
     } else if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call') {
@@ -256,7 +257,7 @@ function normalizeFull(engine, e) {
     if (e.isSidechain || e.isMeta) return items; base = e.uuid || ''; const c = e.message && Array.isArray(e.message.content) ? e.message.content.filter(Boolean) : [];
     if (e.type === 'assistant') {
       const calls = c.filter((x) => x.type === 'tool_use'); let n = 0; // normalize makes exactly one item of each, in this order
-      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); const todo = todoOf(x.name, x.input); if (todo) it.todo = todo; if (it.role === 'ask') it.full = x.input.questions.slice(0, 4); }
+      for (const it of items) { if (!CALL_ROLES.has(it.role)) continue; const x = calls[n]; n += 1; if (!x) break; it.id = x.id || ''; it.step = stepOf(x.name, x.input); const todo = todoOf(x.name, x.input); if (todo) it.todo = todo; if (it.role === 'ask') it.full = x.input.questions; }
     } else if (e.type === 'user') {
       const back = c.filter((x) => x.type === 'tool_result' && x.tool_use_id); const more = back.length === 1 ? e.toolUseResult : null; const said = items.find((x) => x.role === 'answered');
       for (const x of back) { const answers = more && more.answers && typeof more.answers === 'object' ? more.answers : back.length === 1 && said && said.pairs.length ? Object.fromEntries(said.pairs) : null; items.push({ role: 'result', id: String(x.tool_use_id), ts, ...resultOf(x, more), ...(answers ? { answers } : {}) }); }

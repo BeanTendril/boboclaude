@@ -9,6 +9,7 @@
 // (about a third of the time it worked), lines over 8 MB skipped, and the memory cap set by the parent.
 const path = require('path');
 const { execFile } = require('child_process');
+const { hideIn } = require('./todo');
 
 const dbFile = process.argv[2];
 const send = (m) => { try { process.stdout.write(JSON.stringify(m) + '\n'); } catch { /* the parent is gone */ } };
@@ -28,7 +29,7 @@ try {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const agyItems = (file) => new Promise((resolve) => {
   execFile(process.execPath, [path.join(__dirname, 'agy-read.cjs'), 'items', file], { windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 60000 }, (err, out) => {
-    try { resolve((JSON.parse(out) || {}).items || []); } catch { resolve([]); }
+    try { resolve(hideIn((JSON.parse(out) || {}).items || [])); } catch { resolve([]); }
   });
 });
 

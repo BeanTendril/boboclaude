@@ -13,8 +13,8 @@ function createMobileHub(d) {
   const watchers = new Set();
   const tell = (ch, x) => { for (const f of watchers) { try { f(ch, x); } catch (e) { d.log('phone gateway: ' + (e && e.stack || e)); } } }; // a listener's trouble never reaches a run
   const meta = (key) => d.prefs().meta[key] || {};
-  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const ours = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
-  const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && listed(s))) || null;
+  const away = (s) => !!(s.archived || s.archivedFile || meta(s.key).archived); const known = (s) => LISTED.has(s.engine) && !d.isSideKey(s.key); const ours = (s) => known(s) && !d.facts(s.key).worker; const listed = (s) => ours(s) && !away(s);
+  const find = (key) => (typeof key === 'string' && d.sessions().find((s) => s.key === key && known(s) && !away(s))) || null; // a worker's chat too: it is in no list, but a guest's window has it under its lead (Dec 30, 2026)
 
   // ---------- what a message holds: words, and the files this app attached to it ----------
   const attached = createAttached({ root: d.root, log: d.log }); const FULL = { full: true }; // only the phone reads results and call ids; the window's reading stays as it is
@@ -74,7 +74,7 @@ function createMobileHub(d) {
   const full = new Map(); // chat key -> { sig, c }: the last reading of its memory
   const client = {
     rows: () => d.rows().filter((r) => find(r.key)).map((r) => ({ ...r, title: d.titleFor(r.key) })), // the window's list as it was last drawn
-    get guests() { return d.guests(); }, guestTodo: (key, change) => d.guestTodo(key, change), // Dec 28, 2026: server/mobile/guests.js
+    get guests() { return d.guests(); }, guestTodo: (key, change) => d.guestTodo(key, change), runTodo: (key, go) => d.runTodo(key, true, go), // Dec 28, 2026: server/mobile/guests.js
     // for a guest's window (Dec 28, 2026): the hub's own calls about one chat (which ones: server/mobile/guests.js), what a window hears when it opens one, a fork and a deletion without this PC's window
     hub: (name, key, ...args) => (find(key) ? d.handlers[name](null, key, ...args) : null), opened: (key) => { if (find(key)) d.opened(key); }, saveFile: (name, bytes) => d.handlers['save-attachment'](null, name, bytes),
     fork: (key) => d.forkChat(key, { quiet: true }), remove: (key) => d.dropChat(find(key)), withReview: (send) => d.review().wrapSend(send),
@@ -115,14 +115,14 @@ function createMobileHub(d) {
     async stopHelper(key, id) { const t = find(key) && (tasks.get(key) || new Map()).get(id); if (!t || t.state !== 'running') return false; stopped.add(id); const ok = await d.stopTask(key, id); if (!ok) stopped.delete(id); return ok; },
     reader,
     // -> { status: 'sent' | 'sent-in' | 'queued' | 'refused', reason? }. One runner and one queue for every client: the window's own send ends in the same function.
-    send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files)); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
+    send(key, text, files) { if (!find(key)) return { status: 'refused', reason: 'That chat is not in the list any more.' }; const r = d.sendTo(key, d.promptOf(text, files), 'remote'); if (r.status !== 'refused') d.saveNow(); return r; }, // saved at once: "queued" must be true also when the PC dies in the next moment
     promptOf: (text, files) => d.promptOf(text, files),
     // a new chat of the app's own kind (Claude and GPT can both answer it), as the window makes them, without the window's new-chat box
     newChat: ({ cwd, accountId, model, effort, mode }, prompt) => d.newChat(prompt, { cwd, accountId, model: model || '', effort: effort || '', mode }),
     stop: (key) => { if (find(key)) d.handlers.stop(null, key); },
     async takeBack(key, id) { if (!find(key)) return false; return d.handlers.unqueue(null, key, id) !== null || await d.handlers['take-back'](null, key, id) !== null; },
     answer(key, id, reply) { const r = find(key) && d.runs.get(key); return !!(r && r.live && r.live.ask && r.live.ask.id === id && d.handlers.answer(null, key, id, reply)); },
-    set(key, patch) { if (!find(key)) return false; const p = d.prefs(); const last = { ...p.lastAccount }; const ok = d.handlers['set-prefs'](null, key, patch); p.lastAccount = last; return ok; }, // the default for the window's new chats stays
+    set(key, patch) { if (!find(key)) return false; const p = d.prefs(); const last = { ...p.lastAccount }; const ok = d.handlers['set-prefs']({ remote: true }, key, patch); p.lastAccount = last; return ok; }, // the default for the window's new chats stays
     read: (key) => { if (find(key)) d.markRead(key); },
     refreshUsage: () => { d.handlers['refresh-usage'](); },
     search: (q) => d.search(q, 50),

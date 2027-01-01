@@ -101,6 +101,8 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onProject: (key: 
     val mine = outbox.filter { it.shownIn == key }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var myTodo by rememberSaveable { mutableStateOf(false) }
+    if (myTodo && chat != null) TodoSheet(repo, key, running = open?.live != null) { myTodo = false }
 
     val actions = remember(repo, key) {
         object : ItemActions {
@@ -126,6 +128,7 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onProject: (key: 
             if (chat != null) { ProjectBadge(chat.folder); Spacer(Modifier.width(10.dp)) }
             val title = chat?.title?.ifEmpty { null } ?: mine.firstOrNull { it.new != null }?.text ?: stringResource(R.string.untitled)
             Text(title, Modifier.weight(1f).semantics { heading() }, color = tm.fg, style = Type.row.copy(fontWeight = FontWeight.W600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconAction(Icons.list, R.string.mytodo, Modifier.testTag("my-todo"), enabled = chat != null) { myTodo = true }
             IconAction(Icons.file, R.string.artifacts_chat, Modifier.testTag("artifacts-chat"), enabled = chat != null) { onArtifacts(key) }
         }
         LinkStrip(link, repo::retry)
@@ -172,7 +175,7 @@ fun ChatScreen(repo: Repo, onArtifacts: (key: String) -> Unit, onProject: (key: 
             val projects by repo.projects.collectAsStateWithLifecycle()
             val leads = projects?.find { it.leadKey == key && !it.archived }
             var around by remember(key) { mutableStateOf(Around()) }
-            LaunchedEffect(key, working, chat?.accountId) { around = repo.around(key) } // again when a reply ends: it writes ponytail's numbers
+            LaunchedEffect(key, working, chat?.accountId) { around = repo.around(key) } // again when a reply ends: it may have changed the branch
             Composer(
                 repo, key, fit, chat?.accountId.orEmpty(), chat?.model.orEmpty(), chat?.effort.orEmpty(), mode = chat?.mode.orEmpty(),
                 working = working, hint = R.string.message_hint, folder = chat?.folder.orEmpty(), around = around, lead = leads != null, above = { leads?.let { p -> ProjectBar(repo, p, accounts) { onProject(key, p.id) } } },
@@ -216,8 +219,8 @@ private fun lines(open: OpenChat, mine: List<Outgoing>, echoes: List<Echo>, acco
     told { true } // that entry is not there any more
     for (e in echoes) if (open.queue.none { it.text.trim() == e.message.text.trim() }) out += Line("e:" + e.message.clientId, "user") { UserBubble(e.message.text, e.at) { Names(e.message.files) } }
     answer(now.liveKey, Merge.liveText(open))
-    // a list that is all done has nothing left to say once the answer is over
-    open.todo?.takeIf { t -> t.items.isNotEmpty() && (open.live != null || t.items.any { it.state != "done" }) }?.let { out += Line("todo", "todo") { TodoEntry(it, open.live != null) } }
+    // a list that is all done goes at once, also while the answer still runs (Jan 1, 2027)
+    open.todo?.takeIf { t -> t.more > 0 || t.items.any { it.state != "done" } }?.let { out += Line("todo", "todo") { TodoEntry(it, open.live != null) } }
     open.live?.let { l ->
         out += Line("live", "live") { LiveEntry(l, accounts.find { it.id == l.accountId }, actions) }
         l.ask?.let { ask -> out += Line("ask:" + ask.id, "ask") { AskEntry(ask, actions) } }
