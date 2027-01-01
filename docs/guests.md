@@ -26,7 +26,7 @@ Everything below is on for everybody you let in. Under **Work together... > Perm
 - Use the terminal of a chat, its Changes panel (commit, push, pull request, review comments) and Rewind.
 - Rename, archive, fork and delete chats. An archived chat only you can bring back.
 - Pin chats for themselves: the host's list does not change.
-- Add, change, tick and remove to-dos, and run the ticked ones.
+- Add, change, tick and remove to-dos, let Claude write their prompts (on your account), and run the ticked ones.
 - To-dos that a run finished leave the list by themselves, for both of you; the rest stay.
 
 ## What a guest cannot do

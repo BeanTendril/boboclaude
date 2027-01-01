@@ -176,7 +176,10 @@ function create({ emit, menu = () => {}, sure = async () => false, store, back, 
     async stop(key) { const k = theirs(key); if (k) { say(await ask('stop', { key: k })); if (on) look(); } },
     async 'todo-get'(key) { const k = theirs(key); const r = k && k !== '-' ? await ask('todo-list', { key: k }) : {}; return { mode: r.mode === 'agents' ? 'agents' : 'one', items: list(r.items).map((x) => ({ id: str(x.id, 40), text: str(x.text, 2000), prompt: str(x.prompt, 8000), on: !!x.on, ...(x.by ? { by: str(x.by, 40) } : {}) })) }; },
     async 'todo-save'(key, l, seen) { const k = theirs(key); return !!k && !say(await ask('todo', { key: k, op: 'save', list: l, seen: seen || [] })).error; },
-    'todo-prompt': (_key, text) => ({ prompt: str(text, 2000) }), // nothing runs on this PC: it goes as it is written
+    async 'todo-prompt'(key, text) { // the host's Claude writes it, up to 3 minutes; until Jan 1, 2027 the words just came back as they were
+      const k = theirs(key); if (!k || k === '-') return { error: NO }; const r = await ask('todo', { key: k, op: 'prompt', text: str(text, 2000) }, 200000);
+      if (r.prompt) return { prompt: str(r.prompt, 8000) }; return { error: r.error === 'No such change.' ? 'The other PC has to update Bobo Claude first.' : str(r.error) || NO };
+    },
     async 'todo-run'(key) { const k = theirs(key); if (!k) return { error: NO }; const r = await ask('todo', { key: k, op: 'run' }); if (on) look(); return r.error ? { error: str(r.error) } : {}; },
   };
   CALLS['send-now'] = CALLS.send;

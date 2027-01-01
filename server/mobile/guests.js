@@ -178,8 +178,9 @@ function createGuestDoor({ client, publicHost, log }) {
     },
     async fork(g, a) { mine(g, a.key); need(g, 'organise'); const r = await client.fork(a.key); return r.error ? { error: r.error } : { key: r.key }; },
     async delete(g, a) { mine(g, a.key); need(g, 'delete'); const error = await client.remove(a.key); plain.delete(a.key); views.delete(a.key); return error ? { error } : {}; },
-    todo(g, a) {
+    async todo(g, a) {
       mine(g, a.key); need(g, 'write'); if (a.op === 'run') { const r = client.runTodo(a.key, (text) => relay(g, a.key, text)); if (!r) throw bad('Tick at least one first.'); return r; }
+      if (a.op === 'prompt') { const r = await client.hub('todo-prompt', a.key, words(a.text, 2000)); return r.prompt ? { prompt: r.prompt } : { error: r.error }; } // it has no tools, it only writes
       const op = { op: a.op, id: String(a.id || ''), by: g.name }; if (!['add', 'on', 'remove', 'save'].includes(a.op)) throw bad('No such change.');
       if (a.op === 'add') op.text = words(a.text, 2000); if (a.op === 'on') op.on = a.on === true; if (a.op === 'save') { if (!Array.isArray(a.seen)) throw bad('No such change.'); op.list = a.list; op.seen = a.seen; } return client.guestTodo(a.key, op) ? {} : { error: 'That did not work.' };
     },
